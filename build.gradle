@@ -9,7 +9,7 @@ buildscript {
     google()
   }
   dependencies {
-    classpath 'com.android.tools.build:gradle:3.0.0-rc2'
+    classpath 'com.android.tools.build:gradle:3.0.0'
 
     // See https://github.com/moallemi/gradle-advanced-build-version
     classpath 'org.moallemi.gradle.advanced-build-version:gradle-plugin:1.5.0'
@@ -22,6 +22,9 @@ buildscript {
 allprojects {
   repositories {
     jcenter()
+    maven {
+      url "https://maven.google.com"
+    }
     maven {
       url 'https://raw.githubusercontent.com/jgindin/maven-repo/master/'
     }
