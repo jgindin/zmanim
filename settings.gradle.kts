@@ -24,5 +24,6 @@ plugins {
 
 include(":ZmanUtils")
 include(":ZmanLib")
+include(":ZmanAndroid")
 include(":Zmanim")
 include(":ZehutYosef")

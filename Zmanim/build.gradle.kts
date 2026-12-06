@@ -112,6 +112,7 @@ dependencies {
   api(fileTree(mapOf("include" to listOf("*.aar"), "dir" to "libs")))
 
   implementation(project(":ZmanUtils"))
+  implementation(project(":ZmanAndroid"))
 
   implementation(libs.kosherjava.zmanim)
 

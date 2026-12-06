@@ -4,20 +4,13 @@
 
 package com.gindin.zmanim.android.location.acquirers
 
-import android.content.Context
 import android.location.Location
 import android.os.Build
-import androidx.annotation.VisibleForTesting
-import com.gindin.zmanim.android.location.ZmanLocationUtil
-import com.gindin.zmanim.android.location.resolvers.PlaceResolution
-import com.gindin.zmanim.android.prefs.ZmanimPrefs
-import com.gindin.zmanlib.location.BundledGeoidGrid
 import com.gindin.zmanlib.location.ElevationInputs
 import com.gindin.zmanlib.location.ElevationPolicy
 import com.gindin.zmanlib.location.LocationQuery
 import com.gindin.zmanlib.location.LocationSource
 import com.gindin.zmanlib.location.LocationState
-import com.gindin.zmanlib.location.SeaLevelElevationPolicy
 import com.gindin.zmanlib.location.SettingsResolution
 import com.gindin.zmanlib.location.UnavailableReason
 import com.gindin.zmanlib.location.ZmanimLocation
@@ -38,7 +31,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** How much location access the user has granted the app. */
-enum class LocationGrant {
+public enum class LocationGrant {
   NONE,
 
   /** Approximate location only, which can be a couple of kilometers off and has no altitude. */
@@ -47,23 +40,23 @@ enum class LocationGrant {
 }
 
 /** The parts of Play services' fused location client that [FusedLocationSource] uses. */
-interface FusedClient {
+public interface FusedClient {
 
   /** The device's most recent fix, or null when it has none. */
-  suspend fun lastLocation(): Location?
+  public suspend fun lastLocation(): Location?
 
   /**
    * Returns when the device's location settings allow [request]; otherwise throws the
    * [ApiException] Play services gives, a [ResolvableApiException] when the user can be asked to
    * change them.
    */
-  suspend fun checkSettings(request: LocationRequest)
+  public suspend fun checkSettings(request: LocationRequest)
 
   /**
    * Starts [request], calling [onLocation] with each fix and [onError] if it cannot start, and
    * returns what stops it.
    */
-  fun requestUpdates(
+  public fun requestUpdates(
     request: LocationRequest,
     onLocation: (Location) -> Unit,
     onError: (Exception) -> Unit,
@@ -71,7 +64,8 @@ interface FusedClient {
 }
 
 /** Asks the user to turn location on, through the dialog Play services offers. */
-class PlayServicesSettingsResolution(val exception: ResolvableApiException) : SettingsResolution
+public class PlayServicesSettingsResolution(public val exception: ResolvableApiException) :
+  SettingsResolution
 
 /**
  * The device's location from Play services' fused location provider.
@@ -92,7 +86,7 @@ class PlayServicesSettingsResolution(val exception: ResolvableApiException) : Se
  * for a fix with no altitude (an approximate one has none), from [placeElevation], the elevation of
  * the town the fix is in. Cancelling the collector stops the request.
  */
-class FusedLocationSource(
+public class FusedLocationSource(
   private val client: FusedClient,
   private val grant: () -> LocationGrant,
   private val playServicesAvailable: () -> Boolean,
@@ -110,7 +104,7 @@ class FusedLocationSource(
   /** Why the device's last fix could not be had, the last time it was asked for; null if it was. */
   // Volatile because it is set on the coroutine that asks Play services and read on another thread.
   @Volatile
-  var lastLocationFailure: Exception? = null
+  public var lastLocationFailure: Exception? = null
     private set
 
   override fun locations(query: LocationQuery): Flow<LocationState> = flow {
@@ -221,62 +215,16 @@ class FusedLocationSource(
   /** The fresh-fix request could not start; [cause] is what Play services said. */
   private class RequestFailed(cause: Exception) : Exception(cause)
 
-  companion object {
-
-    /** The bundled geoid grid that corrects GPS altitudes to sea level. */
-    const val GEOID_ASSET: String = "geoid/geoid.bin"
-
-    // One per process: the grid is read once and kept in memory. Volatile because the first check
-    //  reads it outside the lock: without it, another thread could see the grid before it is fully
-    //  built.
-    @Volatile private var geoid: BundledGeoidGrid? = null
-
-    private fun geoid(context: Context): BundledGeoidGrid =
-      geoid
-        ?: synchronized(this) {
-          geoid
-            ?: context.applicationContext
-              .let { app -> BundledGeoidGrid({ app.assets.open(GEOID_ASSET) }) }
-              .also { geoid = it }
-        }
-
-    /**
-     * The app's fused location source: the user's time zone override from the location preferences,
-     * the location saved by the last run, and the bundled place data's elevation for a fix with no
-     * altitude.
-     */
-    @JvmStatic
-    fun create(context: Context): FusedLocationSource {
-      val app = context.applicationContext
-      val locationPrefs =
-        app.getSharedPreferences(ZmanimPrefs.LOCATION_MANAGEMENT.name, Context.MODE_PRIVATE)
-      return FusedLocationSource(
-        client = PlayServicesFusedClient(app),
-        grant = { PlayServicesFusedClient.grantOf(app) },
-        playServicesAvailable = { PlayServicesFusedClient.playServicesAvailable(app) },
-        elevationPolicy = SeaLevelElevationPolicy(geoid(app)),
-        timeZone = { LocationAcquirer.getTimeZoneFromPrefs(locationPrefs) },
-        savedLocation = { ZmanLocationUtil.load(app) },
-        placeElevation = { latitude, longitude ->
-          PlaceResolution.nearbyPlaceElevationMeters(app, latitude, longitude)
-        },
-      )
-    }
-
-    /** Forgets the shared geoid grid, so each test starts afresh. */
-    @VisibleForTesting
-    internal fun forgetShared() {
-      synchronized(this) { geoid = null }
-    }
+  public companion object {
 
     /** How long to wait for a fresh fix. */
-    val DEFAULT_TIMEOUT: Duration = 30.seconds
+    public val DEFAULT_TIMEOUT: Duration = 30.seconds
 
     /** How old the device's last fix can be and still be used before a fresh one arrives. */
-    val DEFAULT_MAX_RECENT_AGE: Duration = 30.minutes
+    public val DEFAULT_MAX_RECENT_AGE: Duration = 30.minutes
 
     /** One high-accuracy fix, no older than a minute. */
-    val REQUEST: LocationRequest =
+    public val REQUEST: LocationRequest =
       LocationRequest.Builder(5.seconds.inWholeMilliseconds)
         .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
         .setMaxUpdates(1)
