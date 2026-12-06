@@ -22,7 +22,7 @@ that ships to them. `minSdk` is 24, `compileSdk`/`targetSdk` are 36, and the bui
 |---|---|---|
 | `:ZmanUtils` | Event bus, MVP base types, `TelemetryTracker`. | Kotlin Multiplatform (`commonMain`, `jvmCommonMain`, `androidMain` via the AGP KMP library plugin) |
 | `:ZmanAndroid` | Android code shared by the apps: the device's fused location source (`FusedLocationSource`, `PlayServicesFusedClient`). | Kotlin Multiplatform with an Android target only, via the AGP KMP library plugin, `explicitApi()` |
-| `:PrayerEngine` | The prayer model (books, prayers, blocks, runs, notes, conditions) and its JSON format, `BookJson`. | Kotlin Multiplatform (`commonMain`; `jvm()` and Android), `explicitApi()` |
+| `:PrayerEngine` | The prayer model (books, prayers, blocks, runs, notes, conditions), its JSON format, `BookJson`, and the day rules (`RuleEvaluator`, `ZmanLibRules`). | Kotlin Multiplatform (`commonMain`; `jvmCommonMain`, shared by `jvm()` and Android, depends on `:ZmanLib` for the day rules), `explicitApi()` |
 | `:ZmanLib` | The domain: Hebrew calendar, holidays, zmanim, locations, notification scheduling. Wraps KosherJava. | Kotlin (JVM/Android), `explicitApi()` |
 | `:Zmanim` | The Zmanim app UI and services. | Java (Kotlin interop is on; a few Kotlin files) |
 | `:ZehutYosef` | The siddur app UI. | Java |
@@ -99,7 +99,7 @@ The build needs a `local.properties` with `sdk.dir=` (not committed). The Gradle
 | Domain tests (JUnit 5), incl. a golden table of every zman's time | `ZmanLib/src/test` (`golden/`, `upgrade/`) | `:ZmanLib:test` |
 | ZmanUtils tests (kotlin-test) | `ZmanUtils/src/jvmTest` | `:ZmanUtils:jvmTest` |
 | ZmanAndroid host tests (JUnit 4 via the vintage engine, Robolectric, Mockito) | `ZmanAndroid/src/androidHostTest` | `:ZmanAndroid:test` |
-| PrayerEngine tests (kotlin-test) | `PrayerEngine/src/commonTest` | `:PrayerEngine:jvmTest` |
+| PrayerEngine tests (kotlin-test) | `PrayerEngine/src/commonTest`, `PrayerEngine/src/jvmTest` (the day rules) | `:PrayerEngine:jvmTest` |
 | Robolectric tests (JUnit 4 via the vintage engine), incl. notification pipeline, permission logic, saved-state upgrade tests | `Zmanim/src/test`, `ZehutYosef/src/test` | `test` |
 | Roborazzi screenshots (goldens in `Zmanim/screenshots`, `ZehutYosef/screenshots`) | the `*SnapshotTest` classes | `verifyRoborazziDebug`; `recordRoborazziDebug` only when a visual change is intended, and say so in the PR |
 | On-device (emulator) tests | `Zmanim/src/androidTest`, `ZehutYosef/src/androidTest` | `:Zmanim:connectedDebugAndroidTest`, `:ZehutYosef:connectedBarMitzvahDebugAndroidTest`, `...SidurDebugAndroidTest` |

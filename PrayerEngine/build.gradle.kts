@@ -2,6 +2,9 @@
  * Copyright (c) 2026. Jay R. Gindin
  */
 
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+
 plugins {
   id("zmanim.kotlin-multiplatform-conventions")
   alias(libs.plugins.android.kotlin.multiplatform.library)
@@ -27,8 +30,23 @@ kotlin {
     enableCoreLibraryDesugaring = true
   }
 
+  // The day rules read :ZmanLib's Hebrew calendar, a plain JVM module that common code cannot
+  //  reference, so they live in a source set shared by the two JVM-based targets (the plain JVM one
+  //  and Android).
+  @OptIn(ExperimentalKotlinGradlePluginApi::class)
+  applyDefaultHierarchyTemplate {
+    common {
+      group("jvmCommon") {
+        withJvm()
+        withCompilations { it.platformType == KotlinPlatformType.androidJvm }
+      }
+    }
+  }
+
   sourceSets {
     commonMain.dependencies { implementation(libs.kotlinx.serialization.json) }
+    // `api`: ZmanLibRules' constructor takes a HebrewDate, a :ZmanLib type.
+    getByName("jvmCommonMain").dependencies { api(project(":ZmanLib")) }
     commonTest.dependencies { implementation(libs.kotlin.test) }
     jvmTest.dependencies {
       implementation(libs.junit.jupiter)
