@@ -23,6 +23,7 @@ plugins {
 }
 
 include(":ZmanUtils")
+include(":PrayerEngine")
 include(":ZmanLib")
 include(":ZmanAndroid")
 include(":Zmanim")
