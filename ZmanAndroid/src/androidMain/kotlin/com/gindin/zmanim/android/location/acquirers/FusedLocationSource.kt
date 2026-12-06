@@ -74,11 +74,11 @@ public class PlayServicesSettingsResolution(public val exception: ResolvableApiE
  * 1. With no location access, or without Play services, emits [LocationState.Unavailable] and ends.
  * 2. When the query accepts a recent fix and the device has one from the last [maxRecentAge], emits
  *    it.
- * 3. Asks for one fresh high-accuracy fix and emits it, or [LocationState.Unavailable] when the
- *    location settings do not allow it ([UnavailableReason.ServicesOff], with the dialog to change
- *    them when Play services offers one) or none arrives within [timeout]. After a recent fix has
- *    been emitted, these failures end the flow without an [LocationState.Unavailable], so the
- *    recent fix stands.
+ * 3. Asks for one fresh fix, as [request] says (high accuracy unless the caller chose otherwise),
+ *    and emits it, or [LocationState.Unavailable] when the location settings do not allow it
+ *    ([UnavailableReason.ServicesOff], with the dialog to change them when Play services offers
+ *    one) or none arrives within [timeout]. After a recent fix has been emitted, these failures end
+ *    the flow without an [LocationState.Unavailable], so the recent fix stands.
  *
  * Every fix is a [LocationState.Resolving]: it has no name yet.
  * [LocationState.Resolving.approximate] is true when the user granted approximate location only,
@@ -99,6 +99,7 @@ public class FusedLocationSource(
   private val now: () -> Long = System::currentTimeMillis,
   private val timeout: Duration = DEFAULT_TIMEOUT,
   private val maxRecentAge: Duration = DEFAULT_MAX_RECENT_AGE,
+  private val request: LocationRequest = REQUEST,
 ) : LocationSource {
 
   /** Why the device's last fix could not be had, the last time it was asked for; null if it was. */
@@ -165,7 +166,7 @@ public class FusedLocationSource(
   /** Why the location settings do not allow the request, or null when they do. */
   private suspend fun settingsProblem(): UnavailableReason? =
     try {
-      client.checkSettings(REQUEST)
+      client.checkSettings(request)
       null
     } catch (e: ResolvableApiException) {
       UnavailableReason.ServicesOff(PlayServicesSettingsResolution(e))
@@ -176,7 +177,7 @@ public class FusedLocationSource(
   private fun updates(): Flow<Location> = callbackFlow {
     val stop =
       client.requestUpdates(
-        REQUEST,
+        request,
         onLocation = { trySend(it) },
         onError = { close(RequestFailed(it)) },
       )
@@ -227,6 +228,14 @@ public class FusedLocationSource(
     public val REQUEST: LocationRequest =
       LocationRequest.Builder(5.seconds.inWholeMilliseconds)
         .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+        .setMaxUpdates(1)
+        .setMaxUpdateAgeMillis(1.minutes.inWholeMilliseconds)
+        .build()
+
+    /** One fix at balanced power and accuracy, which an approximate grant can satisfy cheaply. */
+    public val APPROXIMATE_REQUEST: LocationRequest =
+      LocationRequest.Builder(5.seconds.inWholeMilliseconds)
+        .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
         .setMaxUpdates(1)
         .setMaxUpdateAgeMillis(1.minutes.inWholeMilliseconds)
         .build()

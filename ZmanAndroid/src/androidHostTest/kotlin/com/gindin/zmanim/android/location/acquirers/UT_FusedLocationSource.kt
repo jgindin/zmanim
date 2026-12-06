@@ -15,6 +15,7 @@ import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.ResolvableApiException
 import com.google.android.gms.common.api.Status
 import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.Priority
 import java.util.TimeZone
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -62,7 +63,11 @@ class UT_FusedLocationSource {
       return last
     }
 
+    val settingsRequests = mutableListOf<LocationRequest>()
+    val updateRequests = mutableListOf<LocationRequest>()
+
     override suspend fun checkSettings(request: LocationRequest) {
+      settingsRequests += request
       settingsFailure?.let { throw it }
     }
 
@@ -72,6 +77,7 @@ class UT_FusedLocationSource {
       onError: (Exception) -> Unit,
     ): () -> Unit {
       started++
+      updateRequests += request
       running.complete(Unit)
       startFailure?.let(onError) ?: fresh?.let(onLocation)
       return { stopped++ }
@@ -87,7 +93,10 @@ class UT_FusedLocationSource {
   private val saved =
     ZmanimLocation.Builder().locationName("Saved").atLatitude(1.0).atLongitude(2.0).build()
 
-  private fun source(timeout: kotlin.time.Duration = 5.seconds) =
+  private fun source(
+    timeout: kotlin.time.Duration = 5.seconds,
+    request: LocationRequest? = null,
+  ) =
     FusedLocationSource(
       client = client,
       grant = { grant },
@@ -102,6 +111,7 @@ class UT_FusedLocationSource {
       },
       now = { NOW },
       timeout = timeout,
+      request = request ?: FusedLocationSource.REQUEST,
     )
 
   private fun fix(ageMillis: Long = 0, latitude: Double = 31.7683) =
@@ -341,6 +351,38 @@ class UT_FusedLocationSource {
     client.fresh = fix().apply { altitude = 800.0 }
 
     assertEquals(780.0, elevationOfFreshFix(), 0.0)
+  }
+
+  @Test
+  fun freshFixUsesTheGivenRequest() = test {
+    client.fresh = fix()
+
+    source(request = FusedLocationSource.APPROXIMATE_REQUEST)
+      .locations(LocationQuery(acceptRecent = false))
+      .toList()
+
+    val priorities = (client.settingsRequests + client.updateRequests).map { it.priority }
+    assertEquals(List(2) { Priority.PRIORITY_BALANCED_POWER_ACCURACY }, priorities)
+  }
+
+  @Test
+  fun defaultRequestIsHighAccuracy() = test {
+    client.fresh = fix()
+
+    FusedLocationSource(
+        client = client,
+        grant = { grant },
+        playServicesAvailable = { playServices },
+        elevationPolicy = SeaLevelElevationPolicy { _, _ -> GEOID_HEIGHT },
+        timeZone = { timeZone },
+        savedLocation = { saved },
+        now = { NOW },
+      )
+      .locations(LocationQuery(acceptRecent = false))
+      .toList()
+
+    val priorities = (client.settingsRequests + client.updateRequests).map { it.priority }
+    assertEquals(List(2) { Priority.PRIORITY_HIGH_ACCURACY }, priorities)
   }
 
   private suspend fun elevationOfFreshFix() =
