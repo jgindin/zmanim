@@ -5,6 +5,7 @@
 import com.gindin.buildlogic.zmanimAppVersion
 import com.gindin.buildlogic.zmanimReleaseCheckBuildType
 import com.gindin.buildlogic.zmanimReleaseSigning
+import com.gindin.buildlogic.zmanimSiddurBook
 
 plugins {
   // See Zmanim/build.gradle.kts for what this convention plugin (build-logic) brings in.
@@ -53,6 +54,10 @@ zmanimReleaseSigning(keyAlias = "zehutyosef")
 //  come after it.
 zmanimReleaseCheckBuildType()
 
+// The sidur flavor's book assets and the guard against releasing it with the sample; see
+//  SiddurBook.kt.
+zmanimSiddurBook()
+
 dependencies {
   extra["supportLibsVersion"] = "25.4.0"
   implementation(libs.androidx.appcompat)
@@ -69,4 +74,7 @@ dependencies {
 
   /* https://github.com/mikepenz/AboutLibraries */
   implementation("${libs.mikepenz.aboutlibraries.get()}@aar") { isTransitive = true }
+
+  // Reads the sample book in the unit tests.
+  testImplementation(project(":PrayerEngine"))
 }

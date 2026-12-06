@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "sections": [
+    {
+      "id": "s-sample",
+      "title": "Sample section",
+      "children": [
+        {
+          "id": "s-prayer",
+          "title": "Sample prayer",
+          "prayerId": "mincha"
+        },
+        {
+          "id": "s-part",
+          "title": "Sample part one",
+          "prayerId": "mincha",
+          "anchorId": "h2"
+        }
+      ]
+    }
+  ]
+}
