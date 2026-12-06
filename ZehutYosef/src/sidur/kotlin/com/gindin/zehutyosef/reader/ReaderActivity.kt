@@ -10,8 +10,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import com.gindin.prayerengine.model.Book
 import com.gindin.prayerengine.model.Prayer
 import com.gindin.prayerengine.model.Section
+import com.gindin.zehutyosef.bookmarks.BOOKMARKS_FILE
+import com.gindin.zehutyosef.bookmarks.BookmarkStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -21,15 +24,26 @@ class ReaderActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     val repository = BookRepository(assets)
+    val bookmarks = BookmarkStore(getSharedPreferences(BOOKMARKS_FILE, MODE_PRIVATE))
     setContent {
-      val prayer by
-        produceState<Prayer?>(initialValue = null) {
+      val loaded by
+        produceState<Pair<Book, Prayer>?>(initialValue = null) {
           value =
             withContext(Dispatchers.IO) {
-              firstPrayerId(repository.book().sections)?.let { repository.prayer(it) }
+              val book = repository.book()
+              firstPrayerId(book.sections)?.let { book to repository.prayer(it) }
             }
         }
-      prayer?.let { PrayerScreen(it, ReaderStyle()) }
+      loaded?.let { (book, prayer) ->
+        ReaderScreen(
+          book = book,
+          prayer = prayer,
+          style = ReaderStyle(),
+          bookmarks = bookmarks,
+          // One prayer is shown until the day and the prayer to show are chosen elsewhere.
+          onOpenPrayer = { _, _ -> },
+        )
+      }
     }
   }
 
