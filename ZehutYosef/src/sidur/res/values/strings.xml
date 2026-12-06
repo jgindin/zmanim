@@ -5,4 +5,10 @@
   <string name="shachrit">Shachrit</string>
   <!-- Siddur reader. Hebrew wording is still to come, hence tools:ignore on each string. Said by a screen reader before a response, which is drawn in parentheses. -->
   <string name="reader_response_description" tools:ignore="MissingTranslation">Congregation responds</string>
+  <string name="reader_note_source" tools:ignore="MissingTranslation">Source</string>
+  <string name="reader_note_action" tools:ignore="MissingTranslation">How to say it</string>
+  <string name="reader_note_when" tools:ignore="MissingTranslation">When</string>
+  <string name="reader_note_alt_wording" tools:ignore="MissingTranslation">Some say</string>
+  <!-- Said by a screen reader for a note's marker; %1$s is the note kind, such as "Source". -->
+  <string name="reader_note_marker_description" tools:ignore="MissingTranslation">Note: %1$s</string>
 </resources>

@@ -8,7 +8,9 @@ import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.gindin.zehutyosef.R
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -52,6 +54,28 @@ class PrayerScreenSnapshotTest {
     capture(
       ReaderStyle(textScale = 2f, theme = ThemeChoice.LIGHT),
       "screenshots/reader-largest-text.png",
+    )
+
+  @Test
+  fun markerSheetOpen() {
+    compose.setContent { PrayerScreen(prayer, ReaderStyle(theme = ThemeChoice.LIGHT)) }
+    compose
+      .onNodeWithContentDescription(
+        context.getString(
+          R.string.reader_note_marker_description,
+          context.getString(R.string.reader_note_source),
+        )
+      )
+      .performClick()
+    compose.waitForIdle()
+    compose.onRoot().captureRoboImage("screenshots/reader-marker-sheet-open.png")
+  }
+
+  @Test
+  fun inlineStyle() =
+    capture(
+      ReaderStyle(noteStyle = NoteStyle.INLINE, theme = ThemeChoice.LIGHT),
+      "screenshots/reader-inline-style.png",
     )
 
   @Test

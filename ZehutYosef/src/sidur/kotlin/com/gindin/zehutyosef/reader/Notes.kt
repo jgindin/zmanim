@@ -1,0 +1,192 @@
+/*
+ * Copyright (c) 2026. Jay R. Gindin
+ */
+
+package com.gindin.zehutyosef.reader
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gindin.prayerengine.model.Note
+import com.gindin.prayerengine.model.NoteKind
+import com.gindin.prayerengine.model.NoteRef
+import com.gindin.prayerengine.model.Prayer
+import com.gindin.prayerengine.model.Response
+import com.gindin.prayerengine.model.Run
+import com.gindin.zehutyosef.R
+
+private const val MARKER_BOX_SP = 24f
+private const val MARKER_DOT_DP = 10
+private const val INLINE_NOTE_SP = 13f
+private const val SHEET_TITLE_SP = 20f
+private const val SHEET_BODY_SP = 17f
+
+/**
+ * What the text needs to draw a prayer's notes: the notes by id, how to show them, and the inline
+ * content that stands for each marker.
+ */
+internal class NoteContext(
+  val notes: Map<String, Note>,
+  val style: NoteStyle,
+  val markers: Map<String, InlineTextContent>,
+)
+
+/** The string resource for the title of a note's sheet, and for the kind in its marker's label. */
+@StringRes
+internal fun NoteKind.labelRes(): Int =
+  when (this) {
+    NoteKind.SOURCE -> R.string.reader_note_source
+    NoteKind.ACTION -> R.string.reader_note_action
+    NoteKind.WHEN -> R.string.reader_note_when
+    NoteKind.ALT_WORDING -> R.string.reader_note_alt_wording
+  }
+
+private fun markerId(noteId: String) = "note:$noteId"
+
+/** The note context for [prayer]; tapping a marker calls [onOpen] with its note. */
+@Composable
+internal fun rememberNoteContext(
+  prayer: Prayer,
+  style: ReaderStyle,
+  onOpen: (Note) -> Unit,
+): NoteContext =
+  remember(prayer, style.noteStyle, style.textScale) {
+    val size = (MARKER_BOX_SP * style.textScale).sp
+    val markers =
+      prayer.notes.associate { note ->
+        markerId(note.id) to
+          InlineTextContent(Placeholder(size, size, PlaceholderVerticalAlign.TextCenter)) {
+            NoteMarker(note) { onOpen(note) }
+          }
+      }
+    NoteContext(prayer.notes.associateBy { it.id }, style.noteStyle, markers)
+  }
+
+@Composable
+private fun NoteMarker(note: Note, onClick: () -> Unit) {
+  val description =
+    stringResource(R.string.reader_note_marker_description, stringResource(note.kind.labelRes()))
+  Box(
+    Modifier.fillMaxSize()
+      .semantics {
+        contentDescription = description
+        role = Role.Button
+      }
+      .clickable(onClick = onClick),
+    contentAlignment = Alignment.Center,
+  ) {
+    Box(
+      Modifier.size(MARKER_DOT_DP.dp)
+        .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+    )
+  }
+}
+
+/** True when [style] shows an [ACTION][NoteKind.ACTION] note as a line instead of a marker. */
+private fun NoteContext.isInlineAction(note: Note) =
+  style == NoteStyle.INLINE && note.kind == NoteKind.ACTION
+
+/** Appends the marker for [ref], or nothing when its note is drawn as a line instead. */
+internal fun AnnotatedString.Builder.appendNoteMarker(ref: NoteRef, context: NoteContext) {
+  val note = context.notes[ref.noteId] ?: return
+  if (!context.isInlineAction(note)) appendInlineContent(markerId(note.id), "•")
+}
+
+/**
+ * Appends a quiet line for each note in [runs] that the inline style draws as one. Returns true
+ * when it appended a line, so the caller starts what follows on a new line.
+ */
+internal fun AnnotatedString.Builder.appendInlineActions(
+  runs: List<Run>,
+  context: NoteContext,
+  muted: Color,
+): Boolean {
+  if (context.style != NoteStyle.INLINE) return false
+  val lines =
+    noteRefs(runs).mapNotNull { context.notes[it.noteId] }.filter { context.isInlineAction(it) }
+  lines.forEach { note ->
+    append('\n')
+    withStyle(
+      SpanStyle(color = muted, fontSize = INLINE_NOTE_SP.sp, fontStyle = FontStyle.Italic)
+    ) {
+      appendRuns(note.runs, muted)
+    }
+  }
+  return lines.isNotEmpty()
+}
+
+private fun noteRefs(runs: List<Run>): List<NoteRef> = runs.flatMap { run ->
+  when (run) {
+    is NoteRef -> listOf(run)
+    is Response -> noteRefs(run.runs)
+    else -> noteRefs(run.shown().orEmpty())
+  }
+}
+
+/** A bottom sheet with [note]'s text under a title naming its kind; [onDismiss] closes it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun NoteSheet(
+  note: Note,
+  style: ReaderStyle,
+  onDismiss: () -> Unit,
+) {
+  val colors = MaterialTheme.colorScheme
+  ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+  ) {
+    val body: AnnotatedString =
+      remember(note, colors.onSurfaceVariant) {
+        buildAnnotatedString { appendRuns(note.runs, colors.onSurfaceVariant) }
+      }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+      Text(
+        text = stringResource(note.kind.labelRes()),
+        color = colors.onSurfaceVariant,
+        fontWeight = FontWeight.Bold,
+        fontSize = (SHEET_TITLE_SP * style.textScale).sp,
+      )
+      Text(
+        text = body,
+        fontFamily = HebrewFontFamily,
+        fontSize = (SHEET_BODY_SP * style.textScale).sp,
+        modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
+      )
+    }
+  }
+}
