@@ -1,0 +1,603 @@
+{
+  "formatVersion": 1,
+  "prayer": {
+    "id": "mincha",
+    "title": "Sample prayer",
+    "service": "MINCHA",
+    "blocks": [
+      {
+        "type": "Heading",
+        "id": "h1",
+        "text": "Sample prayer",
+        "level": 1
+      },
+      {
+        "type": "Heading",
+        "id": "h2",
+        "text": "Sample part one",
+        "level": 2
+      },
+      {
+        "type": "Rubric",
+        "id": "r1",
+        "runs": [
+          {
+            "type": "TextRun",
+            "text": "Sample instruction: stand for this sample passage"
+          }
+        ],
+        "role": "INSTRUCTION"
+      },
+      {
+        "type": "Rubric",
+        "id": "r2",
+        "runs": [
+          {
+            "type": "TextRun",
+            "text": "Sample speaker: the sample leader says this part"
+          }
+        ],
+        "role": "WHO_SAYS",
+        "condition": {
+          "role": "HAZZAN_REPETITION"
+        }
+      },
+      {
+        "type": "Paragraph",
+        "id": "p1",
+        "segments": [
+          {
+            "id": "p1-s1",
+            "runs": [
+              {
+                "type": "TextRun",
+                "text": "חֹגִתִת שֶגִה דֶדֹגִן",
+                "bold": true
+              },
+              {
+                "type": "NoteRef",
+                "noteId": "n-source"
+              },
+              {
+                "type": "TextRun",
+                "text": "פְלְך נֹחִך"
+              },
+              {
+                "type": "NoteRef",
+                "noteId": "n-action"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Paragraph",
+        "id": "p2",
+        "segments": [
+          {
+            "id": "p2-s1",
+            "runs": [
+              {
+                "type": "TextRun",
+                "text": "תֵזֶעִך גֶרֹת"
+              },
+              {
+                "type": "Response",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "קָנֶטֶם שֻסֻנִם"
+                  }
+                ]
+              },
+              {
+                "type": "TextRun",
+                "text": "טָחֻצְם סָרֻדִת"
+              },
+              {
+                "type": "Link",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "דְנֻנֹת קָטִה"
+                  }
+                ],
+                "targetId": "p1"
+              },
+              {
+                "type": "TextRun",
+                "text": "כַחֶה"
+              },
+              {
+                "type": "Link",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "רִטֻפַן תַצָפֶן"
+                  }
+                ]
+              },
+              {
+                "type": "NoteRef",
+                "noteId": "n-alt"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Paragraph",
+        "id": "p3",
+        "segments": [
+          {
+            "id": "p3-s1",
+            "runs": [
+              {
+                "type": "TextRun",
+                "text": "טֵלֶם טַנְחֹך"
+              },
+              {
+                "type": "Variant",
+                "byCustom": {
+                  "RHODESLI": [
+                    {
+                      "type": "TextRun",
+                      "text": "סֵשְקֹה פִרֹגֶם"
+                    }
+                  ],
+                  "TURKISH": [
+                    {
+                      "type": "TextRun",
+                      "text": "קֵזָך זְחִת דֶפֵת"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "TextRun",
+                "text": "עֻזִרֻה נִחִסַה"
+              },
+              {
+                "type": "Choice",
+                "id": "ch1",
+                "options": [
+                  {
+                    "id": "ch1-a",
+                    "runs": [
+                      {
+                        "type": "TextRun",
+                        "text": "שְכָן שַדַך"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "ch1-b",
+                    "runs": [
+                      {
+                        "type": "TextRun",
+                        "text": "טָלָלֶן לֶשֻעְם רַכָקָת"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-0",
+        "condition": {
+          "rule": "TACHANUN",
+          "negated": true
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp0",
+            "segments": [
+              {
+                "id": "cp0-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "לִלֻן כֻבֻעִם כֻטֹסִה"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "Rubric",
+            "id": "cr0",
+            "runs": [
+              {
+                "type": "TextRun",
+                "text": "Sample instruction: sample action for this sample condition"
+              }
+            ],
+            "role": "INSTRUCTION",
+            "condition": {
+              "rule": "TACHANUN"
+            }
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-1",
+        "condition": {
+          "rule": "PUBLIC_FAST"
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp1",
+            "segments": [
+              {
+                "id": "cp1-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "פִטֵחְן חֻעֵתֵם זֵצֶן"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-2",
+        "condition": {
+          "rule": "ROSH_CHODESH"
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp2",
+            "segments": [
+              {
+                "id": "cp2-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "מֶנֶך מֹחְעֻך שֵתֵשְה"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-3",
+        "condition": {
+          "rule": "HANUKKAH"
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp3",
+            "segments": [
+              {
+                "id": "cp3-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "בֵטֵה תְסֻם לֶמְם"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-4",
+        "condition": {
+          "rule": "PURIM"
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp4",
+            "segments": [
+              {
+                "id": "cp4-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "תְדֻסֶת שֻשֶשַך קֵצִה"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-5",
+        "condition": {
+          "rule": "TEN_DAYS_OF_REPENTANCE"
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp5",
+            "segments": [
+              {
+                "id": "cp5-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "סִלֹדֶת חָחַן לִפֻטֶן"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-6",
+        "condition": {
+          "rule": "BAREKHENU_SUMMER"
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp6",
+            "segments": [
+              {
+                "id": "cp6-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "שֹסֹכָת עְסֻה פָשַך"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-7",
+        "condition": {
+          "rule": "MORID_HATAL"
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp7",
+            "segments": [
+              {
+                "id": "cp7-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "זֶזִת גֵמֵצַה תֻסִת"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-8",
+        "condition": {
+          "rule": "EREV_SHABBAT"
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp8",
+            "segments": [
+              {
+                "id": "cp8-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "טֹדַם מִלִת קְסֹת"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-rhodesli",
+        "condition": {
+          "custom": "RHODESLI"
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp-rh",
+            "segments": [
+              {
+                "id": "cp-rh-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "גֶזֵת טֶנַך נֻשֵת"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-turkish",
+        "condition": {
+          "custom": "TURKISH"
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp-tu",
+            "segments": [
+              {
+                "id": "cp-tu-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "בַגְבֶך לֻזֹרֹך כֶסֶחֹת"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-hazzan",
+        "condition": {
+          "role": "HAZZAN_REPETITION"
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp-hz",
+            "segments": [
+              {
+                "id": "cp-hz-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "חְדַה גִפַך"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-indiv",
+        "condition": {
+          "role": "INDIVIDUAL"
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp-in",
+            "segments": [
+              {
+                "id": "cp-in-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "נְקֵן קְמָסָן"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-nested",
+        "condition": {
+          "rule": "ROSH_CHODESH",
+          "custom": "TURKISH"
+        },
+        "blocks": [
+          {
+            "type": "Conditional",
+            "id": "c-inner",
+            "condition": {
+              "rule": "PURIM",
+              "negated": true
+            },
+            "blocks": [
+              {
+                "type": "Paragraph",
+                "id": "cp-nest",
+                "segments": [
+                  {
+                    "id": "cp-nest-s1",
+                    "runs": [
+                      {
+                        "type": "TextRun",
+                        "text": "נֶעֵם פִרַשֶן דַדֵה"
+                      },
+                      {
+                        "type": "NoteRef",
+                        "noteId": "n-when"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "id": "n-source",
+        "kind": "SOURCE",
+        "runs": [
+          {
+            "type": "TextRun",
+            "text": "Sample source 1, 2-3"
+          }
+        ]
+      },
+      {
+        "id": "n-action",
+        "kind": "ACTION",
+        "runs": [
+          {
+            "type": "TextRun",
+            "text": "Sample action: bow here in this sample"
+          }
+        ]
+      },
+      {
+        "id": "n-when",
+        "kind": "WHEN",
+        "runs": [
+          {
+            "type": "TextRun",
+            "text": "Sample condition: said only on a sample day"
+          }
+        ],
+        "attachedTo": "c-nested"
+      },
+      {
+        "id": "n-alt",
+        "kind": "ALT_WORDING",
+        "runs": [
+          {
+            "type": "TextRun",
+            "text": "פְנַן שֵפָה"
+          },
+          {
+            "type": "TextRun",
+            "text": " (sample alternative wording)"
+          }
+        ]
+      }
+    ]
+  }
+}
