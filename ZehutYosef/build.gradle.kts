@@ -86,6 +86,7 @@ dependencies {
   "sidurImplementation"(libs.androidx.compose.ui.tooling.preview)
   "sidurImplementation"(libs.androidx.activity.compose)
   "sidurImplementation"(libs.androidx.lifecycle.viewmodel.compose)
+  "sidurImplementation"(libs.kotlinx.serialization.json)
 
   // The Compose compiler plugin runs for every variant and fails without the Compose runtime on the
   //  compile classpath. Compile-only keeps the runtime out of the barMitzvah app and its tests.

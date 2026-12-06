@@ -5,6 +5,7 @@
 package com.gindin.zehutyosef.reader
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,12 +28,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +65,9 @@ import com.gindin.prayerengine.model.TextRun
 import com.gindin.prayerengine.model.Variant
 import com.gindin.zehutyosef.R
 
+/** The test tag of the scrolling column of blocks. */
+internal const val PRAYER_LIST_TAG = "prayer-list"
+
 private const val BODY_SP = 17f
 private const val BODY_LINE_HEIGHT = 1.6f
 private const val RUBRIC_SP = 13f
@@ -74,15 +83,31 @@ internal fun flatten(blocks: List<Block>): List<Block> = blocks.flatMap {
 /**
  * A prayer, as one scrolling column of right-to-left Hebrew, with English rubrics in small muted
  * left-to-right text. Runs that need a day or a choice to be settled show the Rhodesli wording and
- * the first option until the prayer is resolved.
+ * the first option until the prayer is resolved. A long press on a paragraph calls
+ * [onLongPressSegment] with the id of the segment under the finger. [listState] is the column's
+ * scroll state, so a caller can scroll it; [insetTop] is false when something above the screen
+ * already clears the status bar.
  */
 @Composable
-fun PrayerScreen(prayer: Prayer, style: ReaderStyle) {
-  ReaderTheme(style.theme) { PrayerContent(prayer, style) }
+fun PrayerScreen(
+  prayer: Prayer,
+  style: ReaderStyle,
+  listState: LazyListState = rememberLazyListState(),
+  onLongPressSegment: (segmentId: String) -> Unit = {},
+  insetTop: Boolean = true,
+) {
+  ReaderTheme(style.theme) { PrayerContent(prayer, style, listState, onLongPressSegment, insetTop) }
 }
 
+/** [PrayerScreen]'s content, for a caller that has already applied [ReaderTheme]. */
 @Composable
-private fun PrayerContent(prayer: Prayer, style: ReaderStyle) {
+internal fun PrayerContent(
+  prayer: Prayer,
+  style: ReaderStyle,
+  listState: LazyListState = rememberLazyListState(),
+  onLongPressSegment: (segmentId: String) -> Unit = {},
+  insetTop: Boolean = true,
+) {
   val colors = MaterialTheme.colorScheme
   val blocks = remember(prayer) { flatten(prayer.blocks) }
   val responseLabel = stringResource(R.string.reader_response_description)
@@ -96,12 +121,15 @@ private fun PrayerContent(prayer: Prayer, style: ReaderStyle) {
           PaddingValues(
             start = 12.dp,
             end = 12.dp,
-            top = insets.calculateTopPadding() + 12.dp,
+            top = (if (insetTop) insets.calculateTopPadding() else 0.dp) + 12.dp,
             bottom = insets.calculateBottomPadding() + 12.dp,
           ),
-        modifier = Modifier.fillMaxSize(),
+        state = listState,
+        modifier = Modifier.fillMaxSize().testTag(PRAYER_LIST_TAG),
       ) {
-        items(blocks, key = { it.id }) { block -> BlockView(block, style, notes, responseLabel) }
+        items(blocks, key = { it.id }) { block ->
+          BlockView(block, style, notes, responseLabel, onLongPressSegment)
+        }
       }
     }
     openNote?.let { NoteSheet(it, style) { openNote = null } }
@@ -114,6 +142,7 @@ private fun BlockView(
   style: ReaderStyle,
   notes: NoteContext,
   responseLabel: String,
+  onLongPressSegment: (String) -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val spacing = Modifier.fillMaxWidth().padding(vertical = 8.dp)
@@ -133,12 +162,22 @@ private fun BlockView(
       val muted = colors.onSurfaceVariant
       val text = remember(block, muted, notes) { paragraphText(block, muted, notes) }
       val described = block.segments.any { s -> s.runs.any { it.hasResponse() } }
+      var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
       Text(
         text = text,
         inlineContent = notes.markers,
+        onTextLayout = { layout = it },
         modifier =
-          if (described) spacing.semantics { contentDescription = describe(block, responseLabel) }
-          else spacing,
+          (if (described) spacing.semantics { contentDescription = describe(block, responseLabel) }
+            else spacing)
+            .pointerInput(block, muted, notes) {
+              detectTapGestures(
+                onLongPress = { position ->
+                  val offset = layout?.getOffsetForPosition(position) ?: 0
+                  onLongPressSegment(segmentIdAt(block, offset, muted, notes))
+                }
+              )
+            },
         color = colors.onBackground,
         fontFamily = HebrewFontFamily,
         fontSize = scaled(BODY_SP, style),
@@ -171,6 +210,29 @@ private fun headingSize(level: Int): Float =
     2 -> HEADING_TWO_SP
     else -> HEADING_OTHER_SP
   }
+
+/**
+ * The id of the segment of [paragraph] that [offset], a character position in [paragraphText]'s
+ * result, falls in. An offset past the end belongs to the last segment.
+ */
+internal fun segmentIdAt(
+  paragraph: Paragraph,
+  offset: Int,
+  muted: Color,
+  notes: NoteContext? = null,
+): String {
+  var found = paragraph.segments.first()
+  paragraph.segments.forEachIndexed { index, segment ->
+    // Each segment is drawn after the text of those before it and one separator character.
+    val start =
+      if (index == 0) 0
+      else
+        paragraphText(paragraph.copy(segments = paragraph.segments.take(index)), muted, notes)
+          .length + 1
+    if (offset >= start) found = segment
+  }
+  return found.id
+}
 
 internal fun rubricText(
   rubric: Rubric,

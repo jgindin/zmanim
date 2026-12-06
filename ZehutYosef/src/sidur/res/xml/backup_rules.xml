@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026. Jay R. Gindin
+  -->
+
+<!-- Android 11 and older: back up only the reader's preference files. -->
+<full-backup-content>
+  <include domain="sharedpref" path="bookmarks.xml" />
+  <include domain="sharedpref" path="reader_settings.xml" />
+</full-backup-content>
