@@ -37,7 +37,13 @@ androidxTestRunner = "1.7.0"
 androidxTestRules = "1.7.0"
 androidxTestEspresso = "3.7.0"
 androidxTestUiautomator = "2.4.1"
-androidxComposeUiTest = "1.12.1"
+androidxComposeUiTest = "1.11.4"
+# Same release as the BOM below maps ui to. The BOM pins every other androidx.compose artifact (ui, foundation, material3, ...).
+# Newer Compose releases (BOM 2026.08.00 on) and lifecycle 2.11 need compileSdk 37; this is the
+#  newest set that builds against 36.
+androidxComposeBom = "2026.06.01"
+androidxActivity = "1.13.0"
+androidxLifecycle = "2.10.0"
 
 mikepenzIconicsCore = "2.5.10"
 mikepenzGoogleMaterialTypeface = "2.2.0.1.original"
@@ -86,6 +92,13 @@ androidx-test-espresso-core = { group = "androidx.test.espresso", name = "espres
 androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "androidxTestUiautomator" }
 androidx-compose-ui-test = { group = "androidx.compose.ui", name = "ui-test", version.ref = "androidxComposeUiTest" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4", version.ref = "androidxComposeUiTest" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "androidxComposeBom" }
+androidx-compose-runtime = { group = "androidx.compose.runtime", name = "runtime" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "androidxActivity" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
+roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }
 
 mikepenz-iconics-core = { group = "com.mikepenz", name = "iconics-core", version.ref = "mikepenzIconicsCore" }
 mikepenz-google-material-typeface = { group = "com.mikepenz", name = "google-material-typeface", version.ref = "mikepenzGoogleMaterialTypeface" }
@@ -120,6 +133,7 @@ detekt = { id = "dev.detekt", version.ref = "detekt" }
 #  provides Kotlin for the app modules, and applying that plugin on top of it breaks the build.
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 moallemi-advanced-build-version = { id = "org.moallemi.advanced-build-version", version.ref = "moallemiAdvancedBuildVersion" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }

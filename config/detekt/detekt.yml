@@ -17,6 +17,9 @@ naming:
     # Unit-test classes are named UT_<ClassUnderTest>, which this repo uses throughout its tests.
     classPattern: '[A-Z][a-zA-Z0-9]*|UT_[A-Za-z0-9_]+'
   FunctionNaming:
+    # Composable functions are named like the UI element they emit (PascalCase), which is the
+    #  Compose convention; ordinary functions keep the default pattern.
+    ignoreAnnotated: ['Composable']
     excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidHostTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**']
 
 style:
