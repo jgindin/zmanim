@@ -1,0 +1,278 @@
+/*
+ * Copyright (c) 2026. Jay R. Gindin
+ */
+
+package com.gindin.prayerengine
+
+import com.gindin.prayerengine.model.Block
+import com.gindin.prayerengine.model.Choice
+import com.gindin.prayerengine.model.ChoiceOption
+import com.gindin.prayerengine.model.Chosen
+import com.gindin.prayerengine.model.Condition
+import com.gindin.prayerengine.model.Conditional
+import com.gindin.prayerengine.model.Custom
+import com.gindin.prayerengine.model.Link
+import com.gindin.prayerengine.model.Note
+import com.gindin.prayerengine.model.NoteKind
+import com.gindin.prayerengine.model.NoteRef
+import com.gindin.prayerengine.model.Paragraph
+import com.gindin.prayerengine.model.Prayer
+import com.gindin.prayerengine.model.Response
+import com.gindin.prayerengine.model.Rubric
+import com.gindin.prayerengine.model.RubricRole
+import com.gindin.prayerengine.model.Rule
+import com.gindin.prayerengine.model.Segment
+import com.gindin.prayerengine.model.Service
+import com.gindin.prayerengine.model.SpeakerRole
+import com.gindin.prayerengine.model.TextRun
+import com.gindin.prayerengine.model.Variant
+import com.gindin.prayerengine.rules.RuleEvaluator
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class UT_Resolver {
+  private fun rules(vararg holding: Rule) = RuleEvaluator { it in holding }
+
+  private fun prayer(blocks: List<Block>, notes: List<Note> = emptyList()) =
+    Prayer("p", "P", Service.SHACHRIT, blocks, notes)
+
+  private fun para(id: String, text: String) =
+    Paragraph(id, listOf(Segment("$id.s", listOf(TextRun(text)))))
+
+  private fun cond(id: String, condition: Condition, vararg blocks: Block) =
+    Conditional(id, condition, blocks.toList())
+
+  private fun ids(prayer: Prayer) = prayer.blocks.map { it.id }
+
+  private fun resolve(
+    p: Prayer,
+    rules: RuleEvaluator = rules(),
+    custom: Custom = Custom.RHODESLI,
+    wordings: Map<String, String> = emptyMap(),
+  ) = p.resolve(rules, custom, wordings)
+
+  @Test
+  fun dropsConditionalWhenRuleFails() {
+    val p = prayer(listOf(cond("c", Condition(rule = Rule.TACHANUN), para("a", "x"))))
+    assertEquals(emptyList(), ids(resolve(p, rules())))
+  }
+
+  @Test
+  fun keepsContentsWhenRuleHolds() {
+    val p = prayer(listOf(cond("c", Condition(rule = Rule.TACHANUN), para("a", "x"))))
+    assertEquals(listOf("a"), ids(resolve(p, rules(Rule.TACHANUN))))
+  }
+
+  @Test
+  fun negatedRule() {
+    val winter = cond("w", Condition(rule = Rule.BAREKHENU_SUMMER, negated = true), para("w1", "w"))
+    val p = prayer(listOf(winter))
+    assertEquals(listOf("w1"), ids(resolve(p, rules())))
+    assertEquals(emptyList(), ids(resolve(p, rules(Rule.BAREKHENU_SUMMER))))
+  }
+
+  @Test
+  fun customOnlyBox() {
+    val turkish =
+      cond("t", Condition(rule = Rule.TACHANUN, custom = Custom.TURKISH), para("t1", "t"))
+    val rhodesli =
+      cond("r", Condition(rule = Rule.TACHANUN, custom = Custom.RHODESLI), para("r1", "r"))
+    val p = prayer(listOf(turkish, rhodesli))
+    val holding = rules(Rule.TACHANUN)
+    assertEquals(listOf("t1"), ids(resolve(p, holding, Custom.TURKISH)))
+    assertEquals(listOf("r1"), ids(resolve(p, holding, Custom.RHODESLI)))
+  }
+
+  @Test
+  fun variantPicksCustom() {
+    val variant =
+      Variant(
+        mapOf(Custom.TURKISH to listOf(TextRun("tk")), Custom.RHODESLI to listOf(TextRun("rh")))
+      )
+    val p = prayer(listOf(Paragraph("a", listOf(Segment("s", listOf(TextRun("x "), variant))))))
+    assertEquals(
+      listOf(TextRun("x "), TextRun("tk")),
+      (resolve(p, custom = Custom.TURKISH).blocks[0] as Paragraph).segments[0].runs,
+    )
+    val onlyTurkish =
+      prayer(
+        listOf(
+          Paragraph(
+            "a",
+            listOf(Segment("s", listOf(Variant(mapOf(Custom.TURKISH to listOf(TextRun("tk"))))))),
+          )
+        )
+      )
+    assertEquals(
+      emptyList(),
+      (resolve(onlyTurkish, custom = Custom.RHODESLI).blocks[0] as Paragraph).segments[0].runs,
+    )
+  }
+
+  @Test
+  fun conditionalRubricDropped() {
+    val rubric =
+      Rubric("r", listOf(TextRun("say")), RubricRole.INSTRUCTION, Condition(rule = Rule.PURIM))
+    val plain = Rubric("q", listOf(TextRun("always")), RubricRole.WHO_SAYS)
+    val p = prayer(listOf(rubric, plain))
+    assertEquals(listOf("q"), ids(resolve(p, rules())))
+    assertEquals(listOf("r", "q"), ids(resolve(p, rules(Rule.PURIM))))
+  }
+
+  @Test
+  fun whenNoteRemovedWithItsRef() {
+    val note = Note("n", NoteKind.WHEN, listOf(TextRun("when")), attachedTo = "c")
+    val kept = Note("k", NoteKind.SOURCE, listOf(TextRun("src")))
+    val body =
+      Paragraph("a", listOf(Segment("s", listOf(TextRun("x"), NoteRef("n"), NoteRef("k")))))
+    val p = prayer(listOf(cond("c", Condition(rule = Rule.TACHANUN), body)), listOf(note, kept))
+    val out = resolve(p, rules(Rule.TACHANUN))
+    assertEquals(listOf(kept), out.notes)
+    assertEquals(
+      listOf(TextRun("x"), NoteRef("k")),
+      (out.blocks[0] as Paragraph).segments[0].runs,
+    )
+  }
+
+  @Test
+  fun nestedConditionals() {
+    val inner = cond("in", Condition(rule = Rule.HANUKKAH), para("a", "a"))
+    val outer = cond("out", Condition(rule = Rule.TACHANUN), inner, para("b", "b"))
+    val p = prayer(listOf(outer))
+    assertEquals(listOf("a", "b"), ids(resolve(p, rules(Rule.TACHANUN, Rule.HANUKKAH))))
+    assertEquals(listOf("b"), ids(resolve(p, rules(Rule.TACHANUN))))
+    assertEquals(emptyList(), ids(resolve(p, rules(Rule.HANUKKAH))))
+  }
+
+  @Test
+  fun roshChodeshDuringHanukkah() {
+    val p =
+      prayer(
+        listOf(
+          cond("rc", Condition(rule = Rule.ROSH_CHODESH), para("a", "a")),
+          cond("h", Condition(rule = Rule.HANUKKAH), para("b", "b")),
+        )
+      )
+    assertEquals(listOf("a", "b"), ids(resolve(p, rules(Rule.ROSH_CHODESH, Rule.HANUKKAH))))
+  }
+
+  @Test
+  fun fastOnErevShabbat() {
+    val p =
+      prayer(
+        listOf(
+          cond("f", Condition(rule = Rule.PUBLIC_FAST), para("a", "a")),
+          cond("e", Condition(rule = Rule.EREV_SHABBAT), para("b", "b")),
+        )
+      )
+    assertEquals(listOf("a", "b"), ids(resolve(p, rules(Rule.PUBLIC_FAST, Rule.EREV_SHABBAT))))
+  }
+
+  @Test
+  fun turkishBoxRuleFails() {
+    val p =
+      prayer(
+        listOf(cond("t", Condition(rule = Rule.TACHANUN, custom = Custom.TURKISH), para("a", "a")))
+      )
+    assertEquals(emptyList(), ids(resolve(p, rules(), Custom.TURKISH)))
+  }
+
+  @Test
+  fun rhodesliBoxRuleFails() {
+    val p =
+      prayer(
+        listOf(cond("r", Condition(rule = Rule.TACHANUN, custom = Custom.RHODESLI), para("a", "a")))
+      )
+    assertEquals(emptyList(), ids(resolve(p, rules(), Custom.RHODESLI)))
+  }
+
+  private val choice =
+    Choice(
+      "ch",
+      listOf(
+        ChoiceOption("o1", listOf(TextRun("one"))),
+        ChoiceOption("o2", listOf(TextRun("two"))),
+      ),
+    )
+  private val choicePrayer = prayer(listOf(Paragraph("a", listOf(Segment("s", listOf(choice))))))
+
+  private fun runsOf(p: Prayer) = (p.blocks[0] as Paragraph).segments[0].runs
+
+  @Test
+  fun choiceDefaultsToPrinted() {
+    assertEquals(listOf(Chosen("ch", "o1", listOf(TextRun("one")))), runsOf(resolve(choicePrayer)))
+  }
+
+  @Test
+  fun choiceUsesPreference() {
+    val out = resolve(choicePrayer, wordings = mapOf("ch" to "o2"))
+    assertEquals(listOf(Chosen("ch", "o2", listOf(TextRun("two")))), runsOf(out))
+  }
+
+  @Test
+  fun choiceUnknownOptionFallsBack() {
+    val out = resolve(choicePrayer, wordings = mapOf("ch" to "zzz"))
+    assertEquals(listOf(Chosen("ch", "o1", listOf(TextRun("one")))), runsOf(out))
+  }
+
+  @Test
+  fun emptyChoiceDropped() {
+    val p =
+      prayer(
+        listOf(Paragraph("a", listOf(Segment("s", listOf(TextRun("x"), Choice("c", emptyList()))))))
+      )
+    assertEquals(listOf(TextRun("x")), runsOf(resolve(p)))
+  }
+
+  @Test
+  fun emptiedSegmentKept() {
+    val p = prayer(listOf(Paragraph("a", listOf(Segment("s", listOf(Variant(emptyMap())))))))
+    val out = resolve(p)
+    assertEquals(listOf(Segment("s", emptyList())), (out.blocks[0] as Paragraph).segments)
+  }
+
+  @Test
+  fun resolvesNestedRuns() {
+    val variant = Variant(mapOf(Custom.TURKISH to listOf(TextRun("tk"))))
+    val nested = Choice("c", listOf(ChoiceOption("o", listOf(variant))))
+    val wrapped = Response(listOf(Link(listOf(nested, NoteRef("gone")), "t")))
+    val p = prayer(listOf(Paragraph("a", listOf(Segment("s", listOf(wrapped))))))
+    assertEquals(
+      listOf(Response(listOf(Link(listOf(Chosen("c", "o", listOf(TextRun("tk")))), "t")))),
+      runsOf(resolve(p, custom = Custom.TURKISH)),
+    )
+  }
+
+  @Test
+  fun roleIsIgnored() {
+    val p =
+      prayer(listOf(cond("c", Condition(role = SpeakerRole.HAZZAN_REPETITION), para("a", "a"))))
+    assertEquals(listOf("a"), ids(resolve(p)))
+  }
+
+  private val turkishOnly = Variant(mapOf(Custom.TURKISH to listOf(TextRun("tk"))))
+
+  @Test
+  fun rubricRunsResolved() {
+    val rubric = Rubric("r", listOf(turkishOnly), RubricRole.INSTRUCTION)
+    val out = resolve(prayer(listOf(rubric)), custom = Custom.TURKISH)
+    assertEquals(listOf(TextRun("tk")), (out.blocks[0] as Rubric).runs)
+  }
+
+  @Test
+  fun noteRunsResolved() {
+    val note = Note("n", NoteKind.SOURCE, listOf(turkishOnly))
+    val out = resolve(prayer(emptyList(), listOf(note)), custom = Custom.TURKISH)
+    assertEquals(listOf(TextRun("tk")), out.notes[0].runs)
+  }
+
+  @Test
+  fun chosenRunsResolved() {
+    val chosen = Chosen("c", "o", listOf(turkishOnly))
+    val p = prayer(listOf(Paragraph("a", listOf(Segment("s", listOf(chosen))))))
+    assertEquals(
+      listOf(Chosen("c", "o", listOf(TextRun("tk")))),
+      runsOf(resolve(p, custom = Custom.TURKISH)),
+    )
+  }
+}
