@@ -1,7 +1,7 @@
 # Master Architectural Roadmap: Zmanim & Zehut Yosef
 
 **Author:** Jay R. Gindin & Antigravity
-**Date:** 2026-09-13 (Revised 2026-09-14 twice and 2026-09-16 — see Revision Notes)
+**Date:** 2026-09-13 (Revised 2026-09-14 twice, 2026-09-16 and 2026-12-06 — see Revision Notes)
 **Status:** Approved Architectural Blueprint
 **Platforms:** Android (Mobile & Tablet), Wear OS, iOS (Compose Multiplatform), Desktop
 
@@ -48,6 +48,13 @@
 - The screens still receive locations through `ZmanimService` and the event bus; Phase 4a replaces that path.
 
 **2026-11-27** — Phase 2 is closed. The maintainer confirmed that no disclosure change is needed and that the app works offline on a phone; the APK size and cold start were not measured. The Play Console declaration for `ACCESS_FINE_LOCATION` (Task 9 Step 1a) is still open and must be filed by 2027-01-27.
+
+**2026-12-06** — the Phase 3 design (`phase3/phase-3-design.md`) replaces the Phase 3 outline in Section 3:
+- Phase 3 is now "Weekday Mincha end to end" (the `sidur` app reading weekday Mincha, from the converted text to the reader); see `phase3/`.
+- The reading parts of Phase 4b (4b.2 notes, 4b.3 reading customizations, 4b.4 table of contents, and 4b.6 accessibility) move into Phase 3 for the `sidur` app.
+- 4b.5 is dropped: the custom is a setting, not a toolbar toggle, because users rarely switch.
+- The text and its converter live in a private repository; the public repository holds an invented sample book.
+- `:ZmanAndroid`, a new Android library holding the shared device-location code, is added to the module graph (Section 2a).
 
 ---
 
@@ -104,6 +111,9 @@ flowchart TD
         ZL[":ZmanLib — zmanim calculations. Kotlin in Phase 1, JVM/Android-only until Phase 6 validates a multiplatform calculation engine"]
         PE[":PrayerEngine — liturgical domain model, KMP from day one (Phase 3)"]
     end
+    subgraph L1A ["Layer 1b: Android Shared Library (not KMP)"]
+        ZA[":ZmanAndroid — Android library with the shared device-location code, used by both apps (Phase 3)"]
+    end
     subgraph L2 ["Layer 2: One Shared UI Module"]
         CU[":core-ui — only genuinely cross-target UI, e.g. next-zman countdown display logic shared by the main screen, Glance widget, and watch complication (introduced Phase 4a)"]
     end
@@ -113,6 +123,9 @@ flowchart TD
         WEAR[":wear — Wear OS app (Phase 5, the one genuinely necessary new module — separate APK by nature)"]
     end
 
+    ZL --> ZA
+    ZA --> AND
+    ZA --> ZY
     ZU --> CU
     ZL --> CU
     PE --> CU
@@ -214,11 +227,13 @@ flowchart TD
 
 ---
 
-### Phase 3: Zehut Yosef Liturgical Engine & DavkaWriter Ingestion
+### Phase 3: Zehut Yosef Liturgical Engine & DavkaWriter Ingestion — Weekday Mincha End to End
 
-**Estimated effort:** 2–4+ months. This is the largest, least-scoped phase in the roadmap — treat early milestones (ingestion format understood, one full weekday Shacharit round-tripped end to end) as the real checkpoints, not the phase-level objective.
+**Status:** The approved design is `phase3/phase-3-design.md`. Phase 3 now delivers weekday Mincha end to end in the `sidur` app; the milestones after it are listed at the end of this phase. Each item below says where the design does it.
 
-**Objective:** Transform the Siddur from static text files into a dynamic, halachically intelligent liturgical engine that faithfully represents the **Zehut Yosef** prayer book, handles footnotes, and supports both the **Rhodesli** and **Turkish** customs.
+**Estimated effort:** 7–10 weeks for the weekday Mincha slice (design Section 11). The milestones after it are planned separately. The real checkpoint is weekday Mincha round-tripped end to end: exported from DavkaWriter, converted, shown by the date rules, and read in the new reader.
+
+**Objective:** Transform the Siddur from static text files into a dynamic, halachically intelligent liturgical engine that faithfully represents the **Zehut Yosef** prayer book, handles footnotes, and supports both the **Rhodesli** and **Turkish** customs. The full siddur is the goal; this phase builds one prayer, weekday Mincha, all the way through (text conversion, date rules, and the new reader), and the milestones below widen it.
 
 ```mermaid
 flowchart TD
@@ -231,11 +246,11 @@ flowchart TD
     end
 ```
 
-- **3.1: DavkaWriter Ingestion & Normalization Pipeline:**
+- **3.1: DavkaWriter Ingestion & Normalization Pipeline:** *Done by design Sections 6.1 and 6.5.*
   - Ingest raw texts for daily prayers, fast days, and holidays from DavkaWriter (`.dwd` / exported formatted texts).
   - Parse and extract Hebrew body text with full vocalization (nikud) and cantillation (teamim); rubrics and instructions; footnotes and annotations (preserve footnote numbers, original scholarly notes, and source citations).
   - Output normalized, versioned `kotlinx.serialization` data structures into `zehut-yosef-text`.
-- **3.2: Structured Liturgical Domain Model (`:PrayerEngine` in KMP, `explicitApiMode` on from the start):**
+- **3.2: Structured Liturgical Domain Model (`:PrayerEngine` in KMP, `explicitApiMode` on from the start):** *Done by design Section 6.2.*
   - Define structured domain entities:
     ```kotlin
     data class Prayer(val id: String, val title: String, val sections: List<PrayerSection>)
@@ -248,14 +263,23 @@ flowchart TD
     }
     data class Footnote(val id: Int, val marker: String, val content: String)
     ```
-- **3.3: Tradition Variant Switch (Rhodesli vs. Turkish):**
+- **3.3: Tradition Variant Switch (Rhodesli vs. Turkish):** *Done by design Section 6.3, with the customs as marked in the book.*
   - Add user preference in settings: **Rhodesli Tradition** (Customs of Rhodes and diaspora communities like Seattle's Ezra Bessaroth) and **Turkish Tradition** (Customs of Istanbul, Izmir, etc.).
   - Tag prayer blocks with liturgical variants where wording, order of piyyutim, or psalms diverge.
-- **3.4: Calendar-Aware Dynamic Insertion Engine:**
+- **3.4: Calendar-Aware Dynamic Insertion Engine:** *Done by design Section 6.3, Mincha's rules first.*
   - Query `:ZmanLib` for the active Hebrew date, time of day, and holiday status.
   - Dynamically resolve seasonal Amidah/Birkat Hamazon blessings, holiday additions (Ya'aleh V'Yavo, Al HaNissim, Atah Chonantanu), Tachanun/Vidui logic, and fast-day/special-day insertions (Aneinu, Selichot, Avinu Malkeinu, Hallel full vs. half).
-- **3.5: Full Liturgical Coverage:**
+- **3.5: Full Liturgical Coverage:** *Becomes the milestones below.*
   - Shacharit, Mincha, Arvit, Musaf across weekday/Shabbat/Rosh Chodesh/festivals/fast days/Chol HaMoed; Birkat Hamazon, Meen Shalosh, Tefillat HaDerech, Bedtime Shema, Sefirat HaOmer with nightly counting formula and Harachaman.
+- **Milestones after the weekday Mincha slice:**
+  1. Arvit, Birkat Hamazon and Me'en Shalosh;
+  2. `barMitzvah` cut over to the new reader;
+  3. Shacharit;
+  4. Hamesh Taaniyot and Selichot;
+  5. the English translation;
+  6. Hebrew-calendar date picker;
+  7. Shabbat and festivals, last: the app is not used on Shabbat or festivals, so these are only for reviewing and preparing the prayers ahead of time.
+- **Moved here from Phase 4b:** 4b.2 notes, 4b.3 reading customizations, 4b.4 table of contents, and 4b.6 accessibility, all for the `sidur` app.
 
 ---
 
@@ -304,16 +328,13 @@ flowchart TD
 
 ### Phase 4b: Zehut Yosef — Compose Siddur Reader
 
-**Depends on:** Phase 3 only. **Estimated effort:** 4–6 weeks once Phase 3's domain model is stable.
+**Depends on:** Phase 3 only. **Estimated effort:** to be re-estimated, since most of the reader is built in Phase 3.
 
-**Objective:** Build a modern, reactive Jetpack Compose reader for the Zehut Yosef siddur atop the Phase 3 liturgical domain model. Convert `:ZehutYosef`'s remaining Java sources to Kotlin screen-by-screen, same rationale as Phase 4a. DI and test tooling follow the same choices as Phase 4a (`kotlin-inject`/Koin fallback; Turbine, MockK, Compose UI testing) for consistency across the two apps.
+**Objective:** Build a modern, reactive Jetpack Compose reader for the Zehut Yosef siddur atop the Phase 3 liturgical domain model. The notes, reading customizations, table of contents and accessibility parts are built in Phase 3 for the `sidur` app. Convert `:ZehutYosef`'s remaining Java sources to Kotlin screen-by-screen, same rationale as Phase 4a. DI and test tooling follow the same choices as Phase 4a (`kotlin-inject`/Koin fallback; Turbine, MockK, Compose UI testing) for consistency across the two apps.
 
 - **4b.1: Hebrew Layout Engine:** Exceptional right-to-left (RTL) typography with pixel-perfect vowel (nikud) alignment using bundled authentic Sephardic typefaces (`Shlomo.ttf`, `TaameyCLM`).
-- **4b.2: Interactive Footnotes:** Subtle, non-intrusive superscript footnote indicators that open a bottom sheet or expand in-place upon tapping.
-- **4b.3: Reading Customizations:** Font size slider, line-spacing controls, contrast themes (AMOLED Pure Black, Soft Sepia, Bright White), "Keep Screen On" mode during prayer.
-- **4b.4: Navigation Drawer / Bottom Sheet:** Instant jump list to prayer milestones.
-- **4b.5: Tradition Switch in Toolbar:** Instant visual indicator and toggle between Rhodesli and Turkish customs.
-- **4b.6: Accessibility Pass:** screen-reader navigation through prayer structure (not just raw text), dynamic type support, and contrast-safe themes.
+- **Kotlin conversion of the `barMitzvah` Java screens:** these screens disappear at the Phase 3 cut-over to the new reader instead of being converted.
+- **4b.5 (dropped):** a custom toggle in the toolbar. The custom is a setting, because users rarely switch.
 
 ---
 
@@ -381,9 +402,9 @@ flowchart TD
 |---|---|---|---|
 | 1 — Foundation, VCS, Tooling | — | 4–6 weeks | Tooling/process risk (VCS + build-system migration), not code risk |
 | 2 — Location | 1 | 2–3 weeks | Low; well-trodden Android APIs |
-| 3 — Liturgical Engine | 1 | 2–4+ months | High; DavkaWriter format and halachic rule coverage are open-ended |
+| 3 — Liturgical Engine (weekday Mincha first) | 1 | 7–10 weeks for the weekday Mincha slice; the milestones after it are planned separately | High; DavkaWriter format and halachic rule coverage are open-ended |
 | 4a — Zmanim Compose/DI | 2 | 6–8 weeks | Moderate; standard but broad UI rewrite |
-| 4b — Zehut Yosef Compose | 3 | 4–6 weeks after 3 stabilizes | Moderate; depends on Phase 3's domain model being settled |
+| 4b — Zehut Yosef Compose | 3 | To be re-estimated; most of the reader is built in Phase 3 | Moderate; depends on Phase 3's domain model being settled |
 | 5 — Wear OS | 4a | 3–4 weeks | Low-moderate |
 | 6 — iOS (CMP) | 4a, 4b | 3–4+ months | High; `:ZmanLib` multiplatform migration (KosherKotlin spike) plus CMP iOS accessibility/native-integration maturity |
 
