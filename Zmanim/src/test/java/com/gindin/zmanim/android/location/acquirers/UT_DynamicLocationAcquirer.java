@@ -190,7 +190,7 @@ public class UT_DynamicLocationAcquirer {
    *  Services are available when the request starts.
    */
   public static DynamicLocationAcquirer startingOnThisThread( SharedPreferences prefs, Context context ) {
-    return new DynamicLocationAcquirer( prefs, context, FusedLocationSource.create( context ),
+    return new DynamicLocationAcquirer( prefs, context, ZmanimLocationSource.create( context ),
       CoroutineScopeKt.CoroutineScope( Dispatchers.getUnconfined() ) );
   }
 

@@ -21,16 +21,17 @@ that ships to them. `minSdk` is 24, `compileSdk`/`targetSdk` are 36, and the bui
 | Module | What | Language |
 |---|---|---|
 | `:ZmanUtils` | Event bus, MVP base types, `TelemetryTracker`. | Kotlin Multiplatform (`commonMain`, `jvmCommonMain`, `androidMain` via the AGP KMP library plugin) |
+| `:ZmanAndroid` | Android code shared by the apps: the device's fused location source (`FusedLocationSource`, `PlayServicesFusedClient`). | Kotlin Multiplatform with an Android target only, via the AGP KMP library plugin, `explicitApi()` |
 | `:ZmanLib` | The domain: Hebrew calendar, holidays, zmanim, locations, notification scheduling. Wraps KosherJava. | Kotlin (JVM/Android), `explicitApi()` |
 | `:Zmanim` | The Zmanim app UI and services. | Java (Kotlin interop is on; a few Kotlin files) |
 | `:ZehutYosef` | The siddur app UI. | Java |
 | `build-logic/` | An included build with the convention plugins and custom Gradle tasks. | Kotlin |
 
-`:ZmanLib` and `:ZmanUtils` are called from the Java apps: **their Java-visible API (names,
-signatures, `@JvmStatic`/`@JvmField`/`const`, nullability, `@Throws`, visibility) must not change
-without fixing every Java caller.** Kotlin file and class names are visible to Java too. Roadmap
-phases 4a/4b will convert the apps to Kotlin and Compose screen by screen; do not convert Java
-files opportunistically.
+`:ZmanLib`, `:ZmanUtils` and `:ZmanAndroid` are called from the Java apps: **their Java-visible API
+(names, signatures, `@JvmStatic`/`@JvmField`/`const`, nullability, `@Throws`, visibility) must not
+change without fixing every Java caller.** Kotlin file and class names are visible to Java too.
+Roadmap phases 4a/4b will convert the apps to Kotlin and Compose screen by screen; do not convert
+Java files opportunistically.
 
 ## Build, test and run
 
@@ -66,11 +67,12 @@ The build needs a `local.properties` with `sdk.dir=` (not committed). The Gradle
   which has every `java.*` API, so a call Android lacks at API 24 (for example `java.nio.file`, which
   Android adds in API 26) passes every unit test and crashes on old devices. `checkNewApi` runs
   lint's fatal-only "vital" checks, with `NewApi` made fatal, on the apps' release variants (release
-  builds run them too), and lint limited to `NewApi` on `:ZmanUtils`' Android target. `:ZmanLib` is
-  a plain JVM module and is **not** covered: lint does not apply `NewApi` there. Java 8+ APIs that
-  core library desugaring backports (`java.time`) are fine. When lint cannot see a version check
-  (for example one inside a helper that calls a lambda), restructure so the check is visible, or
-  use a narrow `@RequiresApi`/`@SuppressLint("NewApi")` with a reason; there is no lint baseline.
+  builds run them too), and lint limited to `NewApi` on the Android targets of `:ZmanUtils` and
+  `:ZmanAndroid`. `:ZmanLib` is a plain JVM module and is **not** covered: lint does not apply
+  `NewApi` there. Java 8+ APIs that core library desugaring backports (`java.time`) are fine. When
+  lint cannot see a version check (for example one inside a helper that calls a lambda),
+  restructure so the check is visible, or use a narrow `@RequiresApi`/`@SuppressLint("NewApi")`
+  with a reason; there is no lint baseline.
 
 - **Formatting: ktfmt**, Google style, **100 columns**, for all Kotlin and `.kts` (including
   `build-logic`). Long `//` comments are not re-wrapped by ktfmt: wrap them by hand. Java is not
@@ -95,6 +97,7 @@ The build needs a `local.properties` with `sdk.dir=` (not committed). The Gradle
 |---|---|---|
 | Domain tests (JUnit 5), incl. a golden table of every zman's time | `ZmanLib/src/test` (`golden/`, `upgrade/`) | `:ZmanLib:test` |
 | ZmanUtils tests (kotlin-test) | `ZmanUtils/src/jvmTest` | `:ZmanUtils:jvmTest` |
+| ZmanAndroid host tests (JUnit 4 via the vintage engine, Robolectric, Mockito) | `ZmanAndroid/src/androidHostTest` | `:ZmanAndroid:test` |
 | Robolectric tests (JUnit 4 via the vintage engine), incl. notification pipeline, permission logic, saved-state upgrade tests | `Zmanim/src/test`, `ZehutYosef/src/test` | `test` |
 | Roborazzi screenshots (goldens in `Zmanim/screenshots`, `ZehutYosef/screenshots`) | the `*SnapshotTest` classes | `verifyRoborazziDebug`; `recordRoborazziDebug` only when a visual change is intended, and say so in the PR |
 | On-device (emulator) tests | `Zmanim/src/androidTest`, `ZehutYosef/src/androidTest` | `:Zmanim:connectedDebugAndroidTest`, `:ZehutYosef:connectedBarMitzvahDebugAndroidTest`, `...SidurDebugAndroidTest` |
@@ -236,9 +239,12 @@ policy updates the public one too.
   to the screens through `ZmanimService` and the event bus, which Phase 4a replaces.
   - **The device's location:** `FusedLocationSource` (a `LocationSource` whose answers are a
     `Flow<LocationState>`) takes a fix under 30 minutes old or asks for a fresh high-accuracy one
-    for up to 30 seconds. `DeviceLocationBridge` gives `ZmanimService` the first answer, as a fix
-    or as the `LocationError` code the screens show. An approximate-only grant is accepted, and the
-    main screen warns about it once (`ApproximateLocationWarning`).
+    for up to 30 seconds. It lives in `:ZmanAndroid`, in the package
+    `com.gindin.zmanim.android.location.acquirers`, with `PlayServicesFusedClient`, and takes
+    everything app-specific through its constructor; `ZmanimLocationSource` in `:Zmanim` wires it
+    to the app's preferences, saved location, place data and the bundled geoid grid. `DeviceLocationBridge` gives `ZmanimService` the first answer,
+    as a fix or as the `LocationError` code the screens show. An approximate-only grant is
+    accepted, and the main screen warns about it once (`ApproximateLocationWarning`).
   - **Naming a place, and finding a typed one:** `ResolverChain` asks, in order, the cache
     (`FileGeocodeCache`, file `GeocodeCache`; it reads the older `CachedLocations` file once, on
     upgrade), the system geocoder (`SystemGeocoder`, the only part that goes online), then the

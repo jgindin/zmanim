@@ -31,13 +31,13 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  * [FusedLocationSource] has checked [grantOf], so the missing-permission lint is suppressed on
  * them.
  */
-class PlayServicesFusedClient(
+public class PlayServicesFusedClient(
   private val fused: FusedLocationProviderClient,
   private val settings: SettingsClient,
   private val looper: Looper = Looper.getMainLooper(),
 ) : FusedClient {
 
-  constructor(
+  public constructor(
     context: Context
   ) : this(
     LocationServices.getFusedLocationProviderClient(context),
@@ -74,11 +74,11 @@ class PlayServicesFusedClient(
     return { fused.removeLocationUpdates(callback) }
   }
 
-  companion object {
+  public companion object {
 
     /** How much location access [context]'s app has. */
     @JvmStatic
-    fun grantOf(context: Context): LocationGrant {
+    public fun grantOf(context: Context): LocationGrant {
       fun granted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
       return when {
@@ -90,7 +90,7 @@ class PlayServicesFusedClient(
 
     /** Whether [context]'s device has Play services it can use. */
     @JvmStatic
-    fun playServicesAvailable(context: Context): Boolean =
+    public fun playServicesAvailable(context: Context): Boolean =
       GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) ==
         ConnectionResult.SUCCESS
   }

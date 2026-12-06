@@ -38,7 +38,7 @@ public class DynamicLocationAcquirer
     @NonNull Context      context
   ) {
 
-    this( locationManagementPrefs, context, FusedLocationSource.create( context ),
+    this( locationManagementPrefs, context, ZmanimLocationSource.create( context ),
       CoroutineScopeKt.CoroutineScope( SupervisorKt.SupervisorJob( null ).plus( Dispatchers.getDefault() ) ) );
   }
 

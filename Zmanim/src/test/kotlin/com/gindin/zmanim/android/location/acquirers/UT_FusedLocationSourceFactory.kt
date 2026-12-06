@@ -36,7 +36,7 @@ class UT_FusedLocationSourceFactory {
   @Before
   @After
   fun forgetShared() {
-    FusedLocationSource.forgetShared()
+    ZmanimLocationSource.forgetShared()
   }
 
   @Test
@@ -52,7 +52,7 @@ class UT_FusedLocationSourceFactory {
 
     val states =
       withTimeout(10.seconds) {
-        FusedLocationSource.create(app).locations(LocationQuery(acceptRecent = true)).toList()
+        ZmanimLocationSource.create(app).locations(LocationQuery(acceptRecent = true)).toList()
       }
 
     val unavailable = states.single() as LocationState.Unavailable
@@ -62,7 +62,7 @@ class UT_FusedLocationSourceFactory {
 
   @Test
   fun theGeoidGridIsTheBundledAsset() = runBlocking {
-    val geoid = BundledGeoidGrid({ app.assets.open(FusedLocationSource.GEOID_ASSET) })
+    val geoid = BundledGeoidGrid({ app.assets.open(ZmanimLocationSource.GEOID_ASSET) })
 
     assertNotNull(geoid.heightMeters(31.7683, 35.2137))
     assertNull(geoid.loadFailure)
