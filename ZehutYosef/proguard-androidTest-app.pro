@@ -15,6 +15,19 @@
 -keep,allowobfuscation class androidx.recyclerview.widget.RecyclerView { *; }
 -keep,allowobfuscation class androidx.recyclerview.widget.RecyclerView$Adapter { *; }
 
+# ReaderLaunchTest drives the reader through Compose's test rule, which creates an IdlingResourceRegistry (a coroutine
+#  Job) and then reads the semantics tree, the focus and input machinery, and the Recomposer, none of which the app
+#  itself calls; Compose's collections (mutableIntObjectMapOf and the like) are among them.
+-keep,allowobfuscation class kotlinx.coroutines.** { *; }
+-keep,allowobfuscation class androidx.compose.** { *; }
+-keep,allowobfuscation class androidx.collection.** { *; }
+
+# The compose test rule's coroutine machinery calls static bridges in the Kotlin standard library (for example
+#  ContinuationInterceptor.DefaultImpls.releaseInterceptedContinuation and DebugProbesKt.probeCoroutineSuspended) by
+#  their original names, which the mapping AGP applies to the test APK does not cover for them, so the coroutines
+#  package keeps its names and members.
+-keep class kotlin.coroutines.** { *; }
+
 # AboutScreenTest opens the About screen the way the navigation drawer does, through About's constructor and show(),
 #  which R8 may inline into the drawer's code. They keep their names too, so that the test's call does not depend on
 #  the mapping AGP applies to the test APK.

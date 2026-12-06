@@ -1,0 +1,78 @@
+/*
+ * Copyright (c) 2026. Jay R. Gindin
+ */
+
+package com.gindin.zehutyosef.reader
+
+import android.content.Context
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import com.gindin.zehutyosef.R
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Roborazzi goldens of the reader's first screen, drawn from the invented sample book. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+// A 411 dp wide phone, the width the reader's text density is tuned for.
+@Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
+class PrayerScreenSnapshotTest {
+  @get:Rule val compose = createComposeRule()
+
+  private val prayer by lazy { BookRepository(context.assets).prayer("mincha") }
+
+  private val context: Context
+    get() = ApplicationProvider.getApplicationContext()
+
+  private fun capture(style: ReaderStyle, path: String) {
+    compose.setContent { PrayerScreen(prayer, style) }
+    compose.onRoot().captureRoboImage(path)
+  }
+
+  @Test
+  fun lightDefault() =
+    capture(ReaderStyle(theme = ThemeChoice.LIGHT), "screenshots/reader-light-default.png")
+
+  @Test
+  fun darkDefault() =
+    capture(ReaderStyle(theme = ThemeChoice.DARK), "screenshots/reader-dark-default.png")
+
+  @Test
+  fun largestText() =
+    capture(
+      ReaderStyle(textScale = 2f, theme = ThemeChoice.LIGHT),
+      "screenshots/reader-largest-text.png",
+    )
+
+  @Test
+  fun responseIsAnnouncedBeforeItsText() {
+    compose.setContent { PrayerScreen(prayer, ReaderStyle(theme = ThemeChoice.LIGHT)) }
+    val label = context.getString(R.string.reader_response_description)
+    // The sample's second paragraph reads: words, a response, words.
+    val description =
+      compose
+        .onNode(hasContentDescription(label, substring = true))
+        .fetchSemanticsNode()
+        .config[SemanticsProperties.ContentDescription]
+        .single()
+    val before = description.indexOf("תֵזֶעִך גֶרֹת")
+    val announcement = description.indexOf(label)
+    val response = description.indexOf("קָנֶטֶם שֻסֻנִם")
+    assertTrue("the words before the response come first", before in 0 until announcement)
+    assertTrue("the announcement comes right before the response", announcement < response)
+    assertEquals(
+      "$label: ",
+      description.substring(announcement, response),
+    )
+  }
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026. Jay R. Gindin
+  -->
+
+<manifest
+  xmlns:android="http://schemas.android.com/apk/res/android"
+>
+
+  <application>
+
+    <!-- The activity that createComposeRule() launches in the Robolectric tests. -->
+    <activity
+      android:name="androidx.activity.ComponentActivity"
+      android:exported="true"
+    />
+
+  </application>
+
+</manifest>
