@@ -19,7 +19,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -45,6 +48,7 @@ import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Link
+import com.gindin.prayerengine.model.Note
 import com.gindin.prayerengine.model.NoteRef
 import com.gindin.prayerengine.model.Paragraph
 import com.gindin.prayerengine.model.Prayer
@@ -82,6 +86,8 @@ private fun PrayerContent(prayer: Prayer, style: ReaderStyle) {
   val colors = MaterialTheme.colorScheme
   val blocks = remember(prayer) { flatten(prayer.blocks) }
   val responseLabel = stringResource(R.string.reader_response_description)
+  var openNote by remember { mutableStateOf<Note?>(null) }
+  val notes = rememberNoteContext(prayer, style) { openNote = it }
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
     Box(Modifier.fillMaxSize().background(colors.background)) {
       val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -95,9 +101,10 @@ private fun PrayerContent(prayer: Prayer, style: ReaderStyle) {
           ),
         modifier = Modifier.fillMaxSize(),
       ) {
-        items(blocks, key = { it.id }) { block -> BlockView(block, style, responseLabel) }
+        items(blocks, key = { it.id }) { block -> BlockView(block, style, notes, responseLabel) }
       }
     }
+    openNote?.let { NoteSheet(it, style) { openNote = null } }
   }
 }
 
@@ -105,6 +112,7 @@ private fun PrayerContent(prayer: Prayer, style: ReaderStyle) {
 private fun BlockView(
   block: Block,
   style: ReaderStyle,
+  notes: NoteContext,
   responseLabel: String,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -123,10 +131,11 @@ private fun BlockView(
       )
     is Paragraph -> {
       val muted = colors.onSurfaceVariant
-      val text = remember(block, muted) { paragraphText(block, muted) }
+      val text = remember(block, muted, notes) { paragraphText(block, muted, notes) }
       val described = block.segments.any { s -> s.runs.any { it.hasResponse() } }
       Text(
         text = text,
+        inlineContent = notes.markers,
         modifier =
           if (described) spacing.semantics { contentDescription = describe(block, responseLabel) }
           else spacing,
@@ -139,10 +148,12 @@ private fun BlockView(
     }
     is Rubric ->
       CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        val muted = colors.onSurfaceVariant
         Text(
-          text = buildAnnotatedString { appendRuns(block.runs, colors.onSurfaceVariant) },
+          text = remember(block, muted, notes) { rubricText(block, muted, notes) },
+          inlineContent = notes.markers,
           modifier = spacing,
-          color = colors.onSurfaceVariant,
+          color = muted,
           fontSize = scaled(RUBRIC_SP, style),
           textAlign = TextAlign.Start,
         )
@@ -161,19 +172,33 @@ private fun headingSize(level: Int): Float =
     else -> HEADING_OTHER_SP
   }
 
-internal fun paragraphText(paragraph: Paragraph, muted: Color): AnnotatedString =
-  buildAnnotatedString {
-    paragraph.segments.forEachIndexed { index, segment ->
-      if (index > 0) append(' ')
-      appendRuns(segment.runs, muted)
-    }
+internal fun rubricText(
+  rubric: Rubric,
+  muted: Color,
+  notes: NoteContext? = null,
+): AnnotatedString = buildAnnotatedString {
+  appendRuns(rubric.runs, muted, notes)
+  if (notes != null) appendInlineActions(rubric.runs, notes, muted)
+}
+
+internal fun paragraphText(
+  paragraph: Paragraph,
+  muted: Color,
+  notes: NoteContext? = null,
+): AnnotatedString = buildAnnotatedString {
+  var endsInLine = false
+  paragraph.segments.forEachIndexed { index, segment ->
+    if (index > 0) append(if (endsInLine) '\n' else ' ')
+    appendRuns(segment.runs, muted, notes)
+    endsInLine = notes != null && appendInlineActions(segment.runs, notes, muted)
   }
+}
 
 /**
  * The runs that a variant, choice, chosen or link shows until the prayer is resolved: the Rhodesli
  * wording, the first option, and so on. Null for the other kinds of run.
  */
-private fun Run.shown(): List<Run>? =
+internal fun Run.shown(): List<Run>? =
   when (this) {
     is Variant -> byCustom[Custom.RHODESLI].orEmpty()
     is Choice -> options.first().runs
@@ -189,7 +214,11 @@ private fun Run.shown(): List<Run>? =
  * its own (a response, variant, choice or link) is set off from its neighbors by a space where the
  * neighboring text has none.
  */
-private fun AnnotatedString.Builder.appendRuns(runs: List<Run>, muted: Color) {
+internal fun AnnotatedString.Builder.appendRuns(
+  runs: List<Run>,
+  muted: Color,
+  notes: NoteContext? = null,
+) {
   var afterInline = false
   runs.forEach { run ->
     when (run) {
@@ -203,16 +232,15 @@ private fun AnnotatedString.Builder.appendRuns(runs: List<Run>, muted: Color) {
         padWithSpace()
         withStyle(SpanStyle(color = muted)) {
           append('(')
-          appendRuns(run.runs, muted)
+          appendRuns(run.runs, muted, notes)
           append(')')
         }
         afterInline = true
       }
-      // Notes get their markers later.
-      is NoteRef -> Unit
+      is NoteRef -> if (notes != null) appendNoteMarker(run, notes)
       else -> {
         padWithSpace()
-        appendRuns(run.shown().orEmpty(), muted)
+        appendRuns(run.shown().orEmpty(), muted, notes)
         afterInline = true
       }
     }
