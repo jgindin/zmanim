@@ -189,7 +189,7 @@
         "type": "Conditional",
         "id": "c-0",
         "condition": {
-          "rule": "TACHANUN",
+          "rules": ["TACHANUN"],
           "negated": true
         },
         "blocks": [
@@ -219,7 +219,7 @@
             ],
             "role": "INSTRUCTION",
             "condition": {
-              "rule": "TACHANUN"
+              "rules": ["TACHANUN"]
             }
           }
         ]
@@ -228,7 +228,7 @@
         "type": "Conditional",
         "id": "c-1",
         "condition": {
-          "rule": "PUBLIC_FAST"
+          "rules": ["PUBLIC_FAST"]
         },
         "blocks": [
           {
@@ -252,7 +252,7 @@
         "type": "Conditional",
         "id": "c-2",
         "condition": {
-          "rule": "ROSH_CHODESH"
+          "rules": ["ROSH_CHODESH"]
         },
         "blocks": [
           {
@@ -276,7 +276,7 @@
         "type": "Conditional",
         "id": "c-3",
         "condition": {
-          "rule": "HANUKKAH"
+          "rules": ["HANUKKAH", "PURIM"]
         },
         "blocks": [
           {
@@ -300,7 +300,7 @@
         "type": "Conditional",
         "id": "c-4",
         "condition": {
-          "rule": "PURIM"
+          "rules": ["PURIM"]
         },
         "blocks": [
           {
@@ -324,7 +324,7 @@
         "type": "Conditional",
         "id": "c-5",
         "condition": {
-          "rule": "TEN_DAYS_OF_REPENTANCE"
+          "rules": ["TEN_DAYS_OF_REPENTANCE"]
         },
         "blocks": [
           {
@@ -348,7 +348,7 @@
         "type": "Conditional",
         "id": "c-6",
         "condition": {
-          "rule": "BAREKHENU_SUMMER"
+          "rules": ["BAREKHENU_SUMMER"]
         },
         "blocks": [
           {
@@ -372,7 +372,7 @@
         "type": "Conditional",
         "id": "c-7",
         "condition": {
-          "rule": "MORID_HATAL"
+          "rules": ["MORID_HATAL"]
         },
         "blocks": [
           {
@@ -396,7 +396,7 @@
         "type": "Conditional",
         "id": "c-8",
         "condition": {
-          "rule": "EREV_SHABBAT"
+          "rules": ["EREV_SHABBAT"]
         },
         "blocks": [
           {
@@ -516,7 +516,7 @@
         "type": "Conditional",
         "id": "c-nested",
         "condition": {
-          "rule": "ROSH_CHODESH",
+          "rules": ["ROSH_CHODESH"],
           "custom": "TURKISH"
         },
         "blocks": [
@@ -524,7 +524,7 @@
             "type": "Conditional",
             "id": "c-inner",
             "condition": {
-              "rule": "PURIM",
+              "rules": ["PURIM"],
               "negated": true
             },
             "blocks": [

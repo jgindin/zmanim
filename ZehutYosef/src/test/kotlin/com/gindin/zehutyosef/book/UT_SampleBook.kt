@@ -112,8 +112,9 @@ class UT_SampleBook {
     assertEquals(
       "every rule",
       Rule.entries.toSet(),
-      conditions.mapNotNull { it.rule }.toSet(),
+      conditions.flatMap { it.rules }.toSet(),
     )
+    assertTrue("a condition naming several rules", conditions.any { it.rules.size > 1 })
     assertEquals(
       "both speaker roles",
       SpeakerRole.entries.toSet(),

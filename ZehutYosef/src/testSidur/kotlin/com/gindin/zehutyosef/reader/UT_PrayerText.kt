@@ -74,9 +74,11 @@ class UT_PrayerText {
   fun conditionalBlocksAreFlattenedIntoTheirContents() {
     val inner = paragraph(t("x"))
     val outer = Paragraph("q", listOf(Segment("qs", listOf(t("y")))))
-    val nested = Conditional("c2", Condition(rule = Rule.TACHANUN), listOf(outer))
+    val nested = Conditional("c2", Condition(rules = listOf(Rule.TACHANUN)), listOf(outer))
     val blocks =
-      flatten(listOf(inner, Conditional("c1", Condition(rule = Rule.PURIM), listOf(nested))))
+      flatten(
+        listOf(inner, Conditional("c1", Condition(rules = listOf(Rule.PURIM)), listOf(nested)))
+      )
     assertEquals(listOf("p", "q"), blocks.map { it.id })
   }
 
