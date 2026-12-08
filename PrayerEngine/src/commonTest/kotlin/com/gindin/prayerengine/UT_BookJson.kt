@@ -68,7 +68,7 @@ class UT_BookJson {
           "r1",
           listOf(TextRun("say")),
           RubricRole.WHO_SAYS,
-          Condition(Rule.TACHANUN, negated = true, custom = Custom.TURKISH),
+          Condition(listOf(Rule.TACHANUN, Rule.PURIM), negated = true, custom = Custom.TURKISH),
         ),
         Rubric("r2", listOf(TextRun("do")), RubricRole.INSTRUCTION),
         Conditional(
@@ -164,7 +164,7 @@ class UT_BookJson {
             {"type":"Chosen","choiceId":"c","optionId":"o","runs":[{"type":"TextRun","text":"x"}]}
           ]}]},
           {"type":"Rubric","id":"r","runs":[{"type":"TextRun","text":"i"}],"role":"INSTRUCTION"},
-          {"type":"Conditional","id":"k","condition":{"rule":"TACHANUN"},"blocks":[]}
+          {"type":"Conditional","id":"k","condition":{"rules":["TACHANUN"]},"blocks":[]}
          ],
          "notes":[{"id":"n","kind":"SOURCE","runs":[]}]}}
         """
@@ -193,11 +193,46 @@ class UT_BookJson {
             ),
           ),
           Rubric("r", listOf(TextRun("i")), RubricRole.INSTRUCTION),
-          Conditional("k", Condition(Rule.TACHANUN), emptyList()),
+          Conditional("k", Condition(listOf(Rule.TACHANUN)), emptyList()),
         ),
         listOf(Note("n", NoteKind.SOURCE, emptyList())),
       )
     assertEquals(expected, BookJson.decodePrayer(text))
+  }
+
+  @Test
+  fun decodesConditionNamingSeveralRules() {
+    val text =
+      """
+      {"formatVersion":1,"prayer":{"id":"p","title":"T","service":"MINCHA","blocks":[
+        {"type":"Conditional","id":"k",
+         "condition":{"rules":["HANUKKAH","PURIM"],"negated":true},"blocks":[]}
+      ],"notes":[]}}
+      """
+    val block = BookJson.decodePrayer(text).blocks.single() as Conditional
+    assertEquals(Condition(listOf(Rule.HANUKKAH, Rule.PURIM), negated = true), block.condition)
+  }
+
+  @Test
+  fun negatedConditionWithoutRulesIsBookFormatException() {
+    val text =
+      """
+      {"formatVersion":1,"prayer":{"id":"p","title":"T","service":"MINCHA","blocks":[
+        {"type":"Conditional","id":"k","condition":{"negated":true},"blocks":[]}
+      ],"notes":[]}}
+      """
+    assertFailsWith<BookFormatException> { BookJson.decodePrayer(text) }
+  }
+
+  @Test
+  fun singularRuleFieldIsRejected() {
+    val text =
+      """
+      {"formatVersion":1,"prayer":{"id":"p","title":"T","service":"MINCHA","blocks":[
+        {"type":"Conditional","id":"k","condition":{"rule":"PURIM"},"blocks":[]}
+      ],"notes":[]}}
+      """
+    assertFailsWith<BookFormatException> { BookJson.decodePrayer(text) }
   }
 
   @Test

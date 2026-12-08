@@ -29,6 +29,7 @@ import com.gindin.prayerengine.model.Variant
 import com.gindin.prayerengine.rules.RuleEvaluator
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class UT_Resolver {
   private fun rules(vararg holding: Rule) = RuleEvaluator { it in holding }
@@ -53,30 +54,109 @@ class UT_Resolver {
 
   @Test
   fun dropsConditionalWhenRuleFails() {
-    val p = prayer(listOf(cond("c", Condition(rule = Rule.TACHANUN), para("a", "x"))))
+    val p = prayer(listOf(cond("c", Condition(rules = listOf(Rule.TACHANUN)), para("a", "x"))))
     assertEquals(emptyList(), ids(resolve(p, rules())))
   }
 
   @Test
   fun keepsContentsWhenRuleHolds() {
-    val p = prayer(listOf(cond("c", Condition(rule = Rule.TACHANUN), para("a", "x"))))
+    val p = prayer(listOf(cond("c", Condition(rules = listOf(Rule.TACHANUN)), para("a", "x"))))
     assertEquals(listOf("a"), ids(resolve(p, rules(Rule.TACHANUN))))
   }
 
   @Test
   fun negatedRule() {
-    val winter = cond("w", Condition(rule = Rule.BAREKHENU_SUMMER, negated = true), para("w1", "w"))
+    val winter =
+      cond("w", Condition(rules = listOf(Rule.BAREKHENU_SUMMER), negated = true), para("w1", "w"))
     val p = prayer(listOf(winter))
     assertEquals(listOf("w1"), ids(resolve(p, rules())))
     assertEquals(emptyList(), ids(resolve(p, rules(Rule.BAREKHENU_SUMMER))))
   }
 
   @Test
+  fun anyOfRulesHoldsOnEitherDay() {
+    val p =
+      prayer(
+        listOf(
+          cond(
+            "c",
+            Condition(rules = listOf(Rule.HANUKKAH, Rule.PURIM)),
+            para("a", "a"),
+          )
+        )
+      )
+    assertEquals(listOf("a"), ids(resolve(p, rules(Rule.HANUKKAH))))
+    assertEquals(listOf("a"), ids(resolve(p, rules(Rule.PURIM))))
+    assertEquals(listOf("a"), ids(resolve(p, rules(Rule.HANUKKAH, Rule.PURIM))))
+  }
+
+  @Test
+  fun anyOfRulesDroppedWhenNoneHolds() {
+    val p =
+      prayer(
+        listOf(cond("c", Condition(rules = listOf(Rule.HANUKKAH, Rule.PURIM)), para("a", "a")))
+      )
+    assertEquals(emptyList(), ids(resolve(p, rules(Rule.TACHANUN))))
+  }
+
+  @Test
+  fun negatedAnyOfHoldsOnlyWhenNoneHolds() {
+    val none =
+      cond(
+        "n",
+        Condition(rules = listOf(Rule.HANUKKAH, Rule.PURIM), negated = true),
+        para("n1", "n"),
+      )
+    val p = prayer(listOf(none))
+    assertEquals(listOf("n1"), ids(resolve(p, rules(Rule.TACHANUN))))
+    assertEquals(emptyList(), ids(resolve(p, rules(Rule.HANUKKAH))))
+    assertEquals(emptyList(), ids(resolve(p, rules(Rule.PURIM))))
+  }
+
+  @Test
+  fun anyOfCombinesWithCustom() {
+    val turkish =
+      cond(
+        "t",
+        Condition(rules = listOf(Rule.HANUKKAH, Rule.PURIM), custom = Custom.TURKISH),
+        para("t1", "t"),
+      )
+    val p = prayer(listOf(turkish))
+    assertEquals(listOf("t1"), ids(resolve(p, rules(Rule.PURIM), Custom.TURKISH)))
+    assertEquals(emptyList(), ids(resolve(p, rules(Rule.PURIM), Custom.RHODESLI)))
+    assertEquals(emptyList(), ids(resolve(p, rules(), Custom.TURKISH)))
+  }
+
+  @Test
+  fun anyOfCombinesWithIgnoredRole() {
+    val p =
+      prayer(
+        listOf(
+          cond(
+            "c",
+            Condition(
+              rules = listOf(Rule.HANUKKAH, Rule.PURIM),
+              role = SpeakerRole.HAZZAN_REPETITION,
+            ),
+            para("a", "a"),
+          )
+        )
+      )
+    assertEquals(listOf("a"), ids(resolve(p, rules(Rule.PURIM))))
+    assertEquals(emptyList(), ids(resolve(p, rules())))
+  }
+
+  @Test
+  fun negatedWithoutRulesIsRejected() {
+    assertFailsWith<IllegalArgumentException> { Condition(negated = true) }
+  }
+
+  @Test
   fun customOnlyBox() {
     val turkish =
-      cond("t", Condition(rule = Rule.TACHANUN, custom = Custom.TURKISH), para("t1", "t"))
+      cond("t", Condition(rules = listOf(Rule.TACHANUN), custom = Custom.TURKISH), para("t1", "t"))
     val rhodesli =
-      cond("r", Condition(rule = Rule.TACHANUN, custom = Custom.RHODESLI), para("r1", "r"))
+      cond("r", Condition(rules = listOf(Rule.TACHANUN), custom = Custom.RHODESLI), para("r1", "r"))
     val p = prayer(listOf(turkish, rhodesli))
     val holding = rules(Rule.TACHANUN)
     assertEquals(listOf("t1"), ids(resolve(p, holding, Custom.TURKISH)))
@@ -112,7 +192,12 @@ class UT_Resolver {
   @Test
   fun conditionalRubricDropped() {
     val rubric =
-      Rubric("r", listOf(TextRun("say")), RubricRole.INSTRUCTION, Condition(rule = Rule.PURIM))
+      Rubric(
+        "r",
+        listOf(TextRun("say")),
+        RubricRole.INSTRUCTION,
+        Condition(rules = listOf(Rule.PURIM)),
+      )
     val plain = Rubric("q", listOf(TextRun("always")), RubricRole.WHO_SAYS)
     val p = prayer(listOf(rubric, plain))
     assertEquals(listOf("q"), ids(resolve(p, rules())))
@@ -125,7 +210,8 @@ class UT_Resolver {
     val kept = Note("k", NoteKind.SOURCE, listOf(TextRun("src")))
     val body =
       Paragraph("a", listOf(Segment("s", listOf(TextRun("x"), NoteRef("n"), NoteRef("k")))))
-    val p = prayer(listOf(cond("c", Condition(rule = Rule.TACHANUN), body)), listOf(note, kept))
+    val p =
+      prayer(listOf(cond("c", Condition(rules = listOf(Rule.TACHANUN)), body)), listOf(note, kept))
     val out = resolve(p, rules(Rule.TACHANUN))
     assertEquals(listOf(kept), out.notes)
     assertEquals(
@@ -136,8 +222,8 @@ class UT_Resolver {
 
   @Test
   fun nestedConditionals() {
-    val inner = cond("in", Condition(rule = Rule.HANUKKAH), para("a", "a"))
-    val outer = cond("out", Condition(rule = Rule.TACHANUN), inner, para("b", "b"))
+    val inner = cond("in", Condition(rules = listOf(Rule.HANUKKAH)), para("a", "a"))
+    val outer = cond("out", Condition(rules = listOf(Rule.TACHANUN)), inner, para("b", "b"))
     val p = prayer(listOf(outer))
     assertEquals(listOf("a", "b"), ids(resolve(p, rules(Rule.TACHANUN, Rule.HANUKKAH))))
     assertEquals(listOf("b"), ids(resolve(p, rules(Rule.TACHANUN))))
@@ -149,8 +235,8 @@ class UT_Resolver {
     val p =
       prayer(
         listOf(
-          cond("rc", Condition(rule = Rule.ROSH_CHODESH), para("a", "a")),
-          cond("h", Condition(rule = Rule.HANUKKAH), para("b", "b")),
+          cond("rc", Condition(rules = listOf(Rule.ROSH_CHODESH)), para("a", "a")),
+          cond("h", Condition(rules = listOf(Rule.HANUKKAH)), para("b", "b")),
         )
       )
     assertEquals(listOf("a", "b"), ids(resolve(p, rules(Rule.ROSH_CHODESH, Rule.HANUKKAH))))
@@ -161,8 +247,8 @@ class UT_Resolver {
     val p =
       prayer(
         listOf(
-          cond("f", Condition(rule = Rule.PUBLIC_FAST), para("a", "a")),
-          cond("e", Condition(rule = Rule.EREV_SHABBAT), para("b", "b")),
+          cond("f", Condition(rules = listOf(Rule.PUBLIC_FAST)), para("a", "a")),
+          cond("e", Condition(rules = listOf(Rule.EREV_SHABBAT)), para("b", "b")),
         )
       )
     assertEquals(listOf("a", "b"), ids(resolve(p, rules(Rule.PUBLIC_FAST, Rule.EREV_SHABBAT))))
@@ -172,7 +258,13 @@ class UT_Resolver {
   fun turkishBoxRuleFails() {
     val p =
       prayer(
-        listOf(cond("t", Condition(rule = Rule.TACHANUN, custom = Custom.TURKISH), para("a", "a")))
+        listOf(
+          cond(
+            "t",
+            Condition(rules = listOf(Rule.TACHANUN), custom = Custom.TURKISH),
+            para("a", "a"),
+          )
+        )
       )
     assertEquals(emptyList(), ids(resolve(p, rules(), Custom.TURKISH)))
   }
@@ -181,7 +273,13 @@ class UT_Resolver {
   fun rhodesliBoxRuleFails() {
     val p =
       prayer(
-        listOf(cond("r", Condition(rule = Rule.TACHANUN, custom = Custom.RHODESLI), para("a", "a")))
+        listOf(
+          cond(
+            "r",
+            Condition(rules = listOf(Rule.TACHANUN), custom = Custom.RHODESLI),
+            para("a", "a"),
+          )
+        )
       )
     assertEquals(emptyList(), ids(resolve(p, rules(), Custom.RHODESLI)))
   }

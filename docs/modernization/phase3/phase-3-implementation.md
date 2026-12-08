@@ -182,7 +182,7 @@ public enum class SpeakerRole { HAZZAN_REPETITION, INDIVIDUAL }
 public enum class RubricRole { INSTRUCTION, WHO_SAYS }
 public enum class NoteKind { SOURCE, ACTION, WHEN, ALT_WORDING }
 
-public data class Condition(val rule: Rule? = null, val negated: Boolean = false, val custom: Custom? = null, val role: SpeakerRole? = null)
+public data class Condition(val rules: List<Rule> = emptyList(), val negated: Boolean = false, val custom: Custom? = null, val role: SpeakerRole? = null)
 
 public data class Book(val formatVersion: Int, val sections: List<Section>)
 public data class Section(val id: String, val title: String, val prayerId: String? = null, val anchorId: String? = null, val children: List<Section> = emptyList())
@@ -282,7 +282,7 @@ public data class Note(val id: String, val kind: NoteKind, val runs: List<Run>, 
   - no `Note` whose `attachedTo` names a `Conditional` (D19; the app has chosen);
   - no `NoteRef` to a removed note.
 - **A condition holds** when all of these are true:
-  - `rule == null || rules.holds(rule) != negated`;
+  - `rules.isEmpty() || rules.any { holds(it) } != negated`;
   - `custom == null || custom == the user's`;
   - `role` is ignored for showing; it only labels.
 

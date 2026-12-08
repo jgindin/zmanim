@@ -98,5 +98,6 @@ private class Resolver(
   private fun Condition?.holdsOrAbsent(): Boolean = this == null || holds()
 
   private fun Condition.holds(): Boolean =
-    (rule == null || rules.holds(rule) != negated) && (custom == null || custom == userCustom)
+    (this.rules.isEmpty() || this.rules.any { this@Resolver.rules.holds(it) } != negated) &&
+      (custom == null || custom == userCustom)
 }

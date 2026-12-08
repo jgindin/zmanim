@@ -58,11 +58,21 @@ public enum class NoteKind {
   ALT_WORDING,
 }
 
-/** A test on the day, the custom or the speaker; all the fields that are set must hold. */
+/**
+ * A test on the day, the custom or the speaker; all the parts that are set must hold.
+ *
+ * The day test holds when [rules] is empty or at least one listed rule holds. With [negated] it is
+ * inverted: it holds when none of the listed rules holds. [negated] needs at least one rule, since
+ * there is nothing to invert otherwise.
+ */
 @Serializable
 public data class Condition(
-  val rule: Rule? = null,
+  val rules: List<Rule> = emptyList(),
   val negated: Boolean = false,
   val custom: Custom? = null,
   val role: SpeakerRole? = null,
-)
+) {
+  init {
+    require(rules.isNotEmpty() || !negated) { "A negated condition must name at least one rule" }
+  }
+}
