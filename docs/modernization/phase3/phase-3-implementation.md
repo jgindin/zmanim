@@ -101,16 +101,16 @@
 
 **Files:**
 - Create `ZmanAndroid/build.gradle.kts`, and `include(":ZmanAndroid")` in `settings.gradle.kts`.
-- Move these files, with their package changed to `com.gindin.zmanandroid.location`:
-  - `Zmanim/src/main/kotlin/com/gindin/zmanim/android/location/acquirers/FusedLocationSource.kt` to `ZmanAndroid/src/androidMain/kotlin/com/gindin/zmanandroid/location/FusedLocationSource.kt`;
-  - `…/acquirers/PlayServicesFusedClient.kt` to `ZmanAndroid/src/androidMain/kotlin/com/gindin/zmanandroid/location/PlayServicesFusedClient.kt`;
-  - their tests, `UT_FusedLocationSource.kt` and `UT_PlayServicesFusedClient.kt`, to `ZmanAndroid/src/androidUnitTest/kotlin/com/gindin/zmanandroid/location/`.
+- Move these files, keeping their package, `com.gindin.zmanim.android.location.acquirers`:
+  - `Zmanim/src/main/kotlin/com/gindin/zmanim/android/location/acquirers/FusedLocationSource.kt` to `ZmanAndroid/src/androidMain/kotlin/com/gindin/zmanim/android/location/acquirers/FusedLocationSource.kt`;
+  - `…/acquirers/PlayServicesFusedClient.kt` to `ZmanAndroid/src/androidMain/kotlin/com/gindin/zmanim/android/location/acquirers/PlayServicesFusedClient.kt`;
+  - their tests, `UT_FusedLocationSource.kt` and `UT_PlayServicesFusedClient.kt`, to `ZmanAndroid/src/androidHostTest/kotlin/com/gindin/zmanim/android/location/acquirers/`.
 - Create `Zmanim/src/main/kotlin/com/gindin/zmanim/android/location/acquirers/ZmanimLocationSource.kt`.
 - Modify `DynamicLocationAcquirer.java` and `UT_DynamicLocationAcquirer.java` (their `FusedLocationSource.create(context)` calls), and `UT_FusedLocationSourceFactory.kt` (stays in `:Zmanim`).
 - Modify `Zmanim/build.gradle.kts`: add `implementation(project(":ZmanAndroid"))`.
 
 **Interfaces:**
-- **Produces** (in `com.gindin.zmanandroid.location`, public):
+- **Produces** (in `com.gindin.zmanim.android.location.acquirers`, public):
   - `enum class LocationGrant { NONE, APPROXIMATE, PRECISE }`;
   - `interface FusedClient`;
   - `class PlayServicesSettingsResolution(val exception: ResolvableApiException) : SettingsResolution`;
@@ -138,7 +138,7 @@
 
 ### Task 3: Let a caller choose the location request
 
-**Files:** Modify `ZmanAndroid/…/FusedLocationSource.kt`. Test: `ZmanAndroid/src/androidUnitTest/…/UT_FusedLocationSource.kt`.
+**Files:** Modify `ZmanAndroid/…/FusedLocationSource.kt`. Test: `ZmanAndroid/src/androidHostTest/…/UT_FusedLocationSource.kt`.
 
 **Interfaces:**
 - **Produces:**
@@ -594,7 +594,7 @@ The private repository already has 2017 content under `src/` and an `.hgignore`.
   - rubrics as small muted left-to-right English;
   - a `Response` (D25) in parentheses, in the muted color, with the content description "Congregation responds" before its text;
   - space between paragraphs;
-  - Taamey Frank CLM, loaded from `assets/fonts/TaameyFrankCLM-Medium.ttf`.
+  - Taamey Frank CLM, loaded from `assets/fonts/TaameyFrankCLM-Medium.ttf`. (The reader offers all four bundled fonts, with Taamey Frank CLM as the default and a size factor per font; Task 20.)
 - **Base size:** at `textScale = 1`, a typical Mincha line holds 9 to 10 words on a 411 dp-wide screen (D6).
 
 - [ ] **Step 1:** Write the tests:
@@ -779,6 +779,15 @@ The private repository already has 2017 content under `src/` and an `.hgignore`.
 
   The maintainer signs off.
 - [ ] **Step 5:** Update the design's status line and this plan's task status notes. Commit `Finish the Mincha reader: accessibility and on-device tests.`, then PR.
+
+**Status (2026-12-09):** Steps 1, 2 and 5 are done; Step 3 runs in CI after the push, and Step 4 is the maintainer's. Calls made while building it, each within the design:
+- Headings carry `heading()`. A paragraph is one node, as the text already drew it. The text scale already followed the system font scale, because every size is in sp, multiplied by the setting's `textScale` and the font's size factor.
+- A clickable's touch bounds, and the bounds a screen reader gets for it, are widened to 48 dp by Compose, so the markers (24 dp boxes around a 10 dp dot), the top bar's buttons and the bookmark's remove button needed no change of size. `AccessibilityTest` asserts the touch bounds, the buttons' labels (all from string resources) and their roles.
+- The settings screen's text size slider is labeled and says its value. While the settings are open the reader is taken out of the accessibility tree (`SettingsOverlay`), and it keeps its place in the prayer.
+- `ReaderSmokeTest` replaces the launch test and also opens the drawer and jumps to a heading. `LargestTextTest.largestTextApi24Test` hosts the reader in a plain activity at font scale 2.0 and text scale 2.0 and checks the text layouts and bounds. Its host activity is declared in `androidTestSidur/AndroidManifest.xml`, and `proguard-androidTest-app.pro` keeps what the test calls directly, for the `releaseCheck` build.
+- `LaunchSmokeTest`, `DrawerBackTest` and `AboutScreenTest` stay in `androidTest`: they start `ZehutYosefActivity` by class, which the `sidur` flavor still contains, so they run in both flavors.
+- `checkR8KeptNames` needed no new rule: R8's output keeps what the book's JSON reading needs.
+- The sidur book staging copies only `*.json` from the text repository's `generated/`, which also holds the converter's report.
 
 ---
 
