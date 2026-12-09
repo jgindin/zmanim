@@ -356,7 +356,8 @@ The roadmap's Phase 3 (engine) and Phase 4b (Compose reader) merge into this pha
   4. Shabbat and festivals;
   5. Hamesh Taaniyot and Selichot;
   6. the English translation;
-  7. a Hebrew-calendar date picker (D21).
+  7. a Hebrew-calendar date picker (D21);
+  8. printable output from the converter, such as PDF (HTML and EPUB come nearly for free). To decide first: what it is for, whether the whole service with every day's additions marked or one day and one custom. The converter would write HTML in the reader's fonts and make the PDF from it with a renderer that shapes pointed Hebrew correctly.
 
 The roadmap is edited in its own PR when this design is approved.
 
