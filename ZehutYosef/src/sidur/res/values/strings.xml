@@ -22,4 +22,9 @@
   <string name="reader_bookmarked" tools:ignore="MissingTranslation">Bookmarked %1$s</string>
   <!-- Shown when a bookmark's place is not in the text; %1$s is the title of the section shown instead. -->
   <string name="reader_bookmark_not_in_text" tools:ignore="MissingTranslation">That place isn\'t in today\'s text; showing %1$s</string>
+  <!-- The date header: tapping it chooses another day; the second is said while a chosen day, not today, is shown. -->
+  <string name="reader_choose_date" tools:ignore="MissingTranslation">Choose a date</string>
+  <string name="reader_date_chosen" tools:ignore="MissingTranslation">A chosen date, not today</string>
+  <string name="reader_today" tools:ignore="MissingTranslation">Today</string>
+  <string name="reader_load_failed" tools:ignore="MissingTranslation">The prayer book could not be opened.</string>
 </resources>
