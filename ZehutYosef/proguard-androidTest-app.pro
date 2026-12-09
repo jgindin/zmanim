@@ -51,10 +51,28 @@
   boolean isDrawerVisible(int);
 }
 
+# LargestTextTest hosts the reader's screen in an activity of its own and calls it, and the classes it is made of,
+#  directly. R8 may rename, fold or drop what the app's own call does not need (the default-argument bridges, the
+#  enums as ints), and the test APK is compiled against the source signatures, so these keep their shapes.
+-keep,allowobfuscation class com.gindin.zehutyosef.reader.ContentsKt { *; }
+-keep,allowobfuscation class com.gindin.zehutyosef.reader.ReaderStyle { *; }
+-keep,allowobfuscation class com.gindin.zehutyosef.reader.ThemeChoice { *; }
+-keep,allowobfuscation class com.gindin.zehutyosef.reader.NoteStyle { *; }
+-keep,allowobfuscation class com.gindin.zehutyosef.reader.ReaderFont { *; }
+-keep,allowobfuscation class com.gindin.zehutyosef.reader.BookRepository { *; }
+-keep,allowobfuscation class com.gindin.zehutyosef.bookmarks.BookmarkStore { *; }
+# The compose test rule's setContent calls ComponentActivity.setContent with its own arguments; R8 folds the app's
+#  copy into the app's one caller, so the method keeps its shape.
+-keep,allowobfuscation class androidx.activity.compose.ComponentActivityKt { *; }
 # The resource ids the tests look up. With non-final ids the tests read these fields at run time, but R8 inlines the
 #  ids into the app's own code and drops the R classes, which the test APK shares with the app. Each field names a
 #  resource the app itself uses, so keeping them keeps nothing the release build leaves out.
 -keep,allowobfuscation class com.gindin.zehutyosef.R$id {
   int text_content;
   int toolbar;
+}
+-keep,allowobfuscation class com.gindin.zehutyosef.R$string {
+  int reader_contents_button;
+  int reader_add_bookmark;
+  int reader_settings_button;
 }
