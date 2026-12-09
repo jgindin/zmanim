@@ -10,7 +10,7 @@ import com.gindin.buildlogic.zmanimSiddurBook
 plugins {
   // See Zmanim/build.gradle.kts for what this convention plugin (build-logic) brings in.
   id("zmanim.android-application-conventions")
-  alias(libs.plugins.kotlin.compose)
+  id("zmanim.compose-conventions")
 }
 
 // Feeds this module's major/minor into the advanced-build-version plugin (applied by the
