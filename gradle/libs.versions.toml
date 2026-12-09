@@ -6,7 +6,7 @@ roborazzi = "1.81.0"
 # Each ktfmt Gradle plugin release bundles one ktfmt engine version (0.27.0 bundles ktfmt 0.64), so
 #  upgrading the plugin is also what upgrades the formatter.
 ktfmtGradle = "0.27.0"
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 foojayResolverConvention = "1.0.0"
 
 kosherjavaZmanim = "3.1.0"
