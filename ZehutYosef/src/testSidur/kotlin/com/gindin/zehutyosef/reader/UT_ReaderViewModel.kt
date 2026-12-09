@@ -1,0 +1,404 @@
+/*
+ * Copyright (c) 2026. Jay R. Gindin
+ */
+
+package com.gindin.zehutyosef.reader
+
+import androidx.test.core.app.ApplicationProvider
+import com.gindin.prayerengine.model.Paragraph
+import com.gindin.prayerengine.model.Prayer
+import com.gindin.zehutyosef.day.DaySource
+import com.gindin.zmanlib.calendar.HebrewCalendar
+import com.gindin.zmanlib.calendar.HebrewMonth
+import com.gindin.zmanlib.location.ZmanimLocation
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.util.Calendar
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The prayer the view model resolves from the sample book; its `PUBLIC_FAST` block is "cp1". */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
+class UT_ReaderViewModel {
+  private val newYork = ZoneId.of("America/New_York")
+  private val dispatcher = UnconfinedTestDispatcher()
+  private val repository =
+    BookRepository(ApplicationProvider.getApplicationContext<android.content.Context>().assets)
+
+  // 10 Tevet, a public fast, and an ordinary Tuesday (8 December 2026) that is not one.
+  private val fastDay: LocalDate =
+    HebrewCalendar.getForJewishDate(5787, HebrewMonth.TEVET, 10).let {
+      LocalDate.of(it.gregorianYear, it.gregorianMonth + 1, it.gregorianDayOfMonth)
+    }
+  private val ordinaryTuesday = LocalDate.of(2026, 12, 8)
+
+  @Before fun mainIsTheTestDispatcher() = Dispatchers.setMain(dispatcher)
+
+  @After fun resetMainDispatcher() = Dispatchers.resetMain()
+
+  private fun clockAt(date: LocalDate, hour: Int): Clock =
+    Clock.fixed(
+      ZonedDateTime.of(date, LocalTime.of(hour, 0), newYork).toInstant(),
+      newYork,
+    )
+
+  private fun viewModel(
+    prefs: ReaderPreferences = InMemoryReaderPreferences(),
+    hour: Int = 12,
+    location: suspend () -> ZmanimLocation? = { null },
+    clock: Clock = clockAt(ordinaryTuesday, hour),
+    repo: BookRepository = repository,
+  ) = ReaderViewModel(repo, clock, location, prefs, io = dispatcher)
+
+  /** A clock that says what [now] says, which a test can change. */
+  private class MovingClock(var now: ZonedDateTime) : Clock() {
+    override fun getZone(): ZoneId = now.zone
+
+    override fun withZone(zone: ZoneId): Clock = MovingClock(now.withZoneSameInstant(zone))
+
+    override fun instant() = now.toInstant()
+  }
+
+  private fun Prayer.hasFastBlock() = blocks.any { it is Paragraph && it.id == "cp1" }
+
+  @Test
+  fun resolvesForTheDay() = runTest {
+    val vm = viewModel()
+
+    vm.chooseDate(fastDay)
+    assertTrue(vm.state.value!!.prayer.hasFastBlock())
+
+    vm.chooseDate(ordinaryTuesday)
+    assertFalse(vm.state.value!!.prayer.hasFastBlock())
+  }
+
+  @Test
+  fun choosingDateReResolves() = runTest {
+    val vm = viewModel()
+    val today = vm.state.value!!
+    assertFalse(today.prayer.hasFastBlock())
+    assertNull(today.chosenDate)
+
+    vm.chooseDate(fastDay)
+    val chosen = vm.state.value!!
+    assertTrue(chosen.prayer.hasFastBlock())
+    assertEquals(fastDay, chosen.chosenDate)
+    assertEquals(DaySource.CHOSEN_DATE, chosen.day.source)
+
+    vm.chooseDate(null)
+    val back = vm.state.value!!
+    assertFalse(back.prayer.hasFastBlock())
+    assertNull(back.chosenDate)
+    assertEquals(today.day, back.day)
+  }
+
+  @Test
+  fun locationIsAskedForOnlyWhenAllowed() = runTest {
+    var asked = 0
+    val prefs = InMemoryReaderPreferences(useLocation = false)
+    val vm = viewModel(prefs, hour = 20, location = { asked++.let { null } })
+    assertEquals(DaySource.FALLBACK_HOUR, vm.state.value!!.day.source)
+    assertEquals(0, asked)
+
+    prefs.useLocation.value = true
+    assertEquals(1, asked)
+  }
+
+  @Test
+  fun anotherPreferenceReResolvesTheSameDay() = runTest {
+    val prefs = InMemoryReaderPreferences()
+    val vm = viewModel(prefs)
+    vm.chooseDate(fastDay)
+
+    prefs.style.value = ReaderStyle(textScale = 2f)
+
+    val state = vm.state.value!!
+    assertEquals(2f, state.style.textScale)
+    assertEquals(fastDay, state.chosenDate)
+    assertTrue(state.prayer.hasFastBlock())
+  }
+
+  @Test
+  fun openingAPrayerKeepsTheChosenDate() = runTest {
+    val vm = viewModel()
+    vm.chooseDate(fastDay)
+
+    vm.openPrayer("mincha")
+
+    assertEquals(fastDay, vm.state.value!!.chosenDate)
+    assertNotNull(vm.state.value)
+  }
+
+  @Test
+  fun refreshMovesTheDayPastTheBoundary() = runTest {
+    val clock = MovingClock(ZonedDateTime.of(ordinaryTuesday, LocalTime.of(12, 0), newYork))
+    val vm = viewModel(clock = clock)
+    val before = vm.state.value!!.day.date
+
+    clock.now = clock.now.withHour(20)
+    assertEquals("nothing asks for the day again", before, vm.state.value!!.day.date)
+    vm.refresh()
+
+    assertEquals(before.tomorrow(), vm.state.value!!.day.date)
+  }
+
+  @Test
+  fun refreshLeavesAChosenDateAlone() = runTest {
+    val clock = MovingClock(ZonedDateTime.of(ordinaryTuesday, LocalTime.of(12, 0), newYork))
+    val real = ApplicationProvider.getApplicationContext<android.content.Context>().assets
+    var reads = 0
+    val vm =
+      viewModel(
+        clock = clock,
+        repo =
+          BookRepository { path ->
+            reads++
+            real.open(path).bufferedReader().readText()
+          },
+      )
+    vm.chooseDate(ordinaryTuesday)
+    val chosen = vm.state.value!!.day
+    val readsBefore = reads
+
+    clock.now = clock.now.plusDays(3)
+    vm.refresh()
+
+    assertEquals(chosen, vm.state.value!!.day)
+    assertEquals(ordinaryTuesday, vm.state.value!!.chosenDate)
+    assertEquals("a chosen date is not worked out again", readsBefore, reads)
+  }
+
+  @Test
+  fun unknownPrayerIsIgnored() = runTest {
+    val vm = viewModel()
+    val before = vm.state.value!!
+
+    vm.openPrayer("no-such-prayer")
+
+    assertEquals(before, vm.state.value)
+    assertFalse(vm.failed.value)
+  }
+
+  @Test
+  fun unreadableBookIsReported() = runTest {
+    val vm = viewModel(repo = BookRepository { error("damaged") })
+
+    assertNull(vm.state.value)
+    assertTrue(vm.failed.value)
+  }
+
+  @Test
+  fun unreadablePrayerKeepsWhatIsShown() = runTest {
+    var broken = false
+    val real = ApplicationProvider.getApplicationContext<android.content.Context>().assets
+    val vm =
+      viewModel(
+        repo =
+          BookRepository { path ->
+            if (broken && path.endsWith("mincha.json")) error("damaged")
+            real.open(path).bufferedReader().readText()
+          }
+      )
+    val before = vm.state.value!!
+
+    broken = true
+    vm.refresh()
+
+    assertTrue(vm.failed.value)
+    assertEquals(before, vm.state.value)
+  }
+
+  private val place =
+    ZmanimLocation.Builder()
+      .atLatitude(40.0)
+      .atLongitude(-75.0)
+      .atElevation(0.0)
+      .inTimeZone(java.util.TimeZone.getTimeZone(newYork))
+      .build()
+
+  private val friday = LocalDate.of(2026, 12, 11)
+
+  /** A view model on [friday] 17:00 (before nightfall, 17:19) whose lookups are counted. */
+  private inner class Counted(
+    prefs: ReaderPreferences = InMemoryReaderPreferences(),
+    private val answer: () -> ZmanimLocation?,
+  ) {
+    var lookups = 0
+    val clock = MovingClock(ZonedDateTime.of(friday, LocalTime.of(17, 0), newYork))
+    val vm = viewModel(prefs, clock = clock, location = { lookups++.let { answer() } })
+
+    fun later(minutes: Long) {
+      clock.now = clock.now.plusMinutes(minutes)
+      vm.refresh()
+    }
+  }
+
+  @Test
+  fun refreshesWithinThirtyMinutesLookOnce() = runTest {
+    val c = Counted { place }
+    assertEquals(DaySource.LOCATION, c.vm.state.value!!.day.source)
+    val before = c.vm.state.value!!.day.date
+
+    c.later(5)
+    c.later(10)
+    c.later(14)
+
+    assertEquals(1, c.lookups)
+    // 17:29 is past nightfall, and the kept location says so.
+    assertEquals(before.tomorrow(), c.vm.state.value!!.day.date)
+    assertEquals(DaySource.LOCATION, c.vm.state.value!!.day.source)
+  }
+
+  @Test
+  fun aLocationThirtyMinutesOldIsLookedUpAgain() = runTest {
+    val c = Counted { place }
+
+    c.later(29)
+    assertEquals(1, c.lookups)
+    c.later(1)
+
+    assertEquals(2, c.lookups)
+  }
+
+  @Test
+  fun aLookupThatFoundNothingIsNotRepeatedForFifteenMinutes() = runTest {
+    val c = Counted { null }
+    assertEquals(1, c.lookups)
+
+    c.later(5)
+    c.later(9)
+    assertEquals(1, c.lookups)
+    c.later(1)
+
+    assertEquals(2, c.lookups)
+  }
+
+  @Test
+  fun refreshingTheLocationLooksAtOnce() = runTest {
+    val c = Counted { place }
+
+    c.vm.refreshLocation()
+
+    assertEquals(2, c.lookups)
+  }
+
+  @Test
+  fun aLookupThatHangsIsAFailureAfterThirtySeconds() = runTest {
+    var lookups = 0
+    val clock = MovingClock(ZonedDateTime.of(ordinaryTuesday, LocalTime.of(20, 0), newYork))
+    val vm =
+      viewModel(
+        clock = clock,
+        location = {
+          lookups++
+          awaitCancellation()
+        },
+      )
+    assertEquals(
+      "the day is shown at once, from the fallback hour",
+      DaySource.FALLBACK_HOUR,
+      vm.state.value!!.day.source,
+    )
+
+    advanceTimeBy(30.seconds + 1.milliseconds)
+
+    val day = vm.state.value!!.day
+    assertEquals(DaySource.FALLBACK_HOUR, day.source)
+    assertEquals(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 9), day.date)
+    assertEquals(1, lookups)
+
+    clock.now = clock.now.plusMinutes(14)
+    vm.refresh()
+    assertEquals("a failed lookup is not repeated for 15 minutes", 1, lookups)
+    clock.now = clock.now.plusMinutes(1)
+    vm.refresh()
+    assertEquals(2, lookups)
+  }
+
+  @Test
+  fun anAskAgainThatWasCancelledIsNotLost() = runTest {
+    var lookups = 0
+    var hang = false
+    val clock = MovingClock(ZonedDateTime.of(friday, LocalTime.of(17, 0), newYork))
+    val kept =
+      KeptLocation(
+        clock,
+        {
+          lookups++
+          if (hang) awaitCancellation() else place
+        },
+      )
+    kept.get()
+    assertEquals(1, lookups)
+
+    kept.askAgain()
+    hang = true
+    val asking = launch { kept.get() }
+    runCurrent()
+    asking.cancel()
+    hang = false
+    kept.get()
+
+    assertEquals("the second ask went ahead", 3, lookups)
+  }
+
+  @Test
+  fun allowingTheLocationAgainLooksAtOnce() = runTest {
+    val prefs = InMemoryReaderPreferences()
+    val c = Counted(prefs) { null }
+    assertEquals(1, c.lookups)
+
+    prefs.useLocation.value = false
+    c.later(1)
+    assertEquals(1, c.lookups)
+    prefs.useLocation.value = true
+
+    assertEquals("the failed lookup's wait is over", 2, c.lookups)
+  }
+
+  @Test
+  fun theDayIsSettledWhenTheLookupReturns() = runTest {
+    val answer = CompletableDeferred<ZmanimLocation?>()
+    val clock = MovingClock(ZonedDateTime.of(friday, LocalTime.of(17, 30), newYork))
+    val vm = viewModel(clock = clock, location = { answer.await() })
+
+    val first = vm.state.value!!.day
+    assertEquals(DaySource.FALLBACK_HOUR, first.source)
+    assertEquals(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 11), first.date)
+
+    answer.complete(place)
+    runCurrent()
+
+    // 17:30 is past nightfall (17:19) at the location, which the fallback hour did not know.
+    val settled = vm.state.value!!.day
+    assertEquals(DaySource.LOCATION, settled.source)
+    assertEquals(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 12), settled.date)
+  }
+}

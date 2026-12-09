@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +58,8 @@ import com.gindin.zehutyosef.bookmarks.BookmarkTarget
 import com.gindin.zehutyosef.bookmarks.locateBookmark
 import com.gindin.zehutyosef.bookmarks.newBookmark
 import com.gindin.zehutyosef.bookmarks.topSegmentId
+import com.gindin.zehutyosef.day.LiturgicalDay
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -83,8 +86,11 @@ internal fun headingEntries(blocks: List<Block>): List<Pair<Int, Heading>> =
 /**
  * The reader with its top bar and a drawer that lists the book's sections, the shown prayer's
  * headings and the bookmarks. A long press on a paragraph, or the top bar's bookmark button for the
- * paragraph at the top, saves a bookmark in [bookmarks]. A section of another prayer calls
- * [onOpenPrayer] with the prayer and anchor ids, since this screen shows one prayer.
+ * paragraph at the top, saves a bookmark in [bookmarks]. A section or bookmark of another prayer
+ * calls [onOpenPrayer] with the prayer id and the anchor id (a block id, or a bookmark's segment
+ * id), since this screen shows one prayer; once the caller shows that prayer, the screen scrolls to
+ * the place. With a [day], a header shows its Hebrew date and [onChooseDate] hears the civil date
+ * picked ([chosenDate] is the one shown, null for today), or null for a return to today.
  */
 @Composable
 fun ReaderScreen(
@@ -93,9 +99,17 @@ fun ReaderScreen(
   style: ReaderStyle,
   bookmarks: BookmarkStore,
   onOpenPrayer: (prayerId: String, anchorId: String?) -> Unit,
+  day: LiturgicalDay? = null,
+  chosenDate: LocalDate? = null,
+  onChooseDate: (LocalDate?) -> Unit = {},
 ) {
-  ReaderTheme(style.theme) { ReaderContent(book, prayer, style, bookmarks, onOpenPrayer) }
+  ReaderTheme(style.theme) {
+    ReaderContent(book, prayer, style, bookmarks, onOpenPrayer, day, chosenDate, onChooseDate)
+  }
 }
+
+/** A place in a prayer that is not shown yet: a section's anchor block or a bookmark's segment. */
+private data class Pending(val prayerId: String, val anchorId: String?, val bookmark: Bookmark?)
 
 @Composable
 private fun ReaderContent(
@@ -104,8 +118,12 @@ private fun ReaderContent(
   style: ReaderStyle,
   bookmarks: BookmarkStore,
   onOpenPrayer: (prayerId: String, anchorId: String?) -> Unit,
+  day: LiturgicalDay?,
+  chosenDate: LocalDate?,
+  onChooseDate: (LocalDate?) -> Unit,
 ) {
   val scope = rememberCoroutineScope()
+  var pending by remember { mutableStateOf<Pending?>(null) }
   val listState = rememberLazyListState()
   val drawerState = rememberDrawerState(DrawerValue.Closed)
   val snackbar = remember { SnackbarHostState() }
@@ -113,7 +131,7 @@ private fun ReaderContent(
   val latestResources by rememberUpdatedState(LocalResources.current)
   val state =
     remember(book, prayer, bookmarks) {
-      ReaderState(
+      ReaderActions(
         book,
         prayer,
         bookmarks,
@@ -122,10 +140,20 @@ private fun ReaderContent(
         snackbar,
         scope,
         text = { id, arg -> latestResources.getString(id, arg) },
-      ) { id, anchor ->
-        latestOpenPrayer(id, anchor)
+      ) { id, anchor, bookmark ->
+        pending = Pending(id, anchor, bookmark)
+        latestOpenPrayer(id, bookmark?.segmentId ?: anchor)
       }
     }
+  // The shown prayer is replaced before the place in it can be scrolled to.
+  LaunchedEffect(prayer.id, pending) {
+    pending
+      ?.takeIf { it.prayerId == prayer.id }
+      ?.let {
+        pending = null
+        state.arrive(it)
+      }
+  }
   ModalNavigationDrawer(
     drawerState = drawerState,
     drawerContent = {
@@ -134,6 +162,7 @@ private fun ReaderContent(
   ) {
     Column(Modifier.fillMaxSize()) {
       TopBar(prayer.title, onContents = state::openDrawer, onBookmark = state::saveTop)
+      if (day != null) DateHeader(day, chosenDate, onChooseDate)
       Box(Modifier.weight(1f)) {
         PrayerContent(
           prayer,
@@ -149,7 +178,7 @@ private fun ReaderContent(
 }
 
 /** What the reader's drawer and bookmark buttons do, over the prayer's scroll and snackbar. */
-private class ReaderState(
+private class ReaderActions(
   private val book: Book,
   private val prayer: Prayer,
   private val bookmarks: BookmarkStore,
@@ -159,7 +188,7 @@ private class ReaderState(
   private val scope: CoroutineScope,
   /** The string resource [id] with its one format argument [arg]. */
   private val text: (id: Int, arg: String) -> String,
-  private val onOpenPrayer: (prayerId: String, anchorId: String?) -> Unit,
+  private val onOpenPrayer: (prayerId: String, anchorId: String?, bookmark: Bookmark?) -> Unit,
 ) {
   val blocks: List<Block> = flatten(prayer.blocks)
   var saved by mutableStateOf(bookmarks.all())
@@ -208,14 +237,33 @@ private class ReaderState(
     when {
       target != prayer.id -> {
         scope.launch { drawerState.close() }
-        onOpenPrayer(target, anchor)
+        onOpenPrayer(target, anchor, null)
       }
       anchor != null -> scrollTo(anchor)
       else -> blocks.firstOrNull()?.let { scrollTo(it.id) }
     }
   }
 
+  /** Scrolls to the place that [pending] names, now that its prayer is shown. */
+  fun arrive(pending: Pending) {
+    val bookmark = pending.bookmark
+    when {
+      bookmark != null -> showBookmark(bookmark)
+      pending.anchorId != null -> scrollTo(pending.anchorId)
+      else -> blocks.firstOrNull()?.let { scrollTo(it.id) }
+    }
+  }
+
   fun openBookmark(bookmark: Bookmark) {
+    if (bookmark.prayerId != prayer.id) {
+      scope.launch { drawerState.close() }
+      onOpenPrayer(bookmark.prayerId, null, bookmark)
+    } else {
+      showBookmark(bookmark)
+    }
+  }
+
+  private fun showBookmark(bookmark: Bookmark) {
     when (val target = locateBookmark(bookmark, prayer, book.sections)) {
       is BookmarkTarget.Found -> scrollTo(target.blockId)
       is BookmarkTarget.Fallback -> {
@@ -255,7 +303,7 @@ private fun TopBar(
 }
 
 @Composable
-private fun DrawerContent(state: ReaderState) {
+private fun DrawerContent(state: ReaderActions) {
   LazyColumn(Modifier.fillMaxSize().padding(vertical = 12.dp)) {
     item { DrawerTitle(stringResource(R.string.reader_contents_title)) }
     items(state.toc, key = { "section:${it.section.id}" }) { entry ->
