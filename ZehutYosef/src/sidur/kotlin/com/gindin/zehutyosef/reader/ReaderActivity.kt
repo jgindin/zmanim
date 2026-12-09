@@ -4,8 +4,14 @@
 
 package com.gindin.zehutyosef.reader
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
+import android.view.Window
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,8 +40,14 @@ import com.gindin.zehutyosef.R
 import com.gindin.zehutyosef.bookmarks.BOOKMARKS_FILE
 import com.gindin.zehutyosef.bookmarks.BookmarkStore
 import com.gindin.zehutyosef.day.LOCATION_PERMISSION
+import com.gindin.zehutyosef.day.LocationRequest
 import com.gindin.zehutyosef.day.deviceLocation
+import com.gindin.zehutyosef.day.howToAskForLocation
 import com.gindin.zehutyosef.day.shouldAskForLocation
+import com.gindin.zehutyosef.settings.READER_SETTINGS_FILE
+import com.gindin.zehutyosef.settings.ReaderSettings
+import com.gindin.zehutyosef.settings.SettingsScreen
+import com.gindin.zmanim.android.location.acquirers.LocationGrant
 import com.gindin.zmanim.android.location.acquirers.PlayServicesFusedClient
 import java.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -40,6 +56,10 @@ import kotlinx.coroutines.launch
 
 /** The siddur reader: shows the day's prayer, resolved by the rules for the Hebrew day. */
 class ReaderActivity : ComponentActivity() {
+  private val settings by lazy {
+    ReaderSettings.of(getSharedPreferences(READER_SETTINGS_FILE, MODE_PRIVATE))
+  }
+
   private val viewModel: ReaderViewModel by viewModels {
     viewModelFactory {
       initializer {
@@ -47,19 +67,30 @@ class ReaderActivity : ComponentActivity() {
           BookRepository(assets),
           Clock.systemDefaultZone(),
           deviceLocation(applicationContext),
-          // The preferences are kept in memory, at their defaults.
-          InMemoryReaderPreferences(),
+          ReaderSettings.of(
+            applicationContext.getSharedPreferences(READER_SETTINGS_FILE, MODE_PRIVATE)
+          ),
         )
       }
     }
   }
 
+  // Whether the app may use the location, as of the last time the reader was in front.
+  private var locationAllowed by mutableStateOf(false)
+
   // With a denial the day is worked out from the clock alone; a grant gives the day another try
   //  with the location.
   private val askForLocation =
     registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      locationAllowed = granted
       if (granted) viewModel.refreshLocation()
     }
+
+  override fun onResume() {
+    super.onResume()
+    // The access can be changed in the system settings while the reader is away.
+    locationAllowed = PlayServicesFusedClient.grantOf(this) != LocationGrant.NONE
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -67,11 +98,13 @@ class ReaderActivity : ComponentActivity() {
     askForLocationOnce()
     val bookmarks = BookmarkStore(getSharedPreferences(BOOKMARKS_FILE, MODE_PRIVATE))
     refreshWhileStarted()
+    keepScreenOnWhileSet()
     setContent {
       val shown by viewModel.state.collectAsState()
       val failed by viewModel.failed.collectAsState()
+      var inSettings by rememberSaveable { mutableStateOf(false) }
       if (shown == null) {
-        if (failed) LoadFailed() else LoadingReader(ReaderStyle())
+        if (failed) LoadFailed() else LoadingReader(settings.style.value)
       }
       shown?.let { state ->
         ReaderScreen(
@@ -83,9 +116,30 @@ class ReaderActivity : ComponentActivity() {
           day = state.day,
           chosenDate = state.chosenDate,
           onChooseDate = viewModel::chooseDate,
+          onOpenSettings = { inSettings = true },
+          choices = state.choices,
+          onPickWording = settings::setWording,
         )
       }
+      // The settings lie over the reader, which stays where it was in the prayer.
+      if (inSettings) {
+        val choices by produceState(emptyList<BookChoice>()) { value = viewModel.bookChoices() }
+        BackHandler { inSettings = false }
+        SettingsScreen(
+          settings,
+          choices,
+          locationAllowed = locationAllowed,
+          onAskForLocation = ::askForLocationAgain,
+        ) {
+          inSettings = false
+        }
+      }
     }
+  }
+
+  // The screen stays on while the reader is shown, if the user has said so.
+  private fun keepScreenOnWhileSet() {
+    lifecycleScope.launch { settings.keepScreenOn.collect { window.setKeepScreenOn(it) } }
   }
 
   // The day is worked out again, with a new look at the location, each time the reader comes to the
@@ -104,7 +158,8 @@ class ReaderActivity : ComponentActivity() {
     }
   }
 
-  // The platform dialog is shown once; after a denial the app does not ask again.
+  // The platform dialog is shown once on its own; after a denial the app asks again only when the
+  //  user turns the location setting on.
   private fun askForLocationOnce() {
     val prefs = getSharedPreferences(LOCATION_PREFS, MODE_PRIVATE)
     val grant = PlayServicesFusedClient.grantOf(this)
@@ -113,6 +168,36 @@ class ReaderActivity : ComponentActivity() {
       askForLocation.launch(LOCATION_PERMISSION)
     }
   }
+
+  // The user turned the location setting on without access: the platform dialog when it will still
+  //  be shown, and otherwise the app's page in the system settings.
+  private fun askForLocationAgain() {
+    val prefs = getSharedPreferences(LOCATION_PREFS, MODE_PRIVATE)
+    val how =
+      howToAskForLocation(
+        alreadyAsked = prefs.getBoolean(ASKED_FOR_LOCATION, false),
+        showRationale = shouldShowRequestPermissionRationale(LOCATION_PERMISSION),
+      )
+    when (how) {
+      LocationRequest.DIALOG -> {
+        prefs.edit().putBoolean(ASKED_FOR_LOCATION, true).apply()
+        askForLocation.launch(LOCATION_PERMISSION)
+      }
+      LocationRequest.APP_SETTINGS ->
+        startActivity(
+          Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null),
+          )
+        )
+    }
+  }
+}
+
+/** Keeps the screen on while this window is shown, or lets it sleep again. */
+internal fun Window.setKeepScreenOn(keep: Boolean) {
+  if (keep) addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+  else clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 }
 
 private val REFRESH_INTERVAL = 1.minutes

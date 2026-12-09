@@ -1,0 +1,285 @@
+/*
+ * Copyright (c) 2026. Jay R. Gindin
+ */
+
+package com.gindin.zehutyosef.settings
+
+import android.content.Context
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
+import androidx.test.core.app.ApplicationProvider
+import com.gindin.prayerengine.model.Custom
+import com.gindin.prayerengine.model.Service
+import com.gindin.prayerengine.resolve
+import com.gindin.prayerengine.rules.ZmanLibRules
+import com.gindin.zehutyosef.R
+import com.gindin.zehutyosef.reader.BookRepository
+import com.gindin.zehutyosef.reader.NoteStyle
+import com.gindin.zehutyosef.reader.PrayerScreen
+import com.gindin.zehutyosef.reader.ReaderFont
+import com.gindin.zehutyosef.reader.ReaderStyle
+import com.gindin.zehutyosef.reader.ThemeChoice
+import com.gindin.zehutyosef.reader.choicesOf
+import com.gindin.zehutyosef.reader.chosenOptionId
+import com.gindin.zmanlib.calendar.HebrewCalendar
+import java.util.Calendar
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The settings screen, and the wording marker in the text, over the invented sample book. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
+class SettingsScreenTest {
+  @get:Rule val compose = createComposeRule()
+
+  private val context: Context
+    get() = ApplicationProvider.getApplicationContext()
+
+  private val settings by lazy {
+    ReaderSettings(context.getSharedPreferences(READER_SETTINGS_FILE, Context.MODE_PRIVATE))
+  }
+  private val repo by lazy { BookRepository(context.assets) }
+
+  private fun resolved(settings: ReaderSettings) =
+    repo
+      .prayer("mincha")
+      .resolve(
+        ZmanLibRules(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8), Service.MINCHA),
+        settings.custom.value,
+        settings.wordings.value,
+      )
+
+  private fun showSettings() {
+    settings.setTheme(ThemeChoice.LIGHT)
+    compose.setContent { SettingsScreen(settings, repo.choices()) {} }
+  }
+
+  @Test
+  fun wordingListsEveryChoice() {
+    val choices = repo.choices()
+    // The sample book has the choice "ch1", with two options.
+    assertEquals(listOf("ch1"), choices.map { it.choice.id })
+    showSettings()
+    compose.onNodeWithTag(SETTINGS_LIST_TAG).performScrollToNode(hasTestTag(wordingTag("ch1")))
+
+    choices.forEach { entry ->
+      entry.choice.options.forEach {
+        compose.onNodeWithTag(wordingOptionTag(entry.choice.id, it.id)).assertIsDisplayed()
+      }
+    }
+    // The printed wording is the one in use until another is picked.
+    compose.onNodeWithTag(wordingOptionTag("ch1", "ch1-a")).assertIsSelected()
+    assertEquals("ch1-a", chosenOptionId(resolved(settings), "ch1"))
+
+    compose.onNodeWithTag(wordingOptionTag("ch1", "ch1-b")).performClick()
+
+    compose.onNodeWithTag(wordingOptionTag("ch1", "ch1-b")).assertIsSelected()
+    assertEquals(mapOf("ch1" to "ch1-b"), settings.wordings.value)
+    assertEquals("ch1-b", chosenOptionId(resolved(settings), "ch1"))
+  }
+
+  @Test
+  fun wordingFromMarker() {
+    val raw = repo.prayer("mincha")
+    val choices = choicesOf(raw).associateBy { it.id }
+    compose.setContent {
+      val style = settings.style.collectAsState().value
+      val wordings = settings.wordings.collectAsState().value
+      val prayer =
+        raw.resolve(
+          ZmanLibRules(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8), Service.MINCHA),
+          Custom.RHODESLI,
+          wordings,
+        )
+      PrayerScreen(
+        prayer,
+        style.copy(theme = ThemeChoice.LIGHT),
+        choices = choices,
+        onPickWording = settings::setWording,
+      )
+    }
+    val marker = context.getString(R.string.reader_wording_marker_description)
+    val second = "טָלָלֶן לֶשֻעְם רַכָקָת"
+    compose.onNodeWithText(second).assertDoesNotExist()
+
+    compose.onNodeWithContentDescription(marker).performClick()
+    compose.onNodeWithText(context.getString(R.string.reader_wording_title)).assertIsDisplayed()
+    compose.onNodeWithText(second).performClick()
+    compose.waitForIdle()
+
+    // The same setting the screen edits: it is stored, the sheet is gone, and the text changed.
+    assertEquals(mapOf("ch1" to "ch1-b"), settings.wordings.value)
+    compose.onNodeWithText(context.getString(R.string.reader_wording_title)).assertDoesNotExist()
+    compose.onNodeWithText(second, substring = true).assertExists()
+  }
+
+  @Test
+  fun everyControlEditsItsSetting() {
+    showSettings()
+    val list = compose.onNodeWithTag(SETTINGS_LIST_TAG)
+
+    compose.onNodeWithText("Turkish").performClick()
+    assertEquals(Custom.TURKISH, settings.custom.value)
+    compose.onNodeWithText("Turkish").assertIsSelected()
+
+    compose.onNodeWithText("How-to notes inline, others as markers").performClick()
+    assertEquals(NoteStyle.INLINE, settings.style.value.noteStyle)
+
+    compose.onNodeWithText("Dark").performClick()
+    assertEquals(ThemeChoice.DARK, settings.style.value.theme)
+
+    compose.onNodeWithText("Shlomo").performClick()
+    assertEquals(ReaderFont.SHLOMO, settings.style.value.font)
+
+    list.performScrollToNode(hasText(context.getString(R.string.settings_keep_screen_on)))
+    compose.onNodeWithText(context.getString(R.string.settings_keep_screen_on)).performClick()
+    assertEquals(false, settings.keepScreenOn.value)
+
+    list.performScrollToNode(hasText(context.getString(R.string.settings_use_location)))
+    compose.onNodeWithText(context.getString(R.string.settings_use_location)).performClick()
+    assertEquals(false, settings.useLocation.value)
+  }
+
+  @Test
+  fun textSizeSliderIsHeldToItsRange() {
+    showSettings()
+    compose.onNodeWithTag(SETTINGS_LIST_TAG).performScrollToNode(hasTestTag(TEXT_SIZE_TAG))
+    val slider = compose.onNodeWithTag(TEXT_SIZE_TAG)
+    val range = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range
+
+    assertEquals(MIN_TEXT_SCALE..MAX_TEXT_SCALE, range)
+    assertEquals(
+      1f,
+      slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current,
+    )
+    compose.runOnUiThread {
+      slider.fetchSemanticsNode().config[SemanticsActions.SetProgress].action!!(5f)
+    }
+    compose.waitForIdle()
+    assertEquals(MAX_TEXT_SCALE, settings.style.value.textScale)
+  }
+
+  @Test
+  fun backButtonLeavesTheScreen() {
+    var left = 0
+    compose.setContent { SettingsScreen(settings, emptyList()) { left++ } }
+
+    compose.onNodeWithContentDescription(context.getString(R.string.settings_back)).performClick()
+
+    assertEquals(1, left)
+  }
+
+  @Test
+  fun theChosenFontAndItsSizeFactorAreUsed() {
+    val prayer = repo.prayer("mincha")
+    var font by mutableStateOf(ReaderFont.TAAMEY_FRANK)
+    compose.setContent { PrayerScreen(prayer, ReaderStyle(theme = ThemeChoice.LIGHT, font = font)) }
+    ReaderFont.entries.forEach { choice ->
+      font = choice
+      compose.waitForIdle()
+      val styles =
+        compose
+          .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult))
+          .fetchSemanticsNodes()
+          .map {
+            val result = mutableListOf<TextLayoutResult>()
+            it.config[SemanticsActions.GetTextLayoutResult].action!!(result)
+            result.single().layoutInput.style
+          }
+          // The Hebrew text: body paragraphs (with a line height of their own) and headings (bold).
+          .filter { it.lineHeight.isSpecified || it.fontWeight == FontWeight.Bold }
+      assertTrue(styles.size > 1)
+      val family = FontFamily(Font(choice.assetPath, context.assets))
+      styles.forEach { assertEquals(family, it.fontFamily) }
+      assertEquals(
+        (17f * choice.sizeFactor).sp,
+        styles.first { it.lineHeight.isSpecified }.fontSize,
+      )
+    }
+  }
+
+  private fun showLocationSetting(allowed: Boolean, onAsk: () -> Unit = {}) {
+    settings.setTheme(ThemeChoice.LIGHT)
+    compose.setContent {
+      SettingsScreen(
+        settings,
+        repo.choices(),
+        locationAllowed = allowed,
+        onAskForLocation = onAsk,
+      ) {}
+    }
+    compose
+      .onNodeWithTag(SETTINGS_LIST_TAG)
+      .performScrollToNode(hasText(context.getString(R.string.settings_use_location)))
+  }
+
+  @Test
+  fun locationSummaryFollowsTheAccess() {
+    settings.setUseLocation(true)
+    showLocationSetting(allowed = true)
+    compose
+      .onNodeWithText(context.getString(R.string.settings_use_location_summary))
+      .assertIsDisplayed()
+  }
+
+  @Test
+  fun locationSummarySaysAccessIsOffWhenItIs() {
+    settings.setUseLocation(true)
+    showLocationSetting(allowed = false)
+    compose
+      .onNodeWithText(context.getString(R.string.settings_use_location_no_access))
+      .assertIsDisplayed()
+  }
+
+  @Test
+  fun turningLocationOnWithoutAccessAsksForIt() {
+    var asked = 0
+    settings.setUseLocation(true)
+    showLocationSetting(allowed = false) { asked++ }
+
+    compose.onNodeWithText(context.getString(R.string.settings_use_location)).performClick()
+
+    assertEquals(1, asked)
+    assertTrue("the setting stays on", settings.useLocation.value)
+  }
+
+  @Test
+  fun turningLocationOnWithAccessAsksForNothing() {
+    var asked = 0
+    settings.setUseLocation(false)
+    showLocationSetting(allowed = true) { asked++ }
+
+    compose.onNodeWithText(context.getString(R.string.settings_use_location)).performClick()
+
+    assertEquals(0, asked)
+    assertTrue(settings.useLocation.value)
+  }
+}

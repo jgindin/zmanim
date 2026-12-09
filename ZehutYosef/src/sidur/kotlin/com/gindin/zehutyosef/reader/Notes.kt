@@ -6,19 +6,23 @@ package com.gindin.zehutyosef.reader
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -35,22 +39,35 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gindin.prayerengine.model.Block
+import com.gindin.prayerengine.model.Choice
+import com.gindin.prayerengine.model.Chosen
+import com.gindin.prayerengine.model.Conditional
+import com.gindin.prayerengine.model.Heading
+import com.gindin.prayerengine.model.Link
 import com.gindin.prayerengine.model.Note
 import com.gindin.prayerengine.model.NoteKind
 import com.gindin.prayerengine.model.NoteRef
+import com.gindin.prayerengine.model.Paragraph
 import com.gindin.prayerengine.model.Prayer
 import com.gindin.prayerengine.model.Response
+import com.gindin.prayerengine.model.Rubric
 import com.gindin.prayerengine.model.Run
+import com.gindin.prayerengine.model.TextRun
+import com.gindin.prayerengine.model.Variant
 import com.gindin.zehutyosef.R
 
 private const val MARKER_BOX_SP = 24f
 private const val MARKER_DOT_DP = 10
+private const val MARKER_RING_DP = 2
 private const val INLINE_NOTE_SP = 13f
 private const val SHEET_TITLE_SP = 20f
 private const val SHEET_BODY_SP = 17f
@@ -63,6 +80,8 @@ internal class NoteContext(
   val notes: Map<String, Note>,
   val style: NoteStyle,
   val markers: Map<String, InlineTextContent>,
+  /** The ids of the choices whose wording has a marker after it. */
+  val choiceIds: Set<String> = emptySet(),
 )
 
 /** The string resource for the title of a note's sheet, and for the kind in its marker's label. */
@@ -77,24 +96,68 @@ internal fun NoteKind.labelRes(): Int =
 
 private fun markerId(noteId: String) = "note:$noteId"
 
-/** The note context for [prayer]; tapping a marker calls [onOpen] with its note. */
+private fun choiceMarkerId(choiceId: String) = "choice:$choiceId"
+
+/**
+ * The note context for [prayer]; tapping a marker calls [onOpen] with its note. A choice in
+ * [choices] with more than one option gets a marker too, and tapping it calls [onOpenChoice].
+ */
 @Composable
 internal fun rememberNoteContext(
   prayer: Prayer,
   style: ReaderStyle,
+  choices: Map<String, Choice> = emptyMap(),
+  onOpenChoice: (Choice) -> Unit = {},
   onOpen: (Note) -> Unit,
 ): NoteContext =
-  remember(prayer, style.noteStyle, style.textScale) {
-    val size = (MARKER_BOX_SP * style.textScale).sp
-    val markers =
+  remember(prayer, style.noteStyle, style.scale, choices) {
+    val size = (MARKER_BOX_SP * style.scale).sp
+    val placeholder = Placeholder(size, size, PlaceholderVerticalAlign.TextCenter)
+    val noteMarkers =
       prayer.notes.associate { note ->
-        markerId(note.id) to
-          InlineTextContent(Placeholder(size, size, PlaceholderVerticalAlign.TextCenter)) {
-            NoteMarker(note) { onOpen(note) }
-          }
+        markerId(note.id) to InlineTextContent(placeholder) { NoteMarker(note) { onOpen(note) } }
       }
-    NoteContext(prayer.notes.associateBy { it.id }, style.noteStyle, markers)
+    val changeable = choices.filterValues { it.options.size > 1 }
+    val choiceMarkers =
+      changeable
+        .mapKeys { choiceMarkerId(it.key) }
+        .mapValues { (_, choice) ->
+          InlineTextContent(placeholder) { ChoiceMarker { onOpenChoice(choice) } }
+        }
+    NoteContext(
+      prayer.notes.associateBy { it.id },
+      style.noteStyle,
+      noteMarkers + choiceMarkers,
+      changeable.keys,
+    )
   }
+
+/** Appends the marker for the wording [chosen] shows, when the user can change it. */
+internal fun AnnotatedString.Builder.appendChoiceMarker(chosen: Chosen, context: NoteContext) {
+  if (chosen.choiceId in context.choiceIds) {
+    appendInlineContent(choiceMarkerId(chosen.choiceId), "⇄")
+  }
+}
+
+/** A hollow ring, to tell it from a note's filled dot. */
+@Composable
+private fun ChoiceMarker(onClick: () -> Unit) {
+  val description = stringResource(R.string.reader_wording_marker_description)
+  Box(
+    Modifier.fillMaxSize()
+      .semantics {
+        contentDescription = description
+        role = Role.Button
+      }
+      .clickable(onClick = onClick),
+    contentAlignment = Alignment.Center,
+  ) {
+    Box(
+      Modifier.size(MARKER_DOT_DP.dp)
+        .border(MARKER_RING_DP.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+    )
+  }
+}
 
 @Composable
 private fun NoteMarker(note: Note, onClick: () -> Unit) {
@@ -183,10 +246,114 @@ internal fun NoteSheet(
       )
       Text(
         text = body,
-        fontFamily = HebrewFontFamily,
-        fontSize = (SHEET_BODY_SP * style.textScale).sp,
+        fontFamily = rememberFontFamily(style.font),
+        fontSize = (SHEET_BODY_SP * style.scale).sp,
         modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
       )
     }
+  }
+}
+
+/**
+ * A bottom sheet that lists the options of [choice], each as the text it would show, with
+ * [selectedOptionId] marked. Picking one calls [onPick] and closes the sheet; [onDismiss] closes it
+ * without a pick.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun WordingSheet(
+  choice: Choice,
+  selectedOptionId: String?,
+  style: ReaderStyle,
+  onPick: (optionId: String) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val colors = MaterialTheme.colorScheme
+  val family = rememberFontFamily(style.font)
+  ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+  ) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+      Text(
+        text = stringResource(R.string.reader_wording_title),
+        color = colors.onSurfaceVariant,
+        fontWeight = FontWeight.Bold,
+        fontSize = (SHEET_TITLE_SP * style.scale).sp,
+      )
+      choice.options.forEach { option ->
+        val text =
+          remember(option, colors.onSurfaceVariant) {
+            buildAnnotatedString { appendRuns(option.runs, colors.onSurfaceVariant) }
+          }
+        Row(
+          Modifier.fillMaxWidth()
+            .selectable(
+              selected = option.id == selectedOptionId,
+              role = Role.RadioButton,
+              onClick = {
+                onPick(option.id)
+                onDismiss()
+              },
+            )
+            .padding(vertical = 12.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          RadioButton(selected = option.id == selectedOptionId, onClick = null)
+          Text(
+            text = text,
+            fontFamily = family,
+            fontSize = (SHEET_BODY_SP * style.scale).sp,
+            modifier = Modifier.padding(start = 16.dp),
+            style = TextStyle(textDirection = TextDirection.Content),
+          )
+        }
+      }
+      Box(Modifier.padding(bottom = 16.dp))
+    }
+  }
+}
+
+/** The id of the option that [prayer] (resolved) shows for the choice [choiceId], if any. */
+internal fun chosenOptionId(prayer: Prayer, choiceId: String): String? =
+  allRuns(prayer).filterIsInstance<Chosen>().firstOrNull { it.choiceId == choiceId }?.optionId
+
+/** Every [Choice] in [prayer] as it stands in the book (unresolved), first of each id. */
+internal fun choicesOf(prayer: Prayer): List<Choice> =
+  allRuns(prayer).filterIsInstance<Choice>().distinctBy { it.id }
+
+/** Every run in [prayer], at any depth, in reading order. */
+private fun allRuns(prayer: Prayer): List<Run> {
+  val found = mutableListOf<Run>()
+  collectBlockRuns(prayer.blocks, found)
+  prayer.notes.forEach { collectRuns(it.runs, found) }
+  return found
+}
+
+private fun collectBlockRuns(blocks: List<Block>, into: MutableList<Run>) {
+  for (block in blocks) {
+    when (block) {
+      is Paragraph -> block.segments.forEach { collectRuns(it.runs, into) }
+      is Rubric -> collectRuns(block.runs, into)
+      is Conditional -> collectBlockRuns(block.blocks, into)
+      is Heading -> Unit
+    }
+  }
+}
+
+private fun collectRuns(runs: List<Run>, into: MutableList<Run>) {
+  for (run in runs) {
+    into.add(run)
+    val inner: List<List<Run>> =
+      when (run) {
+        is Choice -> run.options.map { it.runs }
+        is Variant -> run.byCustom.values.toList()
+        is Chosen -> listOf(run.runs)
+        is Response -> listOf(run.runs)
+        is Link -> listOf(run.runs)
+        is TextRun,
+        is NoteRef -> emptyList()
+      }
+    inner.forEach { collectRuns(it, into) }
   }
 }

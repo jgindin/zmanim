@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Book
+import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Prayer
 import com.gindin.prayerengine.model.Section
@@ -90,7 +91,9 @@ internal fun headingEntries(blocks: List<Block>): List<Pair<Int, Heading>> =
  * calls [onOpenPrayer] with the prayer id and the anchor id (a block id, or a bookmark's segment
  * id), since this screen shows one prayer; once the caller shows that prayer, the screen scrolls to
  * the place. With a [day], a header shows its Hebrew date and [onChooseDate] hears the civil date
- * picked ([chosenDate] is the one shown, null for today), or null for a return to today.
+ * picked ([chosenDate] is the one shown, null for today), or null for a return to today. With
+ * [onOpenSettings], the top bar has a settings button. [choices] and [onPickWording] are the
+ * prayer's changeable wordings and what to do when one is picked (see [PrayerScreen]).
  */
 @Composable
 fun ReaderScreen(
@@ -102,9 +105,24 @@ fun ReaderScreen(
   day: LiturgicalDay? = null,
   chosenDate: LocalDate? = null,
   onChooseDate: (LocalDate?) -> Unit = {},
+  onOpenSettings: (() -> Unit)? = null,
+  choices: Map<String, Choice> = emptyMap(),
+  onPickWording: (choiceId: String, optionId: String) -> Unit = { _, _ -> },
 ) {
   ReaderTheme(style.theme) {
-    ReaderContent(book, prayer, style, bookmarks, onOpenPrayer, day, chosenDate, onChooseDate)
+    ReaderContent(
+      book,
+      prayer,
+      style,
+      bookmarks,
+      onOpenPrayer,
+      day,
+      chosenDate,
+      onChooseDate,
+      onOpenSettings,
+      choices,
+      onPickWording,
+    )
   }
 }
 
@@ -121,6 +139,9 @@ private fun ReaderContent(
   day: LiturgicalDay?,
   chosenDate: LocalDate?,
   onChooseDate: (LocalDate?) -> Unit,
+  onOpenSettings: (() -> Unit)?,
+  choices: Map<String, Choice>,
+  onPickWording: (choiceId: String, optionId: String) -> Unit,
 ) {
   val scope = rememberCoroutineScope()
   var pending by remember { mutableStateOf<Pending?>(null) }
@@ -161,16 +182,15 @@ private fun ReaderContent(
     },
   ) {
     Column(Modifier.fillMaxSize()) {
-      TopBar(prayer.title, onContents = state::openDrawer, onBookmark = state::saveTop)
+      TopBar(
+        prayer.title,
+        onContents = state::openDrawer,
+        onBookmark = state::saveTop,
+        onSettings = onOpenSettings,
+      )
       if (day != null) DateHeader(day, chosenDate, onChooseDate)
       Box(Modifier.weight(1f)) {
-        PrayerContent(
-          prayer,
-          style,
-          listState = listState,
-          onLongPressSegment = state::save,
-          insetTop = false,
-        )
+        PrayerContent(prayer, style, listState, state::save, false, choices, onPickWording)
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
       }
     }
@@ -279,6 +299,7 @@ private fun TopBar(
   title: String,
   onContents: () -> Unit,
   onBookmark: () -> Unit,
+  onSettings: (() -> Unit)?,
 ) {
   Row(
     Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding(),
@@ -298,6 +319,12 @@ private fun TopBar(
     val addBookmarkLabel = stringResource(R.string.reader_add_bookmark)
     TextButton(onClick = onBookmark) {
       Text("☆", Modifier.semantics { contentDescription = addBookmarkLabel })
+    }
+    if (onSettings != null) {
+      val settingsLabel = stringResource(R.string.reader_settings_button)
+      TextButton(onClick = onSettings) {
+        Text("⚙", Modifier.semantics { contentDescription = settingsLabel })
+      }
     }
   }
 }
