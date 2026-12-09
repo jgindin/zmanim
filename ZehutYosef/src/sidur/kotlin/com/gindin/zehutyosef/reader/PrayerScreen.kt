@@ -39,6 +39,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -86,7 +87,9 @@ internal fun flatten(blocks: List<Block>): List<Block> = blocks.flatMap {
  * the first option until the prayer is resolved. A long press on a paragraph calls
  * [onLongPressSegment] with the id of the segment under the finger. [listState] is the column's
  * scroll state, so a caller can scroll it; [insetTop] is false when something above the screen
- * already clears the status bar.
+ * already clears the status bar. A wording that the user can change (a [Chosen] run whose choice is
+ * in [choices], the prayer's unresolved choices by id, with more than one option) has a marker
+ * after it; picking another option in its sheet calls [onPickWording].
  */
 @Composable
 fun PrayerScreen(
@@ -95,8 +98,20 @@ fun PrayerScreen(
   listState: LazyListState = rememberLazyListState(),
   onLongPressSegment: (segmentId: String) -> Unit = {},
   insetTop: Boolean = true,
+  choices: Map<String, Choice> = emptyMap(),
+  onPickWording: (choiceId: String, optionId: String) -> Unit = { _, _ -> },
 ) {
-  ReaderTheme(style.theme) { PrayerContent(prayer, style, listState, onLongPressSegment, insetTop) }
+  ReaderTheme(style.theme) {
+    PrayerContent(
+      prayer,
+      style,
+      listState,
+      onLongPressSegment,
+      insetTop,
+      choices,
+      onPickWording,
+    )
+  }
 }
 
 /** [PrayerScreen]'s content, for a caller that has already applied [ReaderTheme]. */
@@ -107,12 +122,19 @@ internal fun PrayerContent(
   listState: LazyListState = rememberLazyListState(),
   onLongPressSegment: (segmentId: String) -> Unit = {},
   insetTop: Boolean = true,
+  choices: Map<String, Choice> = emptyMap(),
+  onPickWording: (choiceId: String, optionId: String) -> Unit = { _, _ -> },
 ) {
   val colors = MaterialTheme.colorScheme
   val blocks = remember(prayer) { flatten(prayer.blocks) }
   val responseLabel = stringResource(R.string.reader_response_description)
   var openNote by remember { mutableStateOf<Note?>(null) }
-  val notes = rememberNoteContext(prayer, style) { openNote = it }
+  var openChoice by remember { mutableStateOf<Choice?>(null) }
+  val notes =
+    rememberNoteContext(prayer, style, choices, onOpenChoice = { openChoice = it }) {
+      openNote = it
+    }
+  val family = rememberFontFamily(style.font)
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
     Box(Modifier.fillMaxSize().background(colors.background)) {
       val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -128,11 +150,21 @@ internal fun PrayerContent(
         modifier = Modifier.fillMaxSize().testTag(PRAYER_LIST_TAG),
       ) {
         items(blocks, key = { it.id }) { block ->
-          BlockView(block, style, notes, responseLabel, onLongPressSegment)
+          BlockView(block, style, family, notes, responseLabel, onLongPressSegment)
         }
       }
     }
     openNote?.let { NoteSheet(it, style) { openNote = null } }
+    openChoice?.let { choice ->
+      WordingSheet(
+        choice,
+        selectedOptionId = chosenOptionId(prayer, choice.id),
+        style,
+        onPick = { onPickWording(choice.id, it) },
+      ) {
+        openChoice = null
+      }
+    }
   }
 }
 
@@ -140,6 +172,7 @@ internal fun PrayerContent(
 private fun BlockView(
   block: Block,
   style: ReaderStyle,
+  family: FontFamily,
   notes: NoteContext,
   responseLabel: String,
   onLongPressSegment: (String) -> Unit,
@@ -152,7 +185,7 @@ private fun BlockView(
         text = block.text,
         modifier = spacing,
         color = colors.onBackground,
-        fontFamily = HebrewFontFamily,
+        fontFamily = family,
         fontWeight = FontWeight.Bold,
         fontSize = scaled(headingSize(block.level), style),
         textAlign = TextAlign.Center,
@@ -179,7 +212,7 @@ private fun BlockView(
               )
             },
         color = colors.onBackground,
-        fontFamily = HebrewFontFamily,
+        fontFamily = family,
         fontSize = scaled(BODY_SP, style),
         lineHeight = scaled(BODY_SP * BODY_LINE_HEIGHT, style),
         textAlign = TextAlign.Start,
@@ -202,7 +235,7 @@ private fun BlockView(
   }
 }
 
-private fun scaled(sp: Float, style: ReaderStyle): TextUnit = (sp * style.textScale).sp
+private fun scaled(sp: Float, style: ReaderStyle): TextUnit = (sp * style.scale).sp
 
 private fun headingSize(level: Int): Float =
   when (level) {
@@ -300,6 +333,12 @@ internal fun AnnotatedString.Builder.appendRuns(
         afterInline = true
       }
       is NoteRef -> if (notes != null) appendNoteMarker(run, notes)
+      is Chosen -> {
+        padWithSpace()
+        appendRuns(run.runs, muted, notes)
+        if (notes != null) appendChoiceMarker(run, notes)
+        afterInline = true
+      }
       else -> {
         padWithSpace()
         appendRuns(run.shown().orEmpty(), muted, notes)

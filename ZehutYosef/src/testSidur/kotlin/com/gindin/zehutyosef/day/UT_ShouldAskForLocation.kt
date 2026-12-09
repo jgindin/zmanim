@@ -26,4 +26,20 @@ class UT_ShouldAskForLocation {
       assertEquals("$input", answer, shouldAskForLocation(input.first, input.second))
     }
   }
+
+  @Test
+  fun asksAgainWithTheDialogUnlessThePlatformWillNotShowIt() {
+    assertEquals(
+      LocationRequest.DIALOG,
+      howToAskForLocation(alreadyAsked = false, showRationale = false),
+    )
+    assertEquals(
+      LocationRequest.DIALOG,
+      howToAskForLocation(alreadyAsked = true, showRationale = true),
+    )
+    assertEquals(
+      LocationRequest.APP_SETTINGS,
+      howToAskForLocation(alreadyAsked = true, showRationale = false),
+    )
+  }
 }
