@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -183,7 +184,8 @@ private fun BlockView(
     is Heading ->
       Text(
         text = block.text,
-        modifier = spacing,
+        // TalkBack moves from heading to heading.
+        modifier = spacing.semantics { heading() },
         color = colors.onBackground,
         fontFamily = family,
         fontWeight = FontWeight.Bold,

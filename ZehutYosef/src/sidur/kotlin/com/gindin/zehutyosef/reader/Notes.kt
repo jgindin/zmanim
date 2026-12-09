@@ -65,6 +65,9 @@ import com.gindin.prayerengine.model.TextRun
 import com.gindin.prayerengine.model.Variant
 import com.gindin.zehutyosef.R
 
+// The marker's box is the size of its dot's surroundings, not of a finger: Compose widens the
+//  touch bounds of a clickable node, and its accessibility bounds, to 48 dp around it, which
+//  AccessibilityTest asserts, so the box can stay small enough not to open up the line.
 private const val MARKER_BOX_SP = 24f
 private const val MARKER_DOT_DP = 10
 private const val MARKER_RING_DP = 2
