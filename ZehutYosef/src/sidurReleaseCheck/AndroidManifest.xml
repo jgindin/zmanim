@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026. Jay R. Gindin
+  -->
+
+<manifest
+  xmlns:android="http://schemas.android.com/apk/res/android"
+>
+
+  <application>
+
+    <!--
+      The activity that the on-device tests' Compose rule launches in the app (LargestTextTest). The
+      rule needs it in the app's own manifest; the debug build gets it from the sidurDebug manifest,
+      and this build type, which is never shipped, from here.
+    -->
+    <activity
+      android:name="androidx.activity.ComponentActivity"
+      android:exported="true"
+    />
+
+  </application>
+
+</manifest>

@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -211,12 +212,23 @@ private fun TextSizeSection(settings: ReaderSettings) {
       stringResource(R.string.settings_text_size_value, (style.textScale * PERCENT).roundToInt())
     )
   }
+  val label = stringResource(R.string.settings_text_size)
+  val percent =
+    stringResource(R.string.settings_text_size_value, (style.textScale * PERCENT).roundToInt())
   Slider(
     value = style.textScale,
     onValueChange = settings::setTextScale,
     valueRange = MIN_TEXT_SCALE..MAX_TEXT_SCALE,
     steps = SCALE_STEPS,
-    modifier = Modifier.padding(horizontal = 16.dp).testTag(TEXT_SIZE_TAG),
+    modifier =
+      Modifier.padding(horizontal = 16.dp)
+        .testTag(TEXT_SIZE_TAG)
+        // The label is the title above the slider and the value is the text beside it; neither is
+        //  part of the slider's own node, which a screen reader would otherwise read bare.
+        .semantics {
+          contentDescription = label
+          stateDescription = percent
+        },
   )
 }
 
