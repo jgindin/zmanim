@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-02
 **Status:** Approved by the maintainer on 2026-12-02. Decisions D1 to D22 were made with the maintainer between 2026-11-30 and 2026-12-02, and D23 to D25 on 2026-12-06 (Section 9). Where the text says "proposed", it is the author's call, with the reason given.
+**Implementation status (2026-12-09):** the weekday Mincha reader is built in the `sidur` flavor: the converter, the day rules, the Compose reader with notes, contents, bookmarks and settings, and the accessibility checks. It is waiting on the maintainer's read-through of the real text on a phone (implementation plan, Task 21, Step 4) and on the emulator jobs passing for the last change. The milestones in Section 12 come after it.
 **Scope:** `:ZehutYosef` (the `sidur` flavor only), a new `:PrayerEngine` module, a converter in the private text repository `jgindin/zehut-yosef`, and a new shared Android library that takes the device-location code out of `:Zmanim`. The `barMitzvah` flavor and the Zmanim app's behavior are unchanged.
 **Depends on:** Phase 2 (complete on `main`).
 **Estimated effort:** 7 to 10 weeks for the first slice, weekday Mincha end to end (Section 11). The rest of the siddur is content and rules added on the same base, and is sized after the slice.
@@ -28,7 +29,7 @@ After that, widening to the rest of the siddur is mostly content and rules.
 | Text | About 110 `.txt` files under `ZehutYosef/src/main/assets/tefilla/…` and `berachot/…`, loaded by `LoadSectionTextTask` and shown in a `TextView`. No bold, no headings, no footnotes, no marking of special-day passages. | The text has lost the book's structure. The new pipeline starts again from the book's own source files. |
 | Date logic | `tefilla/DoWeSay.java` holds a few rules (Barekhenu summer/winter by the Dec 4/5 rule, Morid HaTal, and so on) using `:ZmanLib`'s `HebrewCalendar`. There is no location, so the day does not change at sunset. | These rules are the source of the new rule set (D15). `UT_DoWeSay` and `UT_DoWeSayTachanun` test them by date; the Tachanun test lists page 43's days. |
 | Flavors | `barMitzvah` (`com.gindin.barmitzvah`, published, real users) and `sidur` (`com.gindin.zehutyosef`, never published; adds `Shachrit.java`). | The new reader goes into `sidur` only (D9). |
-| Fonts | `assets/fonts/Shlomo.ttf` and the Taamey CLM fonts (Frank, David, Ashkenaz). | Candidates for the reader's Hebrew face (Section 6.4). |
+| Fonts | `assets/fonts/Shlomo.ttf` and the Taamey CLM fonts (Frank, David, Ashkenaz). | The reader offers all four (Section 6.4). |
 | Location | The rules are in `:ZmanLib` (`com.gindin.zmanlib.location`: `LocationSource`, `LocationState`, the elevation policy). The Android code that gets a fix, `FusedLocationSource` (about 290 lines), is in `:Zmanim` and imports Zmanim's preferences and `PlaceResolution`. | It must be untangled and moved before the siddur can use it (D11). |
 | Source text | DavkaWriter `.dwd` files in the maintainer's `~/Documents/Siddur`. The maintainer exported Mincha to RTF (D2). | See 2.1. |
 
@@ -217,7 +218,7 @@ The roadmap's sketch (`Prayer`/`PrayerSection`/`PrayerBlock`) is the starting po
   - the book's structure shown: bold opening words, centred headings, space between passages;
   - the Hebrew date in the top bar.
 - **Text size:** adjustable; the default matches today's app at about 9 to 10 words a line (D6). Keep-screen-on while reading (proposed).
-- **Hebrew font:** proposed Taamey Frank CLM, already bundled, because it renders nikud and cantillation well; Shlomo is the alternative. This is a builder's comparison on a phone, to be shown to the maintainer.
+- **Hebrew font:** the reader offers the four bundled fonts (Taamey Frank CLM, Taamey David CLM, Taamey Ashkenaz and Shlomo) in its settings. Taamey Frank CLM is the default, because it renders nikud and cantillation well. Each font has its own size factor, so that all four look about equally large at the same text size; Shlomo's letters are larger than the Taamey faces' and its factor is below 1.
 - **Instructions and footnotes (D3):**
   - Rubrics are small, muted English.
   - **Default B:** a note is a small marker in the text, and tapping it opens a bottom sheet with the note (mockup: `.superpowers/brainstorm/170717-1796181603/content/footnotes.html`, option B; local and not committed).
@@ -320,7 +321,7 @@ These are calls a sensible builder can make, with the stated default:
 | | Item | Default |
 |---|---|---|
 | O1 | Which custom the book's base text follows, and so the default setting | Ask the maintainer when the first `{ R` / `[ T` appears; until then, Rhodesli |
-| O4 | Hebrew font | Taamey Frank CLM vs Shlomo, compared on a phone |
+| O4 | Hebrew font | Four bundled fonts offered in the settings; Taamey Frank CLM is the default; a size factor per font evens out their sizes |
 | O5 | The fixed evening hour without location | 19:00 local, with the date picker |
 | O7 | Whether Barekhenu starts on a different date in Israel (the maintainer is checking) | Assume not; if it does, add the Israel setting described in 6.3 |
 | O6 | Judeo-Spanish and other non-Hebrew, non-English text | Shown as written, left-to-right |
@@ -353,11 +354,11 @@ The roadmap's Phase 3 (engine) and Phase 4b (Compose reader) merge into this pha
   1. Arvit, Birkat Hamazon and Me'en Shalosh;
   2. `barMitzvah` cut over to the new reader;
   3. Shacharit;
-  4. Shabbat and festivals;
-  5. Hamesh Taaniyot and Selichot;
-  6. the English translation;
-  7. a Hebrew-calendar date picker (D21);
-  8. printable output from the converter, such as PDF (HTML and EPUB come nearly for free). To decide first: what it is for, whether the whole service with every day's additions marked or one day and one custom. The converter would write HTML in the reader's fonts and make the PDF from it with a renderer that shapes pointed Hebrew correctly.
+  4. Hamesh Taaniyot and Selichot;
+  5. the English translation;
+  6. a Hebrew-calendar date picker (D21);
+  7. printable output from the converter, such as PDF (HTML and EPUB come nearly for free). To decide first: what it is for, whether the whole service with every day's additions marked or one day and one custom. The converter would write HTML in the reader's fonts and make the PDF from it with a renderer that shapes pointed Hebrew correctly;
+  8. Shabbat and festivals, last: the app is not used on Shabbat or festivals, so these are only for reviewing and preparing the prayers ahead of time.
 
 The roadmap is edited in its own PR when this design is approved.
 
