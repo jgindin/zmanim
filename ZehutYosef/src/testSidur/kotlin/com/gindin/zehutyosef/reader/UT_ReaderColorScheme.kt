@@ -12,7 +12,7 @@ import org.junit.Test
 /** The Material color scheme the reader builds for each theme. */
 class UT_ReaderColorScheme {
   private val light = Triple(Color(0xFFFFFFFF), Color(0xFF1B1B1B), Color(0xFF666666))
-  private val dark = Triple(Color(0xFF121212), Color(0xFFE6E6E6), Color(0xFFA0A0A0))
+  private val dark = Triple(Color(0xFF303030), Color(0xFFE6E6E6), Color(0xFFA0A0A0))
   private val sepia = Triple(Color(0xFFF4ECD8), Color(0xFF3B2F1E), Color(0xFF7A6A52))
 
   private fun check(scheme: ColorScheme, palette: Triple<Color, Color, Color>) {
