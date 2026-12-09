@@ -8,7 +8,7 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 plugins {
   id("zmanim.kotlin-multiplatform-conventions")
   alias(libs.plugins.android.kotlin.multiplatform.library)
-  alias(libs.plugins.kotlin.serialization)
+  id("zmanim.kotlin-serialization-conventions")
 }
 
 // The private repository substitutes this module by coordinates.

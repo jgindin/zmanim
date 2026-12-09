@@ -38,8 +38,12 @@ dependencies {
   // AGP's built-in Kotlin support (what lets the app modules compile Kotlin) uses the Kotlin Gradle
   //  plugin, and it can only reach AGP's classes if both come from this one classpath. The Kotlin
   //  library modules apply the plugin from here too (see the zmanim.*-conventions plugins), so that
-  //  the build only ever has one copy of it.
+  //  the build only ever has one copy of it. The serialization and Compose compiler plugins depend
+  //  on it, so they come from here as well; the modules apply them through the
+  //  zmanim.kotlin-serialization-conventions and zmanim.compose-conventions plugins.
   implementation(libs.kotlin.gradlePlugin)
+  implementation(libs.kotlin.serialization.gradlePlugin)
+  implementation(libs.kotlin.compose.gradlePlugin)
 
   testImplementation(libs.kotlin.test)
   testImplementation(libs.junit.jupiter)
