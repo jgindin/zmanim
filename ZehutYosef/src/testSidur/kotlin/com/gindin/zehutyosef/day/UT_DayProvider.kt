@@ -1,0 +1,189 @@
+/*
+ * Copyright (c) 2026. Jay R. Gindin
+ */
+
+package com.gindin.zehutyosef.day
+
+import com.gindin.prayerengine.model.Rule
+import com.gindin.prayerengine.model.Service
+import com.gindin.prayerengine.rules.ZmanLibRules
+import com.gindin.zmanlib.calendar.HebrewCalendar
+import com.gindin.zmanlib.location.ZmanimLocation
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.util.Calendar
+import java.util.TimeZone
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The day for each service, at an invented point in New York. On Friday 2026-12-11 there, sunset is
+ * 16:34 and nightfall 17:19 (the zmanim library's defaults).
+ */
+class UT_DayProvider {
+  private val newYork = ZoneId.of("America/New_York")
+  private val utc = ZoneId.of("UTC")
+
+  private val place =
+    ZmanimLocation.Builder()
+      .atLatitude(40.0)
+      .atLongitude(-75.0)
+      .atElevation(0.0)
+      .inTimeZone(TimeZone.getTimeZone(newYork))
+      .build()
+
+  private val friday = HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 11)
+  private val shabbat = HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 12)
+
+  /** A clock that reads [hour]:[minute] on [day] December 2026 in [zone]. */
+  private fun clockAt(day: Int, hour: Int, minute: Int, zone: ZoneId = newYork): Clock =
+    Clock.fixed(ZonedDateTime.of(2026, 12, day, hour, minute, 0, 0, zone).toInstant(), zone)
+
+  private fun provider(clock: Clock, location: suspend () -> ZmanimLocation? = { place }) =
+    DayProvider(clock, location)
+
+  @Test
+  fun minchaAfterSunsetBeforeTzeitOnFriday() = runTest {
+    val day = provider(clockAt(11, 16, 50)).dayFor(Service.MINCHA)
+
+    assertEquals(friday, day.date)
+    assertEquals(DaySource.LOCATION, day.source)
+    assertTrue(ZmanLibRules(day.date, Service.MINCHA).holds(Rule.EREV_SHABBAT))
+  }
+
+  @Test
+  fun arvitAfterSunsetOnFriday() = runTest {
+    val day = provider(clockAt(11, 16, 50)).dayFor(Service.ARVIT)
+
+    assertEquals(shabbat, day.date)
+    assertEquals(DaySource.LOCATION, day.source)
+  }
+
+  @Test
+  fun arvitBeforeSunsetOnFriday() = runTest {
+    assertEquals(friday, provider(clockAt(11, 16, 0)).dayFor(Service.ARVIT).date)
+  }
+
+  @Test
+  fun minchaAfterTzeit() = runTest {
+    assertEquals(shabbat, provider(clockAt(11, 17, 30)).dayFor(Service.MINCHA).date)
+  }
+
+  @Test
+  fun shacharitIsTheCivilDaysEvenAfterDark() = runTest {
+    assertEquals(friday, provider(clockAt(11, 22, 0)).dayFor(Service.SHACHRIT).date)
+  }
+
+  @Test
+  fun noLocationBefore19() = runTest {
+    val provider = provider(clockAt(11, 18, 59)) { null }
+
+    for (service in listOf(Service.MINCHA, Service.ARVIT)) {
+      val day = provider.dayFor(service)
+      assertEquals(friday, day.date)
+      assertEquals(DaySource.FALLBACK_HOUR, day.source)
+    }
+  }
+
+  @Test
+  fun noLocationAfter19() = runTest {
+    val provider = provider(clockAt(11, 19, 0)) { null }
+
+    for (service in listOf(Service.MINCHA, Service.ARVIT)) {
+      val day = provider.dayFor(service)
+      assertEquals(shabbat, day.date)
+      assertEquals(DaySource.FALLBACK_HOUR, day.source)
+    }
+  }
+
+  @Test
+  fun locationTimeZoneWins() = runTest {
+    // 16:50 in New York is 21:50 on a device in UTC, which the 19:00 fallback would call night.
+    assertEquals(friday, provider(clockAt(11, 21, 50, utc)).dayFor(Service.MINCHA).date)
+    // Friday 22:00 in New York is already Saturday 03:00 on the device.
+    assertEquals(friday, provider(clockAt(12, 3, 0, utc)).dayFor(Service.SHACHRIT).date)
+  }
+
+  @Test
+  fun chosenDateArvit() = runTest {
+    // Tuesday 2026-12-08, with the clock somewhere else entirely.
+    val day = provider(clockAt(11, 12, 0)).dayFor(Service.ARVIT, LocalDate.of(2026, 12, 8))
+
+    assertEquals(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 9), day.date)
+    assertEquals(DaySource.CHOSEN_DATE, day.source)
+  }
+
+  @Test
+  fun chosenDateMinchaIsThatDate() = runTest {
+    val day = provider(clockAt(11, 12, 0)).dayFor(Service.MINCHA, LocalDate.of(2026, 12, 8))
+
+    assertEquals(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8), day.date)
+    assertEquals(DaySource.CHOSEN_DATE, day.source)
+  }
+
+  @Test
+  fun locationTimesOut() = runTest {
+    // After nightfall by the location, before 19:00 by the clock: only the fallback says Friday.
+    val day = provider(clockAt(11, 17, 30)) { awaitCancellation() }.dayFor(Service.MINCHA)
+
+    assertEquals(friday, day.date)
+    assertEquals(DaySource.FALLBACK_HOUR, day.source)
+  }
+
+  @Test
+  fun noSunsetFallsBackToTheHour() = runTest {
+    // At 89 degrees north in midsummer the sun does not set, so there is no boundary to compare.
+    val arctic =
+      ZmanimLocation.Builder()
+        .atLatitude(89.0)
+        .atLongitude(0.0)
+        .atElevation(0.0)
+        .inTimeZone(TimeZone.getTimeZone(utc))
+        .build()
+    val midsummer = HebrewCalendar.getForDate(2026, Calendar.JUNE, 21)
+
+    for (service in listOf(Service.MINCHA, Service.ARVIT)) {
+      val evening = provider(clockAtJune(20, 0), arctic).dayFor(service)
+      assertEquals(midsummer.tomorrow(), evening.date)
+      assertEquals(DaySource.FALLBACK_HOUR, evening.source)
+
+      val noon = provider(clockAtJune(12, 0), arctic).dayFor(service)
+      assertEquals(midsummer, noon.date)
+      assertEquals(DaySource.FALLBACK_HOUR, noon.source)
+    }
+  }
+
+  private fun clockAtJune(hour: Int, minute: Int): Clock =
+    Clock.fixed(ZonedDateTime.of(2026, 6, 21, hour, minute, 0, 0, utc).toInstant(), utc)
+
+  private fun provider(clock: Clock, place: ZmanimLocation) = DayProvider(clock, { place })
+
+  @Test
+  fun locationThatFailsFallsBackToTheHour() = runTest {
+    val day =
+      provider(clockAt(11, 17, 30)) { throw IllegalStateException("revoked") }
+        .dayFor(Service.MINCHA)
+
+    assertEquals(friday, day.date)
+    assertEquals(DaySource.FALLBACK_HOUR, day.source)
+  }
+
+  @Test
+  fun cancellationIsNotSwallowed() = runTest {
+    var thrown: Throwable? = null
+    try {
+      provider(clockAt(11, 17, 30)) { throw CancellationException("cancelled") }
+        .dayFor(Service.MINCHA)
+    } catch (e: CancellationException) {
+      thrown = e
+    }
+
+    assertTrue(thrown is CancellationException)
+  }
+}
