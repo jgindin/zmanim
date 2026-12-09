@@ -278,7 +278,8 @@ flowchart TD
   4. Hamesh Taaniyot and Selichot;
   5. the English translation;
   6. Hebrew-calendar date picker;
-  7. Shabbat and festivals, last: the app is not used on Shabbat or festivals, so these are only for reviewing and preparing the prayers ahead of time.
+  7. printable output from the converter, such as PDF (HTML and EPUB come nearly for free). To decide first: what it is for, whether the whole service with every day's additions marked or one day and one custom. The converter would write HTML in the reader's fonts and make the PDF from it with a renderer that shapes pointed Hebrew correctly;
+  8. Shabbat and festivals, last: the app is not used on Shabbat or festivals, so these are only for reviewing and preparing the prayers ahead of time.
 - **Moved here from Phase 4b:** 4b.2 notes, 4b.3 reading customizations, 4b.4 table of contents, and 4b.6 accessibility, all for the `sidur` app.
 
 ---
