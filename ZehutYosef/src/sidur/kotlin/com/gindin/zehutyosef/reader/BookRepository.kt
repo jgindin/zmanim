@@ -7,6 +7,7 @@ package com.gindin.zehutyosef.reader
 import android.content.res.AssetManager
 import com.gindin.prayerengine.BookJson
 import com.gindin.prayerengine.model.Book
+import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Prayer
 
 /**
@@ -21,4 +22,13 @@ class BookRepository(private val read: (path: String) -> String) {
   fun book(): Book = BookJson.decodeBook(read("book/book.json"))
 
   fun prayer(id: String): Prayer = BookJson.decodePrayer(read("book/$id.json"))
+
+  /** Every choice in the book, each once, in reading order. */
+  fun choices(): List<BookChoice> =
+    prayerIds(book().sections)
+      .flatMap { id -> prayer(id).let { p -> choicesOf(p).map { BookChoice(p.title, it) } } }
+      .distinctBy { it.choice.id }
 }
+
+/** A [choice] that the book offers and the title of the prayer it is in. */
+data class BookChoice(val prayerTitle: String, val choice: Choice)

@@ -13,7 +13,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 
 /** How the reader marks a note: a marker in the text, or the note's text inline. */
@@ -30,18 +33,41 @@ enum class ThemeChoice {
   SEPIA,
 }
 
+/**
+ * The Hebrew typefaces the reader offers, each bundled under `assets/fonts`. [sizeFactor] is
+ * applied to every size the reader draws in that face, so the faces look about equally large at the
+ * same text scale. The Taamey faces are the measure (1). Shlomo's letters are about 26% taller and
+ * 33% wider than Taamey Frank's at the same size (letter-body height 0.705 em against 0.558 em,
+ * advance width 0.578 em against 0.433 em, measured on the font files), so 0.78 brings its letter
+ * height level with Taamey Frank's and its width a little past it.
+ */
+enum class ReaderFont(val displayName: String, val assetPath: String, val sizeFactor: Float) {
+  TAAMEY_FRANK("Taamey Frank CLM", "fonts/TaameyFrankCLM-Medium.ttf", 1f),
+  TAAMEY_DAVID("Taamey David CLM", "fonts/TaameyDavidCLM-Medium.ttf", 1f),
+  TAAMEY_ASHKENAZ("Taamey Ashkenaz", "fonts/TaameyAshkenaz-Medium.ttf", 1f),
+  SHLOMO("Shlomo", "fonts/Shlomo.ttf", SHLOMO_SIZE_FACTOR),
+}
+
+private const val SHLOMO_SIZE_FACTOR = 0.78f
+
 /** What the reader's user can change about how the text looks. */
 data class ReaderStyle(
   val textScale: Float = 1f,
   val noteStyle: NoteStyle = NoteStyle.MARKER,
   val theme: ThemeChoice = ThemeChoice.SYSTEM,
+  val font: ReaderFont = ReaderFont.TAAMEY_FRANK,
 )
 
-/**
- * The reader's Hebrew typeface, defined only here. It is the platform serif until the font to
- * bundle (Taamey Frank CLM or Shlomo) is chosen by reading the real text on a phone.
- */
-val HebrewFontFamily: FontFamily = FontFamily.Serif
+/** What a size in sp is multiplied by: the user's text scale and the font's own size factor. */
+internal val ReaderStyle.scale: Float
+  get() = textScale * font.sizeFactor
+
+/** The font family for [font], read from the app's assets once and kept while [font] is. */
+@Composable
+internal fun rememberFontFamily(font: ReaderFont): FontFamily {
+  val assets = LocalContext.current.assets
+  return remember(font, assets) { FontFamily(Font(font.assetPath, assets)) }
+}
 
 /**
  * The three colors the reader paints with; every theme's Material color scheme is built from one.

@@ -83,6 +83,25 @@ class PrayerScreenSnapshotTest {
     compose.onRoot().captureRoboImage("screenshots/reader-marker-sheet-open.png")
   }
 
+  // The sample's choice has two wordings, so a ring follows the one shown.
+  @Test
+  fun wordingMarker() {
+    val raw = prayer
+    val resolved =
+      raw.resolve(
+        ZmanLibRules(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8), Service.MINCHA),
+        Custom.RHODESLI,
+      )
+    compose.setContent {
+      PrayerScreen(
+        resolved,
+        ReaderStyle(theme = ThemeChoice.LIGHT),
+        choices = choicesOf(raw).associateBy { it.id },
+      )
+    }
+    compose.onRoot().captureRoboImage("screenshots/reader-wording-marker.png")
+  }
+
   @Test
   fun inlineStyle() =
     capture(

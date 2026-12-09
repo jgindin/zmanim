@@ -7,6 +7,7 @@ package com.gindin.zehutyosef.reader
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gindin.prayerengine.model.Book
+import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Prayer
 import com.gindin.prayerengine.model.Section
@@ -47,19 +48,6 @@ interface ReaderPreferences {
   val useLocation: StateFlow<Boolean>
 }
 
-/** [ReaderPreferences] that live as long as the object does. */
-class InMemoryReaderPreferences(
-  custom: Custom = Custom.RHODESLI,
-  wordings: Map<String, String> = emptyMap(),
-  style: ReaderStyle = ReaderStyle(),
-  useLocation: Boolean = true,
-) : ReaderPreferences {
-  override val custom = MutableStateFlow(custom)
-  override val wordings = MutableStateFlow(wordings)
-  override val style = MutableStateFlow(style)
-  override val useLocation = MutableStateFlow(useLocation)
-}
-
 /**
  * What the reader shows: [prayer] resolved for [day] and the user's custom and wordings, from
  * [book]. [chosenDate] is the civil date the user picked, or null for today.
@@ -70,6 +58,8 @@ data class ReaderState(
   val prayer: Prayer,
   val style: ReaderStyle,
   val chosenDate: LocalDate?,
+  /** The shown prayer's choices as the book has them, by id, with every option. */
+  val choices: Map<String, Choice> = emptyMap(),
 )
 
 /**
@@ -210,10 +200,31 @@ class ReaderViewModel(
     val book = bookOnce()
     val id = selected.prayerId ?: checkNotNull(firstPrayerId(book.sections)) { "no prayer in book" }
     val day = (if (lookUp) days else quickDays).dayFor(service, selected.date)
-    val prayer =
-      withContext(io) { repo.prayer(id) }.resolve(ZmanLibRules(day.date, service), custom, wordings)
-    return ReaderState(day, book, prayer, style, selected.date)
+    val raw = withContext(io) { repo.prayer(id) }
+    val prayer = raw.resolve(ZmanLibRules(day.date, service), custom, wordings)
+    return ReaderState(
+      day,
+      book,
+      prayer,
+      style,
+      selected.date,
+      choicesOf(raw).associateBy { it.id },
+    )
   }
+
+  /**
+   * Every choice in the book, with the title of the prayer it is first in; empty when the book
+   * cannot be read.
+   */
+  @Suppress("TooGenericExceptionCaught", "SwallowedException")
+  suspend fun bookChoices(): List<BookChoice> =
+    try {
+      withContext(io) { repo.choices() }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      emptyList()
+    }
 
   private suspend fun bookOnce(): Book = book ?: withContext(io) { repo.book() }.also { book = it }
 }
