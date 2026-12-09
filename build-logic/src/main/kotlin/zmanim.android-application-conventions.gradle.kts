@@ -181,8 +181,8 @@ extensions.getByType(ApplicationAndroidComponentsExtension::class.java).let { an
 //  JDK 21, matching the JDK 21 toolchains of :ZmanLib (zmanim.java-library-conventions) and
 //  :ZmanUtils (its own build script) and the sourceCompatibility/targetCompatibility declared
 //  above. `compileOptions {}` only controls javac's bytecode target -- absent an explicit
-//  toolchain, the Test task instead runs on whatever JDK the Gradle daemon itself happens to be
-//  launched with, which is NOT pinned and can silently vary machine to machine. This matters here
+//  toolchain, the Test task instead runs on the Gradle daemon's own JDK, which is JetBrains Java 25
+//  (gradle/gradle-daemon-jvm.properties), not 21. This matters here
 //  specifically because JDK 20+'s CLDR locale data formats the AM/PM designator with U+202F (narrow
 //  no-break space) instead of a plain ASCII space, which changes what Roborazzi's
 //  Robolectric-rendered golden screenshots look like (the same underlying JDK/CLDR difference also

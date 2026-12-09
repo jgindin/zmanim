@@ -14,7 +14,8 @@ Two published Android apps in one repository (`github.com/jgindin/zmanim`, publi
 | **Zehut Yosef** (`:ZehutYosef`) | `com.gindin.barmitzvah` (flavor `barMitzvah`) and `com.gindin.zehutyosef` (flavor `sidur`) | A siddur (prayer book) reader. |
 
 Both are published on Google Play with **real users and real saved data**. Treat every change as one
-that ships to them. `minSdk` is 24, `compileSdk`/`targetSdk` are 36, and the build uses Java 21.
+that ships to them. `minSdk` is 24, `compileSdk`/`targetSdk` are 36, and code compiles for Java 21.
+Gradle itself runs on JetBrains Java 25 (`gradle/gradle-daemon-jvm.properties`).
 
 ## Modules
 
