@@ -8,6 +8,9 @@
   xmlns:tools="http://schemas.android.com/tools"
 >
 
+  <!-- Approximate only: the day changes at sunset, which a few kilometers do not move. -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
   <application
     android:allowBackup="true"
     android:dataExtractionRules="@xml/data_extraction_rules"

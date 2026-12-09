@@ -81,6 +81,9 @@ dependencies {
 
   // The reader (Compose) belongs to the sidur flavor only, so the barMitzvah app gains nothing.
   "sidurImplementation"(project(":PrayerEngine"))
+  "sidurImplementation"(project(":ZmanAndroid"))
+  // ZmanimLocation extends its GeoLocation, so the compiler needs it to use a location.
+  "sidurImplementation"(libs.kosherjava.zmanim)
   "sidurImplementation"(platform(libs.androidx.compose.bom))
   "sidurImplementation"(libs.androidx.compose.material3)
   "sidurImplementation"(libs.androidx.compose.ui.tooling.preview)
@@ -100,9 +103,11 @@ dependencies {
     configuration(libs.androidx.compose.runtime)
   }
 
+  "testSidurImplementation"(libs.kotlinx.coroutines.test)
   "testSidurImplementation"(platform(libs.androidx.compose.bom))
   "testSidurImplementation"(libs.androidx.compose.ui.test.junit4)
   "testSidurImplementation"(libs.roborazzi.compose)
   "androidTestSidurImplementation"(platform(libs.androidx.compose.bom))
   "androidTestSidurImplementation"(libs.androidx.compose.ui.test.junit4)
+  "androidTestSidurImplementation"(libs.androidx.test.rules)
 }
