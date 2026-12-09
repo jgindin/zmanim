@@ -26,14 +26,15 @@ Gradle itself runs on JetBrains Java 25 (`gradle/gradle-daemon-jvm.properties`).
 | `:PrayerEngine` | The prayer model (books, prayers, blocks, runs, notes, conditions), its JSON format, `BookJson`, and the day rules (`RuleEvaluator`, `ZmanLibRules`). | Kotlin Multiplatform (`commonMain`; `jvmCommonMain`, shared by `jvm()` and Android, depends on `:ZmanLib` for the day rules), `explicitApi()` |
 | `:ZmanLib` | The domain: Hebrew calendar, holidays, zmanim, locations, notification scheduling. Wraps KosherJava. | Kotlin (JVM/Android), `explicitApi()` |
 | `:Zmanim` | The Zmanim app UI and services. | Java (Kotlin interop is on; a few Kotlin files) |
-| `:ZehutYosef` | The siddur app UI. | Java |
+| `:ZehutYosef` | The siddur app UI. The `barMitzvah` flavor is the Java screens (`src/main`). The `sidur` flavor adds a Compose reader of the siddur (`src/sidur/kotlin`: `reader/`, `day/`, `settings/`, `bookmarks/`) that reads the book's JSON from assets and resolves it with `:PrayerEngine`; the Java screens stay in it, but the reader is its launcher. | Java (`barMitzvah` and shared `src/main`); Kotlin with Compose (the `sidur` flavor's reader) |
 | `build-logic/` | An included build with the convention plugins and custom Gradle tasks. | Kotlin |
 
 `:ZmanLib`, `:ZmanUtils` and `:ZmanAndroid` are called from the Java apps: **their Java-visible API
 (names, signatures, `@JvmStatic`/`@JvmField`/`const`, nullability, `@Throws`, visibility) must not
 change without fixing every Java caller.** Kotlin file and class names are visible to Java too.
-Roadmap phases 4a/4b will convert the apps to Kotlin and Compose screen by screen; do not convert
-Java files opportunistically.
+Roadmap phases 4a/4b will convert the apps' Java screens to Kotlin and Compose screen by screen;
+do not convert Java files opportunistically. The `sidur` reader is already Kotlin and Compose and
+is not part of that conversion.
 
 ## Build, test and run
 
@@ -108,9 +109,9 @@ The build needs a `local.properties` with `sdk.dir=` (not committed). The Gradle
 | ZmanUtils tests (kotlin-test) | `ZmanUtils/src/jvmTest` | `:ZmanUtils:jvmTest` |
 | ZmanAndroid host tests (JUnit 4 via the vintage engine, Robolectric, Mockito) | `ZmanAndroid/src/androidHostTest` | `:ZmanAndroid:test` |
 | PrayerEngine tests (kotlin-test) | `PrayerEngine/src/commonTest`, `PrayerEngine/src/jvmTest` (the day rules) | `:PrayerEngine:jvmTest` |
-| Robolectric tests (JUnit 4 via the vintage engine), incl. notification pipeline, permission logic, saved-state upgrade tests | `Zmanim/src/test`, `ZehutYosef/src/test` | `test` |
+| Robolectric tests (JUnit 4 via the vintage engine), incl. notification pipeline, permission logic, saved-state upgrade tests | `Zmanim/src/test`, `ZehutYosef/src/test`, and for the `sidur` reader `ZehutYosef/src/testSidur` (Compose tests under Robolectric) | `test` |
 | Roborazzi screenshots (goldens in `Zmanim/screenshots`, `ZehutYosef/screenshots`) | the `*SnapshotTest` classes | `verifyRoborazziDebug`; `recordRoborazziDebug` only when a visual change is intended, and say so in the PR |
-| On-device (emulator) tests | `Zmanim/src/androidTest`, `ZehutYosef/src/androidTest` | `:Zmanim:connectedDebugAndroidTest`, `:ZehutYosef:connectedBarMitzvahDebugAndroidTest`, `...SidurDebugAndroidTest` |
+| On-device (emulator) tests | `Zmanim/src/androidTest`, `ZehutYosef/src/androidTest` (both flavors), `ZehutYosef/src/androidTestSidur` (the reader) | `:Zmanim:connectedDebugAndroidTest`, `:ZehutYosef:connectedBarMitzvahDebugAndroidTest`, `...SidurDebugAndroidTest` |
 | The same on-device tests against the **R8-minified** build | same sources, build type `releaseCheck` | `./gradlew -Pzmanim.testBuildType=releaseCheck :Zmanim:connectedReleaseCheckAndroidTest ...` (see `.github/workflows/ci.yml`) |
 
 Conventions and hard-won rules:
@@ -291,6 +292,9 @@ instrumented tests against a physical phone that has the real app installed.
   status notes current when you finish work.
 - `docs/modernization/phase2/phase-2-design.md` and `phase-2-implementation.md`: the same for
   Phase 2 (location), with the maintainer's decisions D1 to D7 in the design's section 8.
+- `docs/modernization/phase3/phase-3-design.md` and `phase-3-implementation.md`: the same for
+  Phase 3 (the siddur: `:PrayerEngine`, the converter, the `sidur` reader), with decisions D1 to
+  D25 in the design's section 9.
 
 ## Quick answers
 
