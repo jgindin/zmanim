@@ -8,8 +8,11 @@ import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.rules.ZmanLibRules
 import com.gindin.zmanlib.calendar.HebrewCalendar
+import com.gindin.zmanlib.calendar.HebrewDate
 import com.gindin.zmanlib.location.ZmanimLocation
+import com.gindin.zmanlib.zman.Zmanim
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -19,6 +22,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -185,5 +189,51 @@ class UT_DayProvider {
     }
 
     assertTrue(thrown is CancellationException)
+  }
+
+  /** [hour]:[minute] on [day] December 2026 in New York, as an instant. */
+  private fun at(day: Int, hour: Int, minute: Int) =
+    ZonedDateTime.of(2026, 12, day, hour, minute, 0, 0, newYork).toInstant()
+
+  private fun nightfallOn(date: HebrewDate) =
+    Instant.ofEpochMilli(
+      date
+        .getZmanim(place)
+        .findType(Zmanim.Type.TzaitHacochavim)!!
+        .getDefault()!!
+        .getTime()!!
+        .timeInMillis
+    )
+
+  @Test
+  fun minchaChangesAtNightfallAndThenAtMidnight() = runTest {
+    val nightfall = nightfallOn(friday)
+
+    assertEquals(nightfall, provider(clockAt(11, 12, 0)).dayFor(Service.MINCHA).changesAt)
+    assertEquals(at(12, 0, 0), provider(clockAt(11, 17, 30)).dayFor(Service.MINCHA).changesAt)
+  }
+
+  @Test
+  fun fallbackChangesAt19AndThenAtMidnight() = runTest {
+    assertEquals(
+      at(11, 19, 0),
+      provider(clockAt(11, 12, 0)) { null }.dayFor(Service.MINCHA).changesAt,
+    )
+    assertEquals(
+      at(12, 0, 0),
+      provider(clockAt(11, 19, 0)) { null }.dayFor(Service.MINCHA).changesAt,
+    )
+  }
+
+  @Test
+  fun shacharitChangesAtMidnight() = runTest {
+    assertEquals(at(12, 0, 0), provider(clockAt(11, 22, 0)).dayFor(Service.SHACHRIT).changesAt)
+  }
+
+  @Test
+  fun aChosenDateDoesNotChange() = runTest {
+    val day = provider(clockAt(11, 12, 0)).dayFor(Service.MINCHA, LocalDate.of(2026, 12, 8))
+
+    assertNull(day.changesAt)
   }
 }

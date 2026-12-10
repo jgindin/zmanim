@@ -11,6 +11,7 @@ import com.gindin.zmanlib.calendar.HebrewDate
 import com.gindin.zmanlib.location.ZmanimLocation
 import com.gindin.zmanlib.zman.Zmanim
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -30,8 +31,17 @@ enum class DaySource {
   CHOSEN_DATE,
 }
 
-/** The Hebrew day whose rules apply to [service], and how it was worked out. */
-data class LiturgicalDay(val date: HebrewDate, val service: Service, val source: DaySource)
+/**
+ * The Hebrew day whose rules apply to [service], and how it was worked out. [changesAt] is the next
+ * moment the answer can change (the service's boundary, the fallback hour or midnight), or null for
+ * a chosen date, which does not change.
+ */
+data class LiturgicalDay(
+  val date: HebrewDate,
+  val service: Service,
+  val source: DaySource,
+  val changesAt: Instant? = null,
+)
 
 /**
  * Works out which Hebrew day a service belongs to.
@@ -67,16 +77,18 @@ class DayProvider(
     val zone = place?.timeZone?.toZoneId() ?: clock.zone
     val now = ZonedDateTime.ofInstant(clock.instant(), zone)
     val date = hebrewDateOf(now.toLocalDate())
-    val afterBoundary = place?.let { isAfterBoundary(service, date, it, now) }
-    return when {
-      service == Service.SHACHRIT -> LiturgicalDay(date, service, sourceOf(place))
-      afterBoundary == null -> {
-        val late = now.toLocalTime() >= FALLBACK_HOUR
-        LiturgicalDay(if (late) date.tomorrow() else date, service, DaySource.FALLBACK_HOUR)
-      }
-      else ->
-        LiturgicalDay(if (afterBoundary) date.tomorrow() else date, service, DaySource.LOCATION)
-    }
+    val midnight = now.toLocalDate().plusDays(1).atStartOfDay(zone).toInstant()
+    if (service == Service.SHACHRIT) return LiturgicalDay(date, service, sourceOf(place), midnight)
+    val boundary = place?.let { boundaryOf(service, date, it) }
+    val source = if (boundary == null) DaySource.FALLBACK_HOUR else DaySource.LOCATION
+    val changes = boundary ?: now.toLocalDate().atTime(FALLBACK_HOUR).atZone(zone).toInstant()
+    val after = now.toInstant() >= changes
+    return LiturgicalDay(
+      if (after) date.tomorrow() else date,
+      service,
+      source,
+      if (after) midnight else changes,
+    )
   }
 
   // Any failure to get the location (a permission revoked mid-request, Play services failing) means
@@ -95,18 +107,13 @@ class DayProvider(
     if (place == null) DaySource.FALLBACK_HOUR else DaySource.LOCATION
 
   /**
-   * Whether [now] is past sunset (Arvit) or nightfall (Mincha) on [date]; null when the sun does
-   * not set or the stars do not come out there that day.
+   * Sunset (Arvit) or nightfall (Mincha) on [date] at [place]; null when the sun does not set or
+   * the stars do not come out there that day.
    */
-  private fun isAfterBoundary(
-    service: Service,
-    date: HebrewDate,
-    place: ZmanimLocation,
-    now: ZonedDateTime,
-  ): Boolean? {
+  private fun boundaryOf(service: Service, date: HebrewDate, place: ZmanimLocation): Instant? {
     val type = if (service == Service.ARVIT) Zmanim.Type.Shkia else Zmanim.Type.TzaitHacochavim
-    val boundary = date.getZmanim(place).findType(type)?.getDefault()?.getTime() ?: return null
-    return now.toInstant().toEpochMilli() >= boundary.timeInMillis
+    val time = date.getZmanim(place).findType(type)?.getDefault()?.getTime() ?: return null
+    return Instant.ofEpochMilli(time.timeInMillis)
   }
 
   private fun hebrewDateOf(civil: LocalDate): HebrewDate =
