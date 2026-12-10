@@ -201,7 +201,7 @@ The roadmap's sketch (`Prayer`/`PrayerSection`/`PrayerBlock`) is the starting po
   - **Arvit** belongs to the next Hebrew date from sunset.
   - **Mincha** keeps the day's date until nightfall (tzeit, as `:ZmanLib`'s `TzaitHacochavim` computes it), so Mincha said just after sunset on a Friday or at the end of a fast day still gets the day's passages.
   - Without the location permission, the day changes at a fixed evening hour (open item O5).
-  - The reader's header always shows the Hebrew date it is using, as today's app does.
+  - The reader's header always shows the Hebrew date it is using, in Hebrew letters with the year in digits after it, for example "י׳ טבת תשפ״ז (5787)" (the maintainer's choice, December 2026).
   - **Choosing another date** works as it does today: tapping the date in the header opens a Gregorian date picker (D21). The chosen civil date and the service give the Hebrew date by the rules above; for example, Arvit on a chosen Tuesday uses Wednesday's Hebrew date. A Hebrew-calendar picker is a later enhancement (Section 12).
 - **Passages that do not apply are not shown at all (D19).** A conditional block, inline variant or conditional rubric whose rule is false for the day, or whose custom is not the user's, is left out entirely, with no placeholder line. The safeguards against a wrong day are the date in the header and the date picker.
 - **Page references:** the export carries no printed page numbers, so the converter cannot tell where "page 138" is by itself.

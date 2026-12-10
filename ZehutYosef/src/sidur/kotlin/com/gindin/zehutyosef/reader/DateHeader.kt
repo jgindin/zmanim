@@ -35,7 +35,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.gindin.zehutyosef.R
 import com.gindin.zehutyosef.day.LiturgicalDay
-import com.gindin.zmanlib.calendar.formatters.HebrewDateFormatter
+import com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter
+import com.kosherjava.zmanim.hebrewcalendar.JewishDate
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -43,9 +44,18 @@ import java.time.ZoneOffset
 /** The test tag of the date header's tappable date. */
 internal const val DATE_HEADER_TAG = "date-header"
 
-/** The Hebrew date as the Zmanim app writes it, with no day description. */
-internal fun hebrewDateText(day: LiturgicalDay): String =
-  HebrewDateFormatter.getInstance(HebrewDateFormatter.Style.SHORT).format(day.date, null)
+/**
+ * The Hebrew date in Hebrew letters, with the year in digits after it, for readers who know the
+ * year better by its number: "י׳ טבת תשפ״ז (5787)".
+ */
+internal fun hebrewDateText(day: LiturgicalDay): String {
+  val date = day.date
+  val letters =
+    HebrewDateFormatter()
+      .apply { isHebrewFormat = true }
+      .format(JewishDate(date.hebrewYear, date.hebrewMonth, date.hebrewDayOfMonth))
+  return "$letters (${date.hebrewYear})"
+}
 
 /**
  * The Hebrew date whose rules the reader follows. Tapping it opens a calendar to choose another

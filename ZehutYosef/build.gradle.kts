@@ -82,7 +82,8 @@ dependencies {
   // The reader (Compose) belongs to the sidur flavor only, so the barMitzvah app gains nothing.
   "sidurImplementation"(project(":PrayerEngine"))
   "sidurImplementation"(project(":ZmanAndroid"))
-  // ZmanimLocation extends its GeoLocation, so the compiler needs it to use a location.
+  // ZmanimLocation extends its GeoLocation, so the compiler needs it to use a location; the date
+  //  header also writes the Hebrew date in letters with its formatter.
   "sidurImplementation"(libs.kosherjava.zmanim)
   "sidurImplementation"(platform(libs.androidx.compose.bom))
   "sidurImplementation"(libs.androidx.compose.material3)
