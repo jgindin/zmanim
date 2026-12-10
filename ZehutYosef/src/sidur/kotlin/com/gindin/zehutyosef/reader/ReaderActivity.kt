@@ -4,7 +4,10 @@
 
 package com.gindin.zehutyosef.reader
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -31,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -50,8 +54,6 @@ import com.gindin.zehutyosef.settings.SettingsScreen
 import com.gindin.zmanim.android.location.acquirers.LocationGrant
 import com.gindin.zmanim.android.location.acquirers.PlayServicesFusedClient
 import java.time.Clock
-import kotlin.time.Duration.Companion.minutes
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The siddur reader: shows the day's prayer, resolved by the rules for the Hebrew day. */
@@ -148,16 +150,32 @@ class ReaderActivity : ComponentActivity() {
   }
 
   // The day is worked out again, with a new look at the location, each time the reader comes to the
-  //  foreground, and then once a minute while it is (from the location last found), so a sunset or
-  //  the fallback hour that passes while it is open is seen. A check that finds the same day
-  //  changes nothing on screen.
+  //  foreground, and then whenever it can change while the reader is in front: at the boundary or
+  //  midnight the day gave, and when the user sets the clock or the time zone changes, which moves
+  //  those times. Nothing runs while the reader is in the background.
   private fun refreshWhileStarted() {
     lifecycleScope.launch {
       repeatOnLifecycle(Lifecycle.State.STARTED) {
         viewModel.refreshLocation()
-        while (true) {
-          delay(REFRESH_INTERVAL)
-          viewModel.refresh()
+        val clockChanges =
+          object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = viewModel.refresh()
+          }
+        val filter =
+          IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+          }
+        ContextCompat.registerReceiver(
+          this@ReaderActivity,
+          clockChanges,
+          filter,
+          ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        try {
+          viewModel.refreshAtEachChange()
+        } finally {
+          unregisterReceiver(clockChanges)
         }
       }
     }
@@ -205,7 +223,6 @@ internal fun Window.setKeepScreenOn(keep: Boolean) {
   else clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 }
 
-private val REFRESH_INTERVAL = 1.minutes
 private const val LOCATION_PREFS = "location_permission"
 private const val ASKED_FOR_LOCATION = "asked"
 

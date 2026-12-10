@@ -17,6 +17,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Calendar
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
@@ -166,6 +167,24 @@ class UT_ReaderViewModel {
     assertEquals("nothing asks for the day again", before, vm.state.value!!.day.date)
     vm.refresh()
 
+    assertEquals(before.tomorrow(), vm.state.value!!.day.date)
+  }
+
+  @Test
+  fun refreshesAtTheChangeAndNotBefore() = runTest {
+    // No location, so the day changes at the fallback hour, 19:00: seven hours after noon.
+    val clock = MovingClock(ZonedDateTime.of(ordinaryTuesday, LocalTime.of(12, 0), newYork))
+    val vm = viewModel(clock = clock)
+    val before = vm.state.value!!.day.date
+    backgroundScope.launch { vm.refreshAtEachChange() }
+    runCurrent()
+
+    // The clock is already past the change, so any refresh would show the next day.
+    clock.now = clock.now.withHour(20)
+    advanceTimeBy(7.hours - 1.seconds)
+    assertEquals("no refresh before the change", before, vm.state.value!!.day.date)
+
+    advanceTimeBy(3.seconds)
     assertEquals(before.tomorrow(), vm.state.value!!.day.date)
   }
 
