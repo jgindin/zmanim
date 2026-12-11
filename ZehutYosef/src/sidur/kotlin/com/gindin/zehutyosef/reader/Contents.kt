@@ -90,8 +90,8 @@ internal fun headingEntries(blocks: List<Block>): List<Pair<Int, Heading>> =
  * paragraph at the top, saves a bookmark in [bookmarks]. A section or bookmark of another prayer
  * calls [onOpenPrayer] with the prayer id and the anchor id (a block id, or a bookmark's segment
  * id), since this screen shows one prayer; once the caller shows that prayer, the screen scrolls to
- * the place. With a [day], a header shows its Hebrew date and [onChooseDate] hears the civil date
- * picked ([chosenDate] is the one shown, null for today), or null for a return to today. With
+ * the place. A header shows [day]'s Hebrew date; [onChooseDate] hears the civil date picked
+ * ([chosenDate] is the one shown, null for today), or null for a return to today. With
  * [onOpenSettings], the top bar has a settings button. [choices] and [onPickWording] are the
  * prayer's changeable wordings and what to do when one is picked (see [PrayerScreen]).
  */
@@ -102,7 +102,7 @@ fun ReaderScreen(
   style: ReaderStyle,
   bookmarks: BookmarkStore,
   onOpenPrayer: (prayerId: String, anchorId: String?) -> Unit,
-  day: LiturgicalDay? = null,
+  day: LiturgicalDay,
   chosenDate: LocalDate? = null,
   onChooseDate: (LocalDate?) -> Unit = {},
   onOpenSettings: (() -> Unit)? = null,
@@ -136,7 +136,7 @@ private fun ReaderContent(
   style: ReaderStyle,
   bookmarks: BookmarkStore,
   onOpenPrayer: (prayerId: String, anchorId: String?) -> Unit,
-  day: LiturgicalDay?,
+  day: LiturgicalDay,
   chosenDate: LocalDate?,
   onChooseDate: (LocalDate?) -> Unit,
   onOpenSettings: (() -> Unit)?,
@@ -188,7 +188,7 @@ private fun ReaderContent(
         onBookmark = state::saveTop,
         onSettings = onOpenSettings,
       )
-      if (day != null) DateHeader(day, chosenDate, onChooseDate)
+      DateHeader(day, chosenDate, onChooseDate)
       Box(Modifier.weight(1f)) {
         PrayerContent(prayer, style, listState, state::save, false, choices, onPickWording)
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
