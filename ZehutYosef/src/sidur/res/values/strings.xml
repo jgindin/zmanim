@@ -51,6 +51,16 @@
   <string name="settings_text_size_value" tools:ignore="MissingTranslation">%1$d%%</string>
   <string name="settings_screen" tools:ignore="MissingTranslation">Screen</string>
   <string name="settings_keep_screen_on" tools:ignore="MissingTranslation">Keep the screen on while reading</string>
+  <string name="settings_focus_mode" tools:ignore="MissingTranslation">Focus mode</string>
+  <string name="settings_focus_mode_summary" tools:ignore="MissingTranslation">While reading, hides the status and navigation bars and turns on Do Not Disturb (priority only).</string>
+  <string name="settings_focus_mode_no_access" tools:ignore="MissingTranslation">Hides the status and navigation bars. Do Not Disturb needs access, which turning this on asks for.</string>
+  <string name="focus_access_title" tools:ignore="MissingTranslation">Do Not Disturb access</string>
+  <string name="focus_access_message" tools:ignore="MissingTranslation">To turn on Do Not Disturb while you read, the app needs Do Not Disturb access. Allow it on the next screen. Do Not Disturb goes off again when you leave the reader, and your phone\'s priority exceptions still come through.</string>
+  <string name="focus_access_continue" tools:ignore="MissingTranslation">Continue</string>
+  <string name="focus_access_not_now" tools:ignore="MissingTranslation">Not now</string>
+  <!-- The name of the Do Not Disturb rule in the phone's settings. -->
+  <string name="focus_rule_name" tools:ignore="MissingTranslation">Zehut Yosef focus mode</string>
+  <string name="focus_rule_summary" tools:ignore="MissingTranslation">Reading in Zehut Yosef</string>
   <string name="settings_location" tools:ignore="MissingTranslation">Location</string>
   <string name="settings_use_location" tools:ignore="MissingTranslation">Use my location for the day</string>
   <string name="settings_use_location_summary" tools:ignore="MissingTranslation">The day changes at sunset where you are. Off, it changes at a fixed hour.</string>
