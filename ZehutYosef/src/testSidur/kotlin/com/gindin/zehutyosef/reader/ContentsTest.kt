@@ -88,6 +88,7 @@ class ContentsTest {
         style = ReaderStyle(theme = ThemeChoice.LIGHT),
         bookmarks = BookmarkStore(prefs),
         onOpenPrayer = { id, anchor -> opened += id to anchor },
+        day = SAMPLE_DAY,
       )
     }
   }

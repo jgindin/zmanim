@@ -61,6 +61,11 @@
 -keep,allowobfuscation class com.gindin.zehutyosef.reader.ReaderFont { *; }
 -keep,allowobfuscation class com.gindin.zehutyosef.reader.BookRepository { *; }
 -keep,allowobfuscation class com.gindin.zehutyosef.bookmarks.BookmarkStore { *; }
+# LargestTextTest also builds the day the date header shows, from the calendar and the day model.
+-keep,allowobfuscation class com.gindin.zmanlib.calendar.HebrewCalendar { *; }
+-keep,allowobfuscation class com.gindin.zehutyosef.day.LiturgicalDay { *; }
+-keep,allowobfuscation class com.gindin.zehutyosef.day.DaySource { *; }
+-keep,allowobfuscation class com.gindin.prayerengine.model.Service { *; }
 # The compose test rule's setContent calls ComponentActivity.setContent with its own arguments; R8 folds the app's
 #  copy into the app's one caller, so the method keeps its shape.
 -keep,allowobfuscation class androidx.activity.compose.ComponentActivityKt { *; }
