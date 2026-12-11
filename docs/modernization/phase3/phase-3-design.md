@@ -228,7 +228,7 @@ The roadmap's sketch (`Prayer`/`PrayerSection`/`PrayerBlock`) is the starting po
   - the user can bookmark any unit (for example Ashre) and jump to it from the drawer;
   - bookmarks are stored on the phone, by permanent id, and included in Android's backup (proposed; no account and no sync);
   - a bookmark whose unit has disappeared from a later export falls back to the nearest section that still exists, and says so.
-- **Settings:**
+- **Settings,** in three tabs (the maintainer's choice, December 2026). The screen opens on **Appearance**: theme as four swatches, font as cards that each show a line of Hebrew and a line of English in that font, text size, and note style. A short sample of text drawn the way the reader draws it is pinned to the bottom of that tab, so each change can be seen as it is made. **Prayer** holds the custom, the wordings and location use; **Screen** holds keeping the screen on and focus mode. The settings are:
   - custom;
   - wording (D24): one entry per wording choice in the converted text, named by its prayer and blessing, showing each wording in Hebrew. The default is the printed wording. The choice's marker in the text opens the same choice in a bottom sheet, so it can be changed where it is read. A choice that later disappears from the text is ignored;
   - note style (A/B);
