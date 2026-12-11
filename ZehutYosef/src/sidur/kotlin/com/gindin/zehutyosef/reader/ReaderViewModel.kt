@@ -27,10 +27,14 @@ import kotlin.time.Duration as KDuration
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
@@ -71,7 +75,7 @@ data class ReaderState(
  */
 class ReaderViewModel(
   private val repo: BookRepository,
-  clock: Clock,
+  private val clock: Clock,
   location: suspend () -> ZmanimLocation?,
   private val prefs: ReaderPreferences,
   private val service: Service = Service.MINCHA,
@@ -153,6 +157,25 @@ class ReaderViewModel(
   }
 
   /**
+   * Works out today's day again each time it can change (at the service's boundary, the fallback
+   * hour or midnight; see [LiturgicalDay.changesAt]), until the caller is cancelled. A chosen date
+   * does not change, so nothing is done while one is shown.
+   */
+  suspend fun refreshAtEachChange() {
+    state
+      .map { it?.day?.changesAt }
+      .distinctUntilChanged()
+      .collectLatest { at ->
+        if (at != null) {
+          delay(
+            Duration.between(clock.instant(), at).toMillis().coerceAtLeast(0) + CHANGE_MARGIN_MS
+          )
+          refresh()
+        }
+      }
+  }
+
+  /**
    * Works out today's day again with a new look at the location, for when the reader comes to the
    * foreground or the location has just been allowed.
    */
@@ -227,6 +250,12 @@ class ReaderViewModel(
     }
 
   private suspend fun bookOnce(): Book = book ?: withContext(io) { repo.book() }.also { book = it }
+
+  private companion object {
+    // A refresh waits this long past the change, so a clock a little behind the timer still finds
+    //  the new day.
+    const val CHANGE_MARGIN_MS = 1_000L
+  }
 }
 
 /** The ids of all prayers that [sections] and their descendants point at. */
