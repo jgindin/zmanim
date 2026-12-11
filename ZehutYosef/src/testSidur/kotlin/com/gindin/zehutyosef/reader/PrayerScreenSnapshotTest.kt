@@ -140,10 +140,11 @@ class PrayerScreenSnapshotTest {
       "screenshots/reader-fast-day.png",
     )
 
+  // 7 Kislev 5787, a Tuesday with nothing special about it.
   @Test
   fun ordinaryDay() =
     captureDay(
-      HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8),
+      HebrewCalendar.getForDate(2026, Calendar.NOVEMBER, 17),
       chosen = null,
       "screenshots/reader-ordinary-day.png",
     )
