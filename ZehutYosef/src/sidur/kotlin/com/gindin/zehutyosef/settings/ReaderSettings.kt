@@ -29,6 +29,7 @@ private const val FONT_KEY = "font_v1"
 private const val TEXT_SCALE_KEY = "textScale_v1"
 private const val KEEP_SCREEN_ON_KEY = "keepScreenOn_v1"
 private const val USE_LOCATION_KEY = "useLocation_v1"
+private const val FOCUS_MODE_KEY = "focusMode_v1"
 private const val WORDING_PREFIX = "wording_"
 private const val WORDING_SUFFIX = "_v1"
 
@@ -55,6 +56,7 @@ class ReaderSettings(private val prefs: SharedPreferences) : ReaderPreferences {
     )
   private val keepScreenOnFlow = MutableStateFlow(stored(KEEP_SCREEN_ON_KEY) ?: true)
   private val useLocationFlow = MutableStateFlow(stored(USE_LOCATION_KEY) ?: true)
+  private val focusModeFlow = MutableStateFlow(stored(FOCUS_MODE_KEY) ?: false)
 
   override val custom: StateFlow<Custom> = customFlow
   override val wordings: StateFlow<Map<String, String>> = wordingsFlow
@@ -63,6 +65,12 @@ class ReaderSettings(private val prefs: SharedPreferences) : ReaderPreferences {
 
   /** Whether the screen stays on while the reader is shown. */
   val keepScreenOn: StateFlow<Boolean> = keepScreenOnFlow
+
+  /**
+   * Whether the reader hides the system bars and turns on Do Not Disturb while it is shown; off
+   * until the user turns it on.
+   */
+  val focusMode: StateFlow<Boolean> = focusModeFlow
 
   fun setCustom(custom: Custom) {
     prefs.edit().putString(CUSTOM_KEY, custom.name).apply()
@@ -94,6 +102,11 @@ class ReaderSettings(private val prefs: SharedPreferences) : ReaderPreferences {
   fun setKeepScreenOn(keep: Boolean) {
     prefs.edit().putBoolean(KEEP_SCREEN_ON_KEY, keep).apply()
     keepScreenOnFlow.value = keep
+  }
+
+  fun setFocusMode(on: Boolean) {
+    prefs.edit().putBoolean(FOCUS_MODE_KEY, on).apply()
+    focusModeFlow.value = on
   }
 
   fun setUseLocation(use: Boolean) {

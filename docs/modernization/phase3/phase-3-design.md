@@ -234,7 +234,8 @@ The roadmap's sketch (`Prayer`/`PrayerSection`/`PrayerBlock`) is the starting po
   - note style (A/B);
   - theme;
   - text size;
-  - location use (off means the fixed evening hour and the manual date).
+  - location use (off means the fixed evening hour and the manual date);
+  - focus mode, off by default (the maintainer's choice, December 2026): while the reader is on screen it hides the status and navigation bars and turns on Do Not Disturb, priority only, so the phone's own exceptions still come through. Leaving the reader turns Do Not Disturb off. It needs the user to grant Do Not Disturb access, which the app explains before opening the system page; without it only the bars hide. From Android 10 it is an automatic rule named after the app, visible in the phone's Do Not Disturb settings. Before Android 10 the phone's own setting is changed and the one found is put back. A Do Not Disturb left on by a process Android stopped is turned off the next time the reader is shown.
 - **Accessibility:** screen-reader navigation by section and heading; text size follows the system font scale as well as the app's setting.
 
 ### 6.5 Permanent ids
