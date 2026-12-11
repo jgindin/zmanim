@@ -103,6 +103,7 @@ class UT_ReaderSettings {
     )
     assertTrue(settings.keepScreenOn.value)
     assertTrue(settings.useLocation.value)
+    assertFalse(settings.focusMode.value)
     assertTrue(settings.wordings.value.isEmpty())
   }
 
@@ -116,6 +117,7 @@ class UT_ReaderSettings {
       setTextScale(1.5f)
       setKeepScreenOn(false)
       setUseLocation(false)
+      setFocusMode(true)
       setWording("ch1", "ch1-b")
       setWording("ch2", "ch2-c")
     }
@@ -129,6 +131,7 @@ class UT_ReaderSettings {
     )
     assertFalse(again.keepScreenOn.value)
     assertFalse(again.useLocation.value)
+    assertTrue(again.focusMode.value)
     assertEquals(mapOf("ch1" to "ch1-b", "ch2" to "ch2-c"), again.wordings.value)
     // Every key is versioned, and a wording has one key per choice.
     assertEquals(
@@ -140,6 +143,7 @@ class UT_ReaderSettings {
         "textScale_v1",
         "keepScreenOn_v1",
         "useLocation_v1",
+        "focusMode_v1",
         "wording_ch1_v1",
         "wording_ch2_v1",
       ),
@@ -173,6 +177,7 @@ class UT_ReaderSettings {
       .putString("textScale_v1", "big")
       .putString("keepScreenOn_v1", "yes")
       .putFloat("useLocation_v1", 1f)
+      .putString("focusMode_v1", "yes")
       .putInt("wording_ch1_v1", 7)
       .putString("wording_ch2_v1", "ch2-b")
       .apply()
@@ -183,6 +188,7 @@ class UT_ReaderSettings {
     assertEquals(ReaderStyle(), settings.style.value)
     assertTrue(settings.keepScreenOn.value)
     assertTrue(settings.useLocation.value)
+    assertFalse(settings.focusMode.value)
     assertEquals(mapOf("ch2" to "ch2-b"), settings.wordings.value)
   }
 

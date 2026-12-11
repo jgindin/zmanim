@@ -282,4 +282,59 @@ class SettingsScreenTest {
     assertEquals(0, asked)
     assertTrue(settings.useLocation.value)
   }
+
+  private fun showFocusSetting(allowed: Boolean, onAsk: () -> Unit = {}) {
+    compose.setContent {
+      SettingsScreen(
+        settings,
+        repo.choices(),
+        doNotDisturbAllowed = allowed,
+        onAskForDoNotDisturb = onAsk,
+      ) {}
+    }
+    compose
+      .onNodeWithTag(SETTINGS_LIST_TAG)
+      .performScrollToNode(hasText(context.getString(R.string.settings_focus_mode)))
+  }
+
+  @Test
+  fun focusModeWithAccessTurnsOnWithNoQuestion() {
+    var asked = 0
+    showFocusSetting(allowed = true) { asked++ }
+
+    compose.onNodeWithText(context.getString(R.string.settings_focus_mode)).performClick()
+
+    assertTrue(settings.focusMode.value)
+    compose.onNodeWithText(context.getString(R.string.focus_access_title)).assertDoesNotExist()
+    assertEquals(0, asked)
+  }
+
+  @Test
+  fun focusModeWithoutAccessExplainsThenAsks() {
+    var asked = 0
+    showFocusSetting(allowed = false) { asked++ }
+    compose
+      .onNodeWithText(context.getString(R.string.settings_focus_mode_no_access))
+      .assertIsDisplayed()
+
+    compose.onNodeWithText(context.getString(R.string.settings_focus_mode)).performClick()
+    compose.onNodeWithText(context.getString(R.string.focus_access_title)).assertIsDisplayed()
+    assertEquals("nothing is opened before the user goes on", 0, asked)
+    compose.onNodeWithText(context.getString(R.string.focus_access_continue)).performClick()
+
+    assertTrue(settings.focusMode.value)
+    assertEquals(1, asked)
+  }
+
+  @Test
+  fun notNowAsksForNothing() {
+    var asked = 0
+    showFocusSetting(allowed = false) { asked++ }
+
+    compose.onNodeWithText(context.getString(R.string.settings_focus_mode)).performClick()
+    compose.onNodeWithText(context.getString(R.string.focus_access_not_now)).performClick()
+
+    compose.onNodeWithText(context.getString(R.string.focus_access_title)).assertDoesNotExist()
+    assertEquals(0, asked)
+  }
 }

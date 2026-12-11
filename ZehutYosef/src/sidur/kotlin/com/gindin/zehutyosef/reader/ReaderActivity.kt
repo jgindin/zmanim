@@ -35,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -48,6 +51,9 @@ import com.gindin.zehutyosef.day.LocationRequest
 import com.gindin.zehutyosef.day.deviceLocation
 import com.gindin.zehutyosef.day.howToAskForLocation
 import com.gindin.zehutyosef.day.shouldAskForLocation
+import com.gindin.zehutyosef.focus.FOCUS_STATE_FILE
+import com.gindin.zehutyosef.focus.FocusController
+import com.gindin.zehutyosef.focus.SystemDoNotDisturb
 import com.gindin.zehutyosef.settings.READER_SETTINGS_FILE
 import com.gindin.zehutyosef.settings.ReaderSettings
 import com.gindin.zehutyosef.settings.SettingsScreen
@@ -60,6 +66,13 @@ import kotlinx.coroutines.launch
 class ReaderActivity : ComponentActivity() {
   private val settings by lazy {
     ReaderSettings.of(getSharedPreferences(READER_SETTINGS_FILE, MODE_PRIVATE))
+  }
+
+  private val doNotDisturb by lazy {
+    SystemDoNotDisturb(this, getSharedPreferences(FOCUS_STATE_FILE, MODE_PRIVATE))
+  }
+  private val focus by lazy {
+    FocusController(doNotDisturb, getSharedPreferences(FOCUS_STATE_FILE, MODE_PRIVATE))
   }
 
   private val viewModel: ReaderViewModel by viewModels {
@@ -80,6 +93,9 @@ class ReaderActivity : ComponentActivity() {
   // Whether the app may use the location, as of the last time the reader was in front.
   private var locationAllowed by mutableStateOf(false)
 
+  // Whether the app has Do Not Disturb access, as of the last time the reader was in front.
+  private var doNotDisturbAllowed by mutableStateOf(false)
+
   // With a denial the day is worked out from the clock alone; a grant gives the day another try
   //  with the location.
   private val askForLocation =
@@ -92,6 +108,7 @@ class ReaderActivity : ComponentActivity() {
     super.onResume()
     // The access can be changed in the system settings while the reader is away.
     locationAllowed = PlayServicesFusedClient.grantOf(this) != LocationGrant.NONE
+    doNotDisturbAllowed = doNotDisturb.hasAccess
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,6 +118,7 @@ class ReaderActivity : ComponentActivity() {
     val bookmarks = BookmarkStore(getSharedPreferences(BOOKMARKS_FILE, MODE_PRIVATE))
     refreshWhileStarted()
     keepScreenOnWhileSet()
+    focusWhileStarted()
     setContent {
       val shown by viewModel.state.collectAsState()
       val failed by viewModel.failed.collectAsState()
@@ -136,6 +154,10 @@ class ReaderActivity : ComponentActivity() {
             choices,
             locationAllowed = locationAllowed,
             onAskForLocation = ::askForLocationAgain,
+            doNotDisturbAllowed = doNotDisturbAllowed,
+            onAskForDoNotDisturb = {
+              startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            },
           ) {
             inSettings = false
           }
@@ -147,6 +169,25 @@ class ReaderActivity : ComponentActivity() {
   // The screen stays on while the reader is shown, if the user has said so.
   private fun keepScreenOnWhileSet() {
     lifecycleScope.launch { settings.keepScreenOn.collect { window.setKeepScreenOn(it) } }
+  }
+
+  // Focus mode, while the reader is in front: the system bars hide (a swipe from the edge shows
+  //  them for a moment) and Do Not Disturb is on. Leaving the reader turns Do Not Disturb off; the
+  //  bars belong to this window, so they need nothing. Starting again also turns off one left on
+  //  by a process Android stopped.
+  private fun focusWhileStarted() {
+    lifecycleScope.launch {
+      repeatOnLifecycle(Lifecycle.State.STARTED) {
+        try {
+          settings.focusMode.collect {
+            window.setSystemBarsHidden(it)
+            focus.shown(it)
+          }
+        } finally {
+          focus.hidden()
+        }
+      }
+    }
   }
 
   // The day is worked out again, with a new look at the location, each time the reader comes to the
@@ -221,6 +262,18 @@ class ReaderActivity : ComponentActivity() {
 internal fun Window.setKeepScreenOn(keep: Boolean) {
   if (keep) addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
   else clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+}
+
+/** Hides the status and navigation bars of this window, or shows them again. */
+internal fun Window.setSystemBarsHidden(hidden: Boolean) {
+  val controller = WindowCompat.getInsetsController(this, decorView)
+  if (hidden) {
+    controller.systemBarsBehavior =
+      WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    controller.hide(WindowInsetsCompat.Type.systemBars())
+  } else {
+    controller.show(WindowInsetsCompat.Type.systemBars())
+  }
 }
 
 private const val LOCATION_PREFS = "location_permission"
