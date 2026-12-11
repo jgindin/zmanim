@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
@@ -82,12 +83,18 @@ class SettingsScreenTest {
     compose.setContent { SettingsScreen(settings, repo.choices()) {} }
   }
 
+  private fun openTab(tab: SettingsTab) {
+    compose.onNodeWithText(context.getString(tab.title)).performClick()
+    compose.waitForIdle()
+  }
+
   @Test
   fun wordingListsEveryChoice() {
     val choices = repo.choices()
     // The sample book has the choice "ch1", with two options.
     assertEquals(listOf("ch1"), choices.map { it.choice.id })
     showSettings()
+    openTab(SettingsTab.PRAYER)
     compose.onNodeWithTag(SETTINGS_LIST_TAG).performScrollToNode(hasTestTag(wordingTag("ch1")))
 
     choices.forEach { entry ->
@@ -144,28 +151,76 @@ class SettingsScreenTest {
   @Test
   fun everyControlEditsItsSetting() {
     showSettings()
-    val list = compose.onNodeWithTag(SETTINGS_LIST_TAG)
 
+    compose.onNodeWithContentDescription("Dark").performClick()
+    assertEquals(ThemeChoice.DARK, settings.style.value.theme)
+    compose.onNodeWithContentDescription("Dark").assertIsSelected()
+
+    compose.onNodeWithText("Shlomo").performClick()
+    assertEquals(ReaderFont.SHLOMO, settings.style.value.font)
+    compose.onNodeWithText("Shlomo").assertIsSelected()
+
+    compose.onNodeWithTag(SETTINGS_LIST_TAG).performScrollToNode(hasText("How-to inline"))
+    compose.onNodeWithText("How-to inline").performClick()
+    assertEquals(NoteStyle.INLINE, settings.style.value.noteStyle)
+
+    openTab(SettingsTab.PRAYER)
     compose.onNodeWithText("Turkish").performClick()
     assertEquals(Custom.TURKISH, settings.custom.value)
     compose.onNodeWithText("Turkish").assertIsSelected()
 
-    compose.onNodeWithText("How-to notes inline, others as markers").performClick()
-    assertEquals(NoteStyle.INLINE, settings.style.value.noteStyle)
-
-    compose.onNodeWithText("Dark").performClick()
-    assertEquals(ThemeChoice.DARK, settings.style.value.theme)
-
-    compose.onNodeWithText("Shlomo").performClick()
-    assertEquals(ReaderFont.SHLOMO, settings.style.value.font)
-
-    list.performScrollToNode(hasText(context.getString(R.string.settings_keep_screen_on)))
-    compose.onNodeWithText(context.getString(R.string.settings_keep_screen_on)).performClick()
-    assertEquals(false, settings.keepScreenOn.value)
-
-    list.performScrollToNode(hasText(context.getString(R.string.settings_use_location)))
     compose.onNodeWithText(context.getString(R.string.settings_use_location)).performClick()
     assertEquals(false, settings.useLocation.value)
+
+    openTab(SettingsTab.SCREEN)
+    compose.onNodeWithText(context.getString(R.string.settings_keep_screen_on)).performClick()
+    assertEquals(false, settings.keepScreenOn.value)
+  }
+
+  @Test
+  fun eachTabShowsOnlyItsSettings() {
+    showSettings()
+    val font = context.getString(R.string.settings_font)
+    val custom = context.getString(R.string.settings_custom)
+    val keepOn = context.getString(R.string.settings_keep_screen_on)
+
+    compose.onNodeWithText(font).assertIsDisplayed()
+    compose.onNodeWithText(custom).assertDoesNotExist()
+    compose.onNodeWithText(keepOn).assertDoesNotExist()
+
+    openTab(SettingsTab.PRAYER)
+    compose.onNodeWithText(custom).assertIsDisplayed()
+    compose.onNodeWithText(font).assertDoesNotExist()
+
+    openTab(SettingsTab.SCREEN)
+    compose.onNodeWithText(keepOn).assertIsDisplayed()
+    compose.onNodeWithText(custom).assertDoesNotExist()
+  }
+
+  @Test
+  fun thePreviewShowsOnlyWithTheAppearanceSettings() {
+    showSettings()
+    compose.onNodeWithTag(PREVIEW_TAG).assertIsDisplayed()
+    compose
+      .onNodeWithTag(PREVIEW_TAG)
+      .assertContentDescriptionEquals(context.getString(R.string.settings_preview))
+
+    openTab(SettingsTab.PRAYER)
+    compose.onNodeWithTag(PREVIEW_TAG).assertDoesNotExist()
+    openTab(SettingsTab.SCREEN)
+    compose.onNodeWithTag(PREVIEW_TAG).assertDoesNotExist()
+  }
+
+  @Test
+  fun aFontCardReadsAsItsNameAlone() {
+    showSettings()
+    val card = compose.onNodeWithText("Shlomo").fetchSemanticsNode()
+
+    // The Hebrew and English samples are for the eye; the card's text is the font's name.
+    assertEquals(
+      listOf("Shlomo"),
+      card.config[SemanticsProperties.Text].map { it.text },
+    )
   }
 
   @Test
@@ -236,9 +291,7 @@ class SettingsScreenTest {
         onAskForLocation = onAsk,
       ) {}
     }
-    compose
-      .onNodeWithTag(SETTINGS_LIST_TAG)
-      .performScrollToNode(hasText(context.getString(R.string.settings_use_location)))
+    openTab(SettingsTab.PRAYER)
   }
 
   @Test
@@ -292,9 +345,7 @@ class SettingsScreenTest {
         onAskForDoNotDisturb = onAsk,
       ) {}
     }
-    compose
-      .onNodeWithTag(SETTINGS_LIST_TAG)
-      .performScrollToNode(hasText(context.getString(R.string.settings_focus_mode)))
+    openTab(SettingsTab.SCREEN)
   }
 
   @Test
