@@ -78,6 +78,7 @@ class AccessibilityTest {
         style = ReaderStyle(theme = ThemeChoice.LIGHT),
         bookmarks = BookmarkStore(prefs),
         onOpenPrayer = { _, _ -> },
+        day = SAMPLE_DAY,
         onOpenSettings = {},
         choices = choicesOf(raw).associateBy { it.id },
       )
@@ -189,6 +190,7 @@ class AccessibilityTest {
             style = ReaderStyle(theme = ThemeChoice.LIGHT),
             bookmarks = BookmarkStore(prefs),
             onOpenPrayer = { _, _ -> },
+            day = SAMPLE_DAY,
             onOpenSettings = {},
           )
         },
