@@ -12,8 +12,20 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import com.gindin.prayerengine.model.Custom
+import com.gindin.prayerengine.model.Service
+import com.gindin.prayerengine.resolve
+import com.gindin.prayerengine.rules.ZmanLibRules
 import com.gindin.zehutyosef.R
+import com.gindin.zehutyosef.bookmarks.BookmarkStore
+import com.gindin.zehutyosef.day.DaySource
+import com.gindin.zehutyosef.day.LiturgicalDay
+import com.gindin.zmanlib.calendar.HebrewCalendar
+import com.gindin.zmanlib.calendar.HebrewDate
+import com.gindin.zmanlib.calendar.HebrewMonth
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.time.LocalDate
+import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,6 +88,53 @@ class PrayerScreenSnapshotTest {
     capture(
       ReaderStyle(noteStyle = NoteStyle.INLINE, theme = ThemeChoice.LIGHT),
       "screenshots/reader-inline-style.png",
+    )
+
+  private fun captureDay(
+    date: HebrewDate,
+    chosen: LocalDate?,
+    path: String,
+  ) {
+    val day = LiturgicalDay(date, Service.MINCHA, DaySource.CHOSEN_DATE)
+    val resolved = prayer.resolve(ZmanLibRules(date, Service.MINCHA), Custom.RHODESLI)
+    val prefs = context.getSharedPreferences("snapshot-bookmarks", Context.MODE_PRIVATE)
+    compose.setContent {
+      ReaderScreen(
+        book = BookRepository(context.assets).book(),
+        prayer = resolved,
+        style = ReaderStyle(theme = ThemeChoice.LIGHT),
+        bookmarks = BookmarkStore(prefs),
+        onOpenPrayer = { _, _ -> },
+        day = day,
+        chosenDate = chosen,
+      )
+    }
+    compose.onRoot().captureRoboImage(path)
+  }
+
+  // 10 Tevet 5787 is a public fast, so the sample's fast-day passage shows.
+  @Test
+  fun fastDay() =
+    captureDay(
+      HebrewCalendar.getForJewishDate(5787, HebrewMonth.TEVET, 10),
+      chosen = null,
+      "screenshots/reader-fast-day.png",
+    )
+
+  @Test
+  fun ordinaryDay() =
+    captureDay(
+      HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8),
+      chosen = null,
+      "screenshots/reader-ordinary-day.png",
+    )
+
+  @Test
+  fun chosenDateIsMarked() =
+    captureDay(
+      HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8),
+      chosen = LocalDate.of(2026, 12, 8),
+      "screenshots/reader-chosen-date.png",
     )
 
   @Test

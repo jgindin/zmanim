@@ -5,6 +5,9 @@
 package com.gindin.zehutyosef.bookmarks
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -96,6 +99,32 @@ class BookmarksTest {
     openDrawer()
     compose.onNode(hasText("Saved place") and hasAnyAncestor(hasTestTag(DRAWER_TAG))).performClick()
     compose.waitForIdle()
+    inList("Invented line 3.15").assertIsDisplayed()
+  }
+
+  @Test
+  fun bookmarkOfAnotherPrayerOpensThatPrayerThenScrolls() {
+    store.add(Bookmark("p3-15-s", "long", "Saved place", listOf("s-all", "s-3")))
+    val opened = mutableListOf<Pair<String, String?>>()
+    // The reader starts on a short prayer and shows "long" only once asked to.
+    var shown by mutableStateOf(longPrayer.copy(id = "intro", blocks = longPrayer.blocks.take(2)))
+    compose.setContent {
+      ReaderScreen(
+        book = longBook,
+        prayer = shown,
+        style = ReaderStyle(theme = ThemeChoice.LIGHT),
+        bookmarks = store,
+        onOpenPrayer = { id, anchor ->
+          opened += id to anchor
+          if (id == "long") shown = longPrayer
+        },
+      )
+    }
+    openDrawer()
+    compose.onNode(hasText("Saved place") and hasAnyAncestor(hasTestTag(DRAWER_TAG))).performClick()
+    compose.waitForIdle()
+
+    assertEquals(listOf("long" to "p3-15-s"), opened)
     inList("Invented line 3.15").assertIsDisplayed()
   }
 
