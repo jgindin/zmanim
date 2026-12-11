@@ -41,6 +41,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -84,8 +85,8 @@ internal fun flatten(blocks: List<Block>): List<Block> = blocks.flatMap {
 
 /**
  * A prayer, as one scrolling column of right-to-left Hebrew, with English rubrics in small muted
- * left-to-right text. Runs that need a day or a choice to be settled show the Rhodesli wording and
- * the first option until the prayer is resolved. A long press on a paragraph calls
+ * italic left-to-right text. Runs that need a day or a choice to be settled show the Rhodesli
+ * wording and the first option until the prayer is resolved. A long press on a paragraph calls
  * [onLongPressSegment] with the id of the segment under the finger. [listState] is the column's
  * scroll state, so a caller can scroll it; [insetTop] is false when something above the screen
  * already clears the status bar. A wording that the user can change (a [Chosen] run whose choice is
@@ -229,6 +230,8 @@ private fun BlockView(
           modifier = spacing,
           color = muted,
           fontSize = scaled(RUBRIC_SP, style),
+          // Instructions and who-says lines are both set in italics, so neither reads as prayer.
+          fontStyle = FontStyle.Italic,
           textAlign = TextAlign.Start,
         )
       }
