@@ -21,9 +21,14 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.gindin.prayerengine.model.Service
 import com.gindin.zehutyosef.R
 import com.gindin.zehutyosef.bookmarks.BOOKMARKS_FILE
 import com.gindin.zehutyosef.bookmarks.BookmarkStore
+import com.gindin.zehutyosef.day.DaySource
+import com.gindin.zehutyosef.day.LiturgicalDay
+import com.gindin.zmanlib.calendar.HebrewCalendar
+import java.util.Calendar
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -48,6 +53,13 @@ class LargestTextTest {
     val repository = BookRepository(activity.assets)
     val book = repository.book()
     val prayer = repository.prayer("mincha")
+    // Tuesday 8 December 2026, the fourth day of Chanukah.
+    val day =
+      LiturgicalDay(
+        HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8),
+        Service.MINCHA,
+        DaySource.CHOSEN_DATE,
+      )
     compose.setContent {
       val density = LocalDensity.current
       CompositionLocalProvider(LocalDensity provides Density(density.density, FONT_SCALE)) {
@@ -58,7 +70,7 @@ class LargestTextTest {
             ReaderStyle(TEXT_SCALE, NoteStyle.MARKER, ThemeChoice.LIGHT, ReaderFont.TAAMEY_FRANK),
           bookmarks = BookmarkStore(prefs),
           onOpenPrayer = { _, _ -> },
-          day = null,
+          day = day,
           chosenDate = null,
           onChooseDate = {},
           onOpenSettings = {},

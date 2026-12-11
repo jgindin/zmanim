@@ -24,6 +24,7 @@ import com.gindin.zehutyosef.reader.DRAWER_TAG
 import com.gindin.zehutyosef.reader.PRAYER_LIST_TAG
 import com.gindin.zehutyosef.reader.ReaderScreen
 import com.gindin.zehutyosef.reader.ReaderStyle
+import com.gindin.zehutyosef.reader.SAMPLE_DAY
 import com.gindin.zehutyosef.reader.ThemeChoice
 import com.gindin.zehutyosef.reader.longBook
 import com.gindin.zehutyosef.reader.longPrayer
@@ -57,6 +58,7 @@ class BookmarksTest {
         style = ReaderStyle(theme = ThemeChoice.LIGHT),
         bookmarks = store,
         onOpenPrayer = { _, _ -> },
+        day = SAMPLE_DAY,
       )
     }
   }
@@ -118,6 +120,7 @@ class BookmarksTest {
           opened += id to anchor
           if (id == "long") shown = longPrayer
         },
+        day = SAMPLE_DAY,
       )
     }
     openDrawer()
