@@ -39,7 +39,17 @@
   <string name="settings_custom_turkish" tools:ignore="MissingTranslation">Turkish</string>
   <string name="settings_notes" tools:ignore="MissingTranslation">Notes</string>
   <string name="settings_notes_marker" tools:ignore="MissingTranslation">Markers</string>
-  <string name="settings_notes_inline" tools:ignore="MissingTranslation">How-to notes inline, others as markers</string>
+  <string name="settings_notes_inline" tools:ignore="MissingTranslation">How-to inline</string>
+  <string name="settings_notes_summary" tools:ignore="MissingTranslation">Markers open each note when tapped. How-to inline shows how-to notes in the text and keeps markers for the rest.</string>
+  <string name="settings_tab_appearance" tools:ignore="MissingTranslation">Appearance</string>
+  <string name="settings_tab_prayer" tools:ignore="MissingTranslation">Prayer</string>
+  <string name="settings_tab_screen" tools:ignore="MissingTranslation">Screen</string>
+  <string name="settings_font_sample_hebrew" translatable="false">בָּרוּךְ אַתָּה</string>
+  <string name="settings_font_sample_english" tools:ignore="MissingTranslation">Blessed are You</string>
+  <string name="settings_preview" tools:ignore="MissingTranslation">A sample of the text as it will look</string>
+  <string name="settings_preview_instruction" tools:ignore="MissingTranslation">Stand for this blessing</string>
+  <string name="settings_preview_blessing" translatable="false">בָּרוּךְ אַתָּה ה׳ אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם</string>
+  <string name="settings_preview_how_to" tools:ignore="MissingTranslation">Bow at the first word.</string>
   <string name="settings_theme" tools:ignore="MissingTranslation">Theme</string>
   <string name="settings_theme_system" tools:ignore="MissingTranslation">Same as the phone</string>
   <string name="settings_theme_light" tools:ignore="MissingTranslation">Light</string>
@@ -49,10 +59,10 @@
   <string name="settings_text_size" tools:ignore="MissingTranslation">Text size</string>
   <!-- The text size as a percentage; %1$d is the number. -->
   <string name="settings_text_size_value" tools:ignore="MissingTranslation">%1$d%%</string>
-  <string name="settings_screen" tools:ignore="MissingTranslation">Screen</string>
-  <string name="settings_keep_screen_on" tools:ignore="MissingTranslation">Keep the screen on while reading</string>
+  <string name="settings_while_reading" tools:ignore="MissingTranslation">While reading</string>
+  <string name="settings_keep_screen_on" tools:ignore="MissingTranslation">Keep the screen on</string>
   <string name="settings_focus_mode" tools:ignore="MissingTranslation">Focus mode</string>
-  <string name="settings_focus_mode_summary" tools:ignore="MissingTranslation">While reading, hides the status and navigation bars and turns on Do Not Disturb (priority only).</string>
+  <string name="settings_focus_mode_summary" tools:ignore="MissingTranslation">Hides the status and navigation bars and turns on Do Not Disturb (priority only).</string>
   <string name="settings_focus_mode_no_access" tools:ignore="MissingTranslation">Hides the status and navigation bars. Do Not Disturb needs access, which turning this on asks for.</string>
   <string name="focus_access_title" tools:ignore="MissingTranslation">Do Not Disturb access</string>
   <string name="focus_access_message" tools:ignore="MissingTranslation">To turn on Do Not Disturb while you read, the app needs Do Not Disturb access. Allow it on the next screen. Do Not Disturb goes off again when you leave the reader, and your phone\'s priority exceptions still come through.</string>
