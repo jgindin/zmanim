@@ -10,6 +10,8 @@
 
   <!-- Approximate only: the day changes at sunset, which a few kilometers do not move. -->
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <!-- Focus mode turns Do Not Disturb on while the reader is shown; the user grants the access. -->
+  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
   <application
     android:allowBackup="true"

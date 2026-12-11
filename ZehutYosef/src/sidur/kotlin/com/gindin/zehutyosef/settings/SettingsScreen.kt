@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -27,6 +28,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,7 +79,9 @@ private const val SCALE_STEPS =
  * The reader's settings as a plain Material 3 list; each change goes to [settings] at once, which
  * the reader shows as it happens. [choices] are the book's wording choices. [locationAllowed] is
  * whether the app may use the device's location; when it may not, the location setting reads off
- * and turning it on calls [onAskForLocation]. [onBack] leaves the screen.
+ * and turning it on calls [onAskForLocation]. [doNotDisturbAllowed] is whether the app has Do Not
+ * Disturb access; when it has not, turning focus mode on explains why it is needed and, if the user
+ * goes on, calls [onAskForDoNotDisturb]. [onBack] leaves the screen.
  */
 @Composable
 fun SettingsScreen(
@@ -83,6 +89,8 @@ fun SettingsScreen(
   choices: List<BookChoice>,
   locationAllowed: Boolean = true,
   onAskForLocation: () -> Unit = {},
+  doNotDisturbAllowed: Boolean = true,
+  onAskForDoNotDisturb: () -> Unit = {},
   onBack: () -> Unit,
 ) {
   val style by settings.style.collectAsState()
@@ -100,7 +108,15 @@ fun SettingsScreen(
         item { ThemeSection(settings) }
         item { FontSection(settings) }
         item { TextSizeSection(settings) }
-        item { ToggleSection(settings, locationAllowed, onAskForLocation) }
+        item {
+          ToggleSection(
+            settings,
+            locationAllowed,
+            onAskForLocation,
+            doNotDisturbAllowed,
+            onAskForDoNotDisturb,
+          )
+        }
         wordingSection(settings, choices)
       }
     }
@@ -237,12 +253,49 @@ private fun ToggleSection(
   settings: ReaderSettings,
   locationAllowed: Boolean,
   onAskForLocation: () -> Unit,
+  doNotDisturbAllowed: Boolean,
+  onAskForDoNotDisturb: () -> Unit,
 ) {
   val keepOn by settings.keepScreenOn.collectAsState()
+  val focusMode by settings.focusMode.collectAsState()
+  var explaining by remember { mutableStateOf(false) }
   val useLocation by settings.useLocation.collectAsState()
   SectionTitle(R.string.settings_screen)
   SwitchRow(stringResource(R.string.settings_keep_screen_on), null, keepOn) {
     settings.setKeepScreenOn(it)
+  }
+  SwitchRow(
+    stringResource(R.string.settings_focus_mode),
+    stringResource(
+      if (doNotDisturbAllowed) R.string.settings_focus_mode_summary
+      else R.string.settings_focus_mode_no_access
+    ),
+    focusMode,
+  ) {
+    settings.setFocusMode(it)
+    if (it && !doNotDisturbAllowed) explaining = true
+  }
+  if (explaining) {
+    AlertDialog(
+      onDismissRequest = { explaining = false },
+      title = { Text(stringResource(R.string.focus_access_title)) },
+      text = { Text(stringResource(R.string.focus_access_message)) },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            explaining = false
+            onAskForDoNotDisturb()
+          }
+        ) {
+          Text(stringResource(R.string.focus_access_continue))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { explaining = false }) {
+          Text(stringResource(R.string.focus_access_not_now))
+        }
+      },
+    )
   }
   SectionTitle(R.string.settings_location)
   // Without the access the day cannot follow the location, so the switch reads off whatever is
