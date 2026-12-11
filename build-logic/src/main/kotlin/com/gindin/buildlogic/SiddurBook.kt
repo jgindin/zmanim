@@ -24,7 +24,11 @@ private const val TEXT_DIR_PROPERTY = "zehutyosef.textDir"
 /** The product flavor that carries the siddur. */
 private const val SIDUR_FLAVOR = "sidur"
 
-/** Copies a directory of book files into the `book/` folder of a generated assets directory. */
+/**
+ * Copies the JSON files of a directory of book files into the `book/` folder of a generated assets
+ * directory. The text repository's `generated/` directory also holds the converter's report, which
+ * is not part of the book and stays out of the app.
+ */
 abstract class StageBookTask @Inject constructor(private val files: FileSystemOperations) :
   DefaultTask() {
 
@@ -37,7 +41,7 @@ abstract class StageBookTask @Inject constructor(private val files: FileSystemOp
   @TaskAction
   fun stage() {
     files.sync {
-      from(source)
+      from(source) { include("*.json") }
       into(assetsDir.dir("book"))
     }
   }
