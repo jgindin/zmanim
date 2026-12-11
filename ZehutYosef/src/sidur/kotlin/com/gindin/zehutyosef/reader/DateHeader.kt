@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -58,9 +59,17 @@ internal fun hebrewDateText(day: LiturgicalDay): String {
 }
 
 /**
- * The Hebrew date whose rules the reader follows. Tapping it opens a calendar to choose another
- * day; [chosenDate] is the civil date chosen, or null for today. A chosen date is outlined, and a
- * "Today" button beside it calls [onChooseDate] with null.
+ * What is special about [day], as the Zmanim app names it ("Rosh Chodesh", "Asara B'Tevet"); null
+ * on an ordinary weekday.
+ */
+internal fun dayDescription(day: LiturgicalDay): String? =
+  day.date.getDescription().trim().takeIf { it.isNotEmpty() }
+
+/**
+ * The Hebrew date whose rules the reader follows, with what is special about the day under it.
+ * Tapping it opens a calendar to choose another day; [chosenDate] is the civil date chosen, or null
+ * for today. A chosen date is outlined, and a "Today" button beside it calls [onChooseDate] with
+ * null.
  */
 @Composable
 internal fun DateHeader(
@@ -81,19 +90,31 @@ internal fun DateHeader(
     val outline =
       if (chosenDate != null) Modifier.border(BorderStroke(1.dp, colors.primary), shape)
       else Modifier
-    Text(
-      hebrewDateText(day),
+    val description = dayDescription(day)
+    Column(
       Modifier.then(outline)
         .clickable { picking = true }
         .padding(horizontal = 12.dp, vertical = 8.dp)
-        .semantics {
+        .semantics(mergeDescendants = true) {
           contentDescription = chooseLabel
           if (chosenDate != null) stateDescription = chosenLabel
         }
         .testTag(DATE_HEADER_TAG),
-      color = colors.onBackground,
-      style = MaterialTheme.typography.titleMedium,
-    )
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Text(
+        hebrewDateText(day),
+        color = colors.onBackground,
+        style = MaterialTheme.typography.titleMedium,
+      )
+      if (description != null) {
+        Text(
+          description,
+          color = colors.onSurfaceVariant,
+          style = MaterialTheme.typography.bodySmall,
+        )
+      }
+    }
     if (chosenDate != null) {
       TextButton(onClick = { onChooseDate(null) }) { Text(stringResource(R.string.reader_today)) }
     }
