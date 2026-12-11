@@ -106,34 +106,39 @@ class ReaderActivity : ComponentActivity() {
       if (shown == null) {
         if (failed) LoadFailed() else LoadingReader(settings.style.value)
       }
-      shown?.let { state ->
-        ReaderScreen(
-          book = state.book,
-          prayer = state.prayer,
-          style = state.style,
-          bookmarks = bookmarks,
-          onOpenPrayer = { id, _ -> viewModel.openPrayer(id) },
-          day = state.day,
-          chosenDate = state.chosenDate,
-          onChooseDate = viewModel::chooseDate,
-          onOpenSettings = { inSettings = true },
-          choices = state.choices,
-          onPickWording = settings::setWording,
-        )
-      }
       // The settings lie over the reader, which stays where it was in the prayer.
-      if (inSettings) {
-        val choices by produceState(emptyList<BookChoice>()) { value = viewModel.bookChoices() }
-        BackHandler { inSettings = false }
-        SettingsScreen(
-          settings,
-          choices,
-          locationAllowed = locationAllowed,
-          onAskForLocation = ::askForLocationAgain,
-        ) {
-          inSettings = false
-        }
-      }
+      SettingsOverlay(
+        open = inSettings,
+        reader = {
+          shown?.let { state ->
+            ReaderScreen(
+              book = state.book,
+              prayer = state.prayer,
+              style = state.style,
+              bookmarks = bookmarks,
+              onOpenPrayer = { id, _ -> viewModel.openPrayer(id) },
+              day = state.day,
+              chosenDate = state.chosenDate,
+              onChooseDate = viewModel::chooseDate,
+              onOpenSettings = { inSettings = true },
+              choices = state.choices,
+              onPickWording = settings::setWording,
+            )
+          }
+        },
+        overlay = {
+          val choices by produceState(emptyList<BookChoice>()) { value = viewModel.bookChoices() }
+          BackHandler { inSettings = false }
+          SettingsScreen(
+            settings,
+            choices,
+            locationAllowed = locationAllowed,
+            onAskForLocation = ::askForLocationAgain,
+          ) {
+            inSettings = false
+          }
+        },
+      )
     }
   }
 
