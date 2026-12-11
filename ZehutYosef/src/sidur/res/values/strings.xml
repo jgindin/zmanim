@@ -27,4 +27,36 @@
   <string name="reader_date_chosen" tools:ignore="MissingTranslation">A chosen date, not today</string>
   <string name="reader_today" tools:ignore="MissingTranslation">Today</string>
   <string name="reader_load_failed" tools:ignore="MissingTranslation">The prayer book could not be opened.</string>
+  <string name="reader_settings_button" tools:ignore="MissingTranslation">Settings</string>
+  <!-- Said by a screen reader for the marker after a wording the user can change; the sheet it opens lists the wordings. -->
+  <string name="reader_wording_marker_description" tools:ignore="MissingTranslation">Choose wording</string>
+  <string name="reader_wording_title" tools:ignore="MissingTranslation">Wording</string>
+  <!-- The settings screen. -->
+  <string name="settings_title" tools:ignore="MissingTranslation">Settings</string>
+  <string name="settings_back" tools:ignore="MissingTranslation">Back</string>
+  <string name="settings_custom" tools:ignore="MissingTranslation">Custom</string>
+  <string name="settings_custom_rhodesli" tools:ignore="MissingTranslation">Rhodesli</string>
+  <string name="settings_custom_turkish" tools:ignore="MissingTranslation">Turkish</string>
+  <string name="settings_notes" tools:ignore="MissingTranslation">Notes</string>
+  <string name="settings_notes_marker" tools:ignore="MissingTranslation">Markers</string>
+  <string name="settings_notes_inline" tools:ignore="MissingTranslation">How-to notes inline, others as markers</string>
+  <string name="settings_theme" tools:ignore="MissingTranslation">Theme</string>
+  <string name="settings_theme_system" tools:ignore="MissingTranslation">Same as the phone</string>
+  <string name="settings_theme_light" tools:ignore="MissingTranslation">Light</string>
+  <string name="settings_theme_dark" tools:ignore="MissingTranslation">Dark</string>
+  <string name="settings_theme_sepia" tools:ignore="MissingTranslation">Sepia</string>
+  <string name="settings_font" tools:ignore="MissingTranslation">Font</string>
+  <string name="settings_text_size" tools:ignore="MissingTranslation">Text size</string>
+  <!-- The text size as a percentage; %1$d is the number. -->
+  <string name="settings_text_size_value" tools:ignore="MissingTranslation">%1$d%%</string>
+  <string name="settings_screen" tools:ignore="MissingTranslation">Screen</string>
+  <string name="settings_keep_screen_on" tools:ignore="MissingTranslation">Keep the screen on while reading</string>
+  <string name="settings_location" tools:ignore="MissingTranslation">Location</string>
+  <string name="settings_use_location" tools:ignore="MissingTranslation">Use my location for the day</string>
+  <string name="settings_use_location_summary" tools:ignore="MissingTranslation">The day changes at sunset where you are. Off, it changes at a fixed hour.</string>
+  <string name="settings_wordings" tools:ignore="MissingTranslation">Wordings</string>
+  <string name="settings_wordings_summary" tools:ignore="MissingTranslation">Where the text has more than one wording, choose the one to show.</string>
+  <!-- A wording choice in the list; %1$s is the title of the prayer it is in. -->
+  <string name="settings_wording_in" tools:ignore="MissingTranslation">In %1$s</string>
+  <string name="settings_use_location_no_access" tools:ignore="MissingTranslation">Location access is off for this app, so the day changes at 19:00. Turn this on to allow it.</string>
 </resources>

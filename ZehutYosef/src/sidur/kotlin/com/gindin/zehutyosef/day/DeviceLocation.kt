@@ -23,6 +23,24 @@ const val LOCATION_PERMISSION: String = Manifest.permission.ACCESS_COARSE_LOCATI
 fun shouldAskForLocation(grant: LocationGrant, alreadyAsked: Boolean): Boolean =
   grant == LocationGrant.NONE && !alreadyAsked
 
+/** How to ask the user for location access that is missing. */
+enum class LocationRequest {
+  /** The platform's permission dialog. */
+  DIALOG,
+
+  /** The app's page in the system settings, because the platform will not show the dialog. */
+  APP_SETTINGS,
+}
+
+/**
+ * How to ask for location access again. The platform shows its dialog for a first request and for
+ * one that [showRationale] says the user can still be asked about; after that it shows none, and
+ * only the system settings can grant the access. [alreadyAsked] is whether the dialog was shown
+ * before.
+ */
+fun howToAskForLocation(alreadyAsked: Boolean, showRationale: Boolean): LocationRequest =
+  if (!alreadyAsked || showRationale) LocationRequest.DIALOG else LocationRequest.APP_SETTINGS
+
 /**
  * The device's location, for [DayProvider]: one balanced-power fix, or null when the user has not
  * allowed it or the device cannot give one. The elevation is zero because the day changes at the
