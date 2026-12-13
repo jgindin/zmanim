@@ -10,6 +10,7 @@ import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Paragraph
 import com.gindin.prayerengine.model.Prayer
+import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Section
 import com.gindin.prayerengine.model.Segment
 import com.gindin.prayerengine.model.Service
@@ -35,7 +36,16 @@ class UT_Bookmarks {
           para("p1"),
           Heading("h2", "Second part", 2),
           para("p2"),
-          Conditional("c1", Condition(custom = Custom.TURKISH), listOf(para("p3"))),
+          Conditional(
+            "c1",
+            Condition(custom = Custom.TURKISH),
+            listOf(Heading("h3", "Turkish only", 3), para("p3")),
+          ),
+          Conditional(
+            "c2",
+            Condition(rules = listOf(Rule.ROSH_CHODESH)),
+            listOf(Heading("h4", "Rosh Chodesh only", 3), para("p4")),
+          ),
         ),
       notes = emptyList(),
     )
@@ -57,14 +67,24 @@ class UT_Bookmarks {
   private val shown = prayer.resolve({ true }, Custom.RHODESLI)
 
   @Test
-  fun foundSegmentIsItsBlock() {
-    val bookmark = Bookmark("p2-s", "pr", "Second part", listOf("s-top", "s-b"))
-    assertEquals(BookmarkTarget.Found("p2"), locateBookmark(bookmark, shown, sections))
+  fun foundHeadingIsItsBlock() {
+    val bookmark = Bookmark("h2", "pr", "Second part", listOf("s-top", "s-b"))
+    assertEquals(BookmarkTarget.Found("h2"), locateBookmark(bookmark, shown, sections))
   }
 
   @Test
-  fun missingSegmentFallsBackToNearestSection() {
-    val bookmark = Bookmark("gone-s", "pr", "x", listOf("s-top", "s-b"))
+  fun aParagraphWithTheHeadingsIdIsNotTheHeading() {
+    // Only a heading can hold a bookmark; a block of another kind with the id falls back.
+    val bookmark = Bookmark("p2", "pr", "x", listOf("s-top", "s-b"))
+    assertEquals(
+      BookmarkTarget.Fallback("h2", "Second part"),
+      locateBookmark(bookmark, shown, sections),
+    )
+  }
+
+  @Test
+  fun missingHeadingFallsBackToNearestSection() {
+    val bookmark = Bookmark("gone", "pr", "x", listOf("s-top", "s-b"))
     val target = locateBookmark(bookmark, shown, sections) as BookmarkTarget.Fallback
     assertEquals("h2", target.blockId)
     assertEquals("Second part", target.sectionTitle)
@@ -84,7 +104,7 @@ class UT_Bookmarks {
             ),
         )
       )
-    val bookmark = Bookmark("gone-s", "pr", "x", listOf("s-top", "s-b"))
+    val bookmark = Bookmark("gone", "pr", "x", listOf("s-top", "s-b"))
     val target = locateBookmark(bookmark, shown, withGoneAnchor) as BookmarkTarget.Fallback
     // s-top points at no prayer, so the walk upward passes it and ends at the prayer itself.
     assertEquals("h1", target.blockId)
@@ -102,43 +122,55 @@ class UT_Bookmarks {
           children = listOf(Section("s-inner", "Inner", prayerId = "pr", anchorId = "h2")),
         )
       )
-    val bookmark = Bookmark("gone-s", "pr", "x", listOf("s-outer", "s-inner"))
+    val bookmark = Bookmark("gone", "pr", "x", listOf("s-outer", "s-inner"))
     val target = locateBookmark(bookmark, shown, nested) as BookmarkTarget.Fallback
     assertEquals("h2", target.blockId)
     assertEquals("Inner", target.sectionTitle)
   }
 
   @Test
-  fun variantHiddenFallsBack() {
-    // p3 is said only with the Turkish custom; the Rhodesli reader's text has no such block.
-    val bookmark = Bookmark("p3-s", "pr", "Turkish only", listOf("s-top", "s-b"))
-    assertEquals(BookmarkTarget.Found("p3"), locateBookmark(bookmark, prayer, sections))
+  fun headingHiddenByTheDayFallsBack() {
+    // h4 is said only on Rosh Chodesh.
+    val bookmark = Bookmark("h4", "pr", "Rosh Chodesh only", listOf("s-top", "s-b"))
+    val weekday = prayer.resolve({ false }, Custom.RHODESLI)
+    val target = locateBookmark(bookmark, weekday, sections) as BookmarkTarget.Fallback
+    assertEquals("h2", target.blockId)
+    assertEquals("Second part", target.sectionTitle)
+
+    val roshChodesh = prayer.resolve({ it == Rule.ROSH_CHODESH }, Custom.RHODESLI)
+    assertEquals(BookmarkTarget.Found("h4"), locateBookmark(bookmark, roshChodesh, sections))
+  }
+
+  @Test
+  fun headingHiddenByTheCustomFallsBack() {
+    // h3 is said only with the Turkish custom; the Rhodesli reader's text has no such heading.
+    val bookmark = Bookmark("h3", "pr", "Turkish only", listOf("s-top", "s-b"))
+    assertEquals(BookmarkTarget.Found("h3"), locateBookmark(bookmark, prayer, sections))
     val target = locateBookmark(bookmark, shown, sections) as BookmarkTarget.Fallback
     assertEquals("h2", target.blockId)
     assertEquals("Second part", target.sectionTitle)
 
     // The Turkish reader still finds it.
     val turkish = prayer.resolve({ true }, Custom.TURKISH)
-    assertEquals(BookmarkTarget.Found("p3"), locateBookmark(bookmark, turkish, sections))
+    assertEquals(BookmarkTarget.Found("h3"), locateBookmark(bookmark, turkish, sections))
   }
 
   @Test
-  fun newBookmarkLabelIsNearestHeadingAndPathIsNearestSection() {
-    val bookmark = newBookmark(shown, sections, "p2-s")!!
-    assertEquals(Bookmark("p2-s", "pr", "Second part", listOf("s-top", "s-b")), bookmark)
+  fun newBookmarkIsLabelledByItsHeading() {
+    assertEquals(
+      Bookmark("h2", "pr", "Second part", listOf("s-top", "s-b")),
+      newBookmark(shown, sections, "h2"),
+    )
+    assertEquals(
+      Bookmark("h1", "pr", "Invented prayer", listOf("s-top", "s-a")),
+      newBookmark(shown, sections, "h1"),
+    )
+  }
 
-    val early = newBookmark(shown, sections, "p1-s")!!
-    assertEquals("Invented prayer", early.label)
-    assertEquals(listOf("s-top", "s-a"), early.sectionPath)
+  @Test
+  fun newBookmarkOfAMissingHeadingIsNull() {
     assertNull(newBookmark(shown, sections, "nope"))
-  }
-
-  @Test
-  fun topSegmentSkipsToTheNextParagraph() {
-    assertEquals("p1-s", topSegmentId(listOf(shown.blocks[0], shown.blocks[1]), 0))
-    assertEquals("p2-s", topSegmentId(shown.blocks, 2))
-    val lastIndex = shown.blocks.lastIndex
-    assertEquals("p2-s", topSegmentId(shown.blocks, lastIndex))
-    assertNull(topSegmentId(emptyList(), 0))
+    // A paragraph is not a heading.
+    assertNull(newBookmark(shown, sections, "p2"))
   }
 }

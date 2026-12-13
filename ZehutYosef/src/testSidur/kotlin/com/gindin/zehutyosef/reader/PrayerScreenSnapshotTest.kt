@@ -139,7 +139,7 @@ class PrayerScreenSnapshotTest {
     val prefs = context.getSharedPreferences("snapshot-drawer", Context.MODE_PRIVATE)
     val store = BookmarkStore(prefs)
     prefs.edit().clear().commit()
-    store.add(Bookmark("h2-saved", "mincha", "Sample part one", listOf("s-sample", "s-part")))
+    store.add(Bookmark("h2", "mincha", "Sample part one", listOf("s-sample", "s-part")))
     compose.setContent {
       ReaderScreen(
         book = sampleBook().book(),

@@ -36,11 +36,11 @@ import org.junit.runner.RunWith
 
 /**
  * The reader at its largest: the user's text scale at its maximum (2.0) on top of the largest
- * system font scale. Nothing the reader draws in the prayer may be cut off, and the top bar's
- * buttons must still be on screen. It checks the text layouts and bounds, not a picture, so it
- * needs no golden. It runs in every emulator job, the API 24 one included, and sets the font scale
- * in the composition rather than changing the device's setting. Only the items composed on the
- * first screenful are checked, since the list is lazy.
+ * system font scale. Nothing the reader draws in the prayer may be cut off, and the top bar's menu
+ * button must still be on screen. It checks the text layouts and bounds, not a picture, so it needs
+ * no golden. It runs in every emulator job, the API 24 one included, and sets the font scale in the
+ * composition rather than changing the device's setting. Only the items composed on the first
+ * screenful are checked, since the list is lazy.
  */
 @RunWith(AndroidJUnit4::class)
 class LargestTextTest {
@@ -80,11 +80,9 @@ class LargestTextTest {
       }
     }
 
-    listOf(
-        R.string.reader_contents_button,
-        R.string.reader_add_bookmark,
-      )
-      .forEach { compose.onNodeWithContentDescription(activity.getString(it)).assertIsDisplayed() }
+    compose
+      .onNodeWithContentDescription(activity.getString(R.string.reader_contents_button))
+      .assertIsDisplayed()
 
     val root = compose.onRoot().fetchSemanticsNode()
     val texts =

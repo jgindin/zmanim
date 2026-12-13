@@ -5,7 +5,6 @@
 package com.gindin.zehutyosef.reader
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,6 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,18 +27,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -78,6 +79,12 @@ private const val HEADING_ONE_SP = 26f
 private const val HEADING_TWO_SP = 22f
 private const val HEADING_OTHER_SP = 20f
 
+/** The width kept clear for a heading's bookmark toggle: Material's minimum touch target. */
+private const val TOGGLE_DP = 48
+
+/** How strongly the outline of an unsaved heading's bookmark toggle shows. */
+private const val UNSAVED_ALPHA = 0.4f
+
 /** The blocks to draw, in order. Until days are resolved, a conditional's contents all show. */
 internal fun flatten(blocks: List<Block>): List<Block> = blocks.flatMap {
   if (it is Conditional) flatten(it.blocks) else listOf(it)
@@ -86,19 +93,21 @@ internal fun flatten(blocks: List<Block>): List<Block> = blocks.flatMap {
 /**
  * A prayer, as one scrolling column of right-to-left Hebrew, with English rubrics in small muted
  * italic left-to-right text. Runs that need a day or a choice to be settled show the Rhodesli
- * wording and the first option until the prayer is resolved. A long press on a paragraph calls
- * [onLongPressSegment] with the id of the segment under the finger. [listState] is the column's
- * scroll state, so a caller can scroll it; [insetTop] is false when something above the screen
- * already clears the status bar. A wording that the user can change (a [Chosen] run whose choice is
- * in [choices], the prayer's unresolved choices by id, with more than one option) has a marker
- * after it; picking another option in its sheet calls [onPickWording].
+ * wording and the first option until the prayer is resolved. With [bookmarked], the ids of the
+ * bookmarked headings, each heading has a bookmark toggle beside it that calls [onToggleBookmark]
+ * with the heading's id; without it, headings have none. [listState] is the column's scroll state,
+ * so a caller can scroll it; [insetTop] is false when something above the screen already clears the
+ * status bar. A wording that the user can change (a [Chosen] run whose choice is in [choices], the
+ * prayer's unresolved choices by id, with more than one option) has a marker after it; picking
+ * another option in its sheet calls [onPickWording].
  */
 @Composable
 fun PrayerScreen(
   prayer: Prayer,
   style: ReaderStyle,
   listState: LazyListState = rememberLazyListState(),
-  onLongPressSegment: (segmentId: String) -> Unit = {},
+  bookmarked: Set<String>? = null,
+  onToggleBookmark: (headingId: String) -> Unit = {},
   insetTop: Boolean = true,
   choices: Map<String, Choice> = emptyMap(),
   onPickWording: (choiceId: String, optionId: String) -> Unit = { _, _ -> },
@@ -108,7 +117,8 @@ fun PrayerScreen(
       prayer,
       style,
       listState,
-      onLongPressSegment,
+      bookmarked,
+      onToggleBookmark,
       insetTop,
       choices,
       onPickWording,
@@ -122,7 +132,8 @@ internal fun PrayerContent(
   prayer: Prayer,
   style: ReaderStyle,
   listState: LazyListState = rememberLazyListState(),
-  onLongPressSegment: (segmentId: String) -> Unit = {},
+  bookmarked: Set<String>? = null,
+  onToggleBookmark: (headingId: String) -> Unit = {},
   insetTop: Boolean = true,
   choices: Map<String, Choice> = emptyMap(),
   onPickWording: (choiceId: String, optionId: String) -> Unit = { _, _ -> },
@@ -152,7 +163,9 @@ internal fun PrayerContent(
         modifier = Modifier.fillMaxSize().testTag(PRAYER_LIST_TAG),
       ) {
         items(blocks, key = { it.id }) { block ->
-          BlockView(block, style, family, notes, responseLabel, onLongPressSegment)
+          BlockView(block, style, family, notes, responseLabel) { heading ->
+            HeadingView(heading, style, family, bookmarked, onToggleBookmark)
+          }
         }
       }
     }
@@ -177,43 +190,22 @@ private fun BlockView(
   family: FontFamily,
   notes: NoteContext,
   responseLabel: String,
-  onLongPressSegment: (String) -> Unit,
+  heading: @Composable (Heading) -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val spacing = Modifier.fillMaxWidth().padding(vertical = 8.dp)
   when (block) {
-    is Heading ->
-      Text(
-        text = block.text,
-        // TalkBack moves from heading to heading.
-        modifier = spacing.semantics { heading() },
-        color = colors.onBackground,
-        fontFamily = family,
-        fontWeight = FontWeight.Bold,
-        fontSize = scaled(headingSize(block.level), style),
-        textAlign = TextAlign.Center,
-        style = TextStyle(textDirection = TextDirection.Content),
-      )
+    is Heading -> heading(block)
     is Paragraph -> {
       val muted = colors.onSurfaceVariant
       val text = remember(block, muted, notes) { paragraphText(block, muted, notes) }
       val described = block.segments.any { s -> s.runs.any { it.hasResponse() } }
-      var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
       Text(
         text = text,
         inlineContent = notes.markers,
-        onTextLayout = { layout = it },
         modifier =
-          (if (described) spacing.semantics { contentDescription = describe(block, responseLabel) }
-            else spacing)
-            .pointerInput(block, muted, notes) {
-              detectTapGestures(
-                onLongPress = { position ->
-                  val offset = layout?.getOffsetForPosition(position) ?: 0
-                  onLongPressSegment(segmentIdAt(block, offset, muted, notes))
-                }
-              )
-            },
+          if (described) spacing.semantics { contentDescription = describe(block, responseLabel) }
+          else spacing,
         color = colors.onBackground,
         fontFamily = family,
         fontSize = scaled(BODY_SP, style),
@@ -240,6 +232,55 @@ private fun BlockView(
   }
 }
 
+/**
+ * A centered [heading]. With [bookmarked], a toggle at its right shows whether it is bookmarked and
+ * calls [onToggleBookmark]; the text keeps the toggle's width clear on both sides, so it stays
+ * centered.
+ */
+@Composable
+private fun HeadingView(
+  heading: Heading,
+  style: ReaderStyle,
+  family: FontFamily,
+  bookmarked: Set<String>?,
+  onToggleBookmark: (String) -> Unit,
+) {
+  val colors = MaterialTheme.colorScheme
+  Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    Text(
+      text = heading.text,
+      // TalkBack moves from heading to heading.
+      modifier =
+        Modifier.fillMaxWidth()
+          .padding(horizontal = if (bookmarked != null) TOGGLE_DP.dp else 0.dp)
+          .align(Alignment.Center)
+          .semantics { heading() },
+      color = colors.onBackground,
+      fontFamily = family,
+      fontWeight = FontWeight.Bold,
+      fontSize = scaled(headingSize(heading.level), style),
+      textAlign = TextAlign.Center,
+      style = TextStyle(textDirection = TextDirection.Content),
+    )
+    if (bookmarked != null) {
+      val on = heading.id in bookmarked
+      // The column is right to left, so its start is the right edge.
+      IconToggleButton(
+        checked = on,
+        onCheckedChange = { onToggleBookmark(heading.id) },
+        modifier = Modifier.align(Alignment.CenterStart),
+      ) {
+        Icon(
+          painterResource(if (on) R.drawable.ic_bookmark else R.drawable.ic_bookmark_border),
+          stringResource(R.string.reader_bookmark_heading, heading.text),
+          // An unsaved heading's outline stays in the background of the text.
+          tint = colors.onSurfaceVariant.copy(alpha = if (on) 1f else UNSAVED_ALPHA),
+        )
+      }
+    }
+  }
+}
+
 private fun scaled(sp: Float, style: ReaderStyle): TextUnit = (sp * style.scale).sp
 
 private fun headingSize(level: Int): Float =
@@ -248,29 +289,6 @@ private fun headingSize(level: Int): Float =
     2 -> HEADING_TWO_SP
     else -> HEADING_OTHER_SP
   }
-
-/**
- * The id of the segment of [paragraph] that [offset], a character position in [paragraphText]'s
- * result, falls in. An offset past the end belongs to the last segment.
- */
-internal fun segmentIdAt(
-  paragraph: Paragraph,
-  offset: Int,
-  muted: Color,
-  notes: NoteContext? = null,
-): String {
-  var found = paragraph.segments.first()
-  paragraph.segments.forEachIndexed { index, segment ->
-    // Each segment is drawn after the text of those before it and one separator character.
-    val start =
-      if (index == 0) 0
-      else
-        paragraphText(paragraph.copy(segments = paragraph.segments.take(index)), muted, notes)
-          .length + 1
-    if (offset >= start) found = segment
-  }
-  return found.id
-}
 
 internal fun rubricText(
   rubric: Rubric,
