@@ -9,10 +9,17 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -229,6 +236,20 @@ private fun noteRefs(runs: List<Run>): List<NoteRef> = runs.flatMap { run ->
   }
 }
 
+/**
+ * The space a sheet keeps clear of the system bars and the display cutout, whether or not the bars
+ * are shown. Focus mode hides the reader's bars, and a sheet's window shows them again as it opens;
+ * with Material's default (the visible bars only) the sheet's height changes while it slides up,
+ * and when that change lands as the slide ends the sheet settles hidden and never closes, leaving
+ * an invisible sheet that takes the next taps.
+ */
+@OptIn(ExperimentalLayoutApi::class) // systemBarsIgnoringVisibility
+@Composable
+private fun sheetInsets(): WindowInsets =
+  WindowInsets.systemBarsIgnoringVisibility
+    .union(WindowInsets.displayCutout)
+    .only(WindowInsetsSides.Top + WindowInsetsSides.Bottom)
+
 /** A bottom sheet with [note]'s text under a title naming its kind; [onDismiss] closes it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -241,6 +262,7 @@ internal fun NoteSheet(
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    contentWindowInsets = { sheetInsets() },
   ) {
     val body: AnnotatedString =
       remember(note, colors.onSurfaceVariant) {
@@ -282,6 +304,7 @@ internal fun WordingSheet(
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    contentWindowInsets = { sheetInsets() },
   ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
       Text(

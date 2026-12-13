@@ -111,4 +111,5 @@ dependencies {
   "androidTestSidurImplementation"(platform(libs.androidx.compose.bom))
   "androidTestSidurImplementation"(libs.androidx.compose.ui.test.junit4)
   "androidTestSidurImplementation"(libs.androidx.test.rules)
+  "androidTestSidurImplementation"(libs.androidx.test.uiautomator)
 }
