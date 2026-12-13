@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 class NotesTest {
   @get:Rule val compose = createComposeRule()
 
-  private val prayer by lazy { BookRepository(context.assets).prayer("mincha") }
+  private val prayer by lazy { sampleBook().prayer("mincha") }
 
   private val context: Context
     get() = ApplicationProvider.getApplicationContext()

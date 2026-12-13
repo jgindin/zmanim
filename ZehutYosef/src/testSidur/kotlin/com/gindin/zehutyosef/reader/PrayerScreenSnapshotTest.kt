@@ -43,7 +43,7 @@ import org.robolectric.annotation.GraphicsMode
 class PrayerScreenSnapshotTest {
   @get:Rule val compose = createComposeRule()
 
-  private val prayer by lazy { BookRepository(context.assets).prayer("mincha") }
+  private val prayer by lazy { sampleBook().prayer("mincha") }
 
   private val context: Context
     get() = ApplicationProvider.getApplicationContext()
@@ -119,7 +119,7 @@ class PrayerScreenSnapshotTest {
     val prefs = context.getSharedPreferences("snapshot-bookmarks", Context.MODE_PRIVATE)
     compose.setContent {
       ReaderScreen(
-        book = BookRepository(context.assets).book(),
+        book = sampleBook().book(),
         prayer = resolved,
         style = ReaderStyle(theme = ThemeChoice.LIGHT),
         bookmarks = BookmarkStore(prefs),

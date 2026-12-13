@@ -35,7 +35,6 @@ import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.resolve
 import com.gindin.prayerengine.rules.ZmanLibRules
 import com.gindin.zehutyosef.R
-import com.gindin.zehutyosef.reader.BookRepository
 import com.gindin.zehutyosef.reader.NoteStyle
 import com.gindin.zehutyosef.reader.PrayerScreen
 import com.gindin.zehutyosef.reader.ReaderFont
@@ -43,6 +42,7 @@ import com.gindin.zehutyosef.reader.ReaderStyle
 import com.gindin.zehutyosef.reader.ThemeChoice
 import com.gindin.zehutyosef.reader.choicesOf
 import com.gindin.zehutyosef.reader.chosenOptionId
+import com.gindin.zehutyosef.reader.sampleBook
 import com.gindin.zmanlib.calendar.HebrewCalendar
 import java.util.Calendar
 import org.junit.Assert.assertEquals
@@ -67,7 +67,7 @@ class SettingsScreenTest {
   private val settings by lazy {
     ReaderSettings(context.getSharedPreferences(READER_SETTINGS_FILE, Context.MODE_PRIVATE))
   }
-  private val repo by lazy { BookRepository(context.assets) }
+  private val repo by lazy { sampleBook() }
 
   private fun resolved(settings: ReaderSettings) =
     repo

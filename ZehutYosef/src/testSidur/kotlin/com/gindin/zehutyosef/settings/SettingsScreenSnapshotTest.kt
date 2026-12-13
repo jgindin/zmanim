@@ -10,8 +10,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import com.gindin.zehutyosef.reader.BookRepository
 import com.gindin.zehutyosef.reader.ThemeChoice
+import com.gindin.zehutyosef.reader.sampleBook
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +35,7 @@ class SettingsScreenSnapshotTest {
     val settings =
       ReaderSettings(context.getSharedPreferences("snapshot-settings", Context.MODE_PRIVATE))
     settings.setTheme(ThemeChoice.LIGHT)
-    compose.setContent { SettingsScreen(settings, BookRepository(context.assets).choices()) {} }
+    compose.setContent { SettingsScreen(settings, sampleBook().choices()) {} }
     if (tab != SettingsTab.APPEARANCE) {
       compose.onNodeWithText(context.getString(tab.title)).performClick()
     }

@@ -19,7 +19,6 @@ import com.gindin.prayerengine.model.Prayer
 import com.gindin.zehutyosef.R
 import com.gindin.zehutyosef.bookmarks.BOOKMARKS_FILE
 import com.gindin.zehutyosef.day.DaySource
-import com.gindin.zehutyosef.reader.BookRepository
 import com.gindin.zehutyosef.reader.NoteStyle
 import com.gindin.zehutyosef.reader.ReaderActivity
 import com.gindin.zehutyosef.reader.ReaderFont
@@ -27,6 +26,7 @@ import com.gindin.zehutyosef.reader.ReaderStyle
 import com.gindin.zehutyosef.reader.ReaderViewModel
 import com.gindin.zehutyosef.reader.ThemeChoice
 import com.gindin.zehutyosef.reader.chosenOptionId
+import com.gindin.zehutyosef.reader.sampleBook
 import com.gindin.zehutyosef.reader.setKeepScreenOn
 import com.gindin.zmanlib.location.ZmanimLocation
 import java.time.Clock
@@ -75,7 +75,7 @@ class UT_ReaderSettings {
     location: suspend () -> ZmanimLocation? = { null },
   ) =
     ReaderViewModel(
-      BookRepository(context.assets),
+      sampleBook(),
       Clock.fixed(
         ZonedDateTime.of(LocalDate.of(2026, 12, 8), LocalTime.of(hour, 0), newYork).toInstant(),
         newYork,
