@@ -58,7 +58,6 @@ import com.gindin.zehutyosef.bookmarks.BookmarkStore
 import com.gindin.zehutyosef.bookmarks.BookmarkTarget
 import com.gindin.zehutyosef.bookmarks.locateBookmark
 import com.gindin.zehutyosef.bookmarks.newBookmark
-import com.gindin.zehutyosef.bookmarks.topSegmentId
 import com.gindin.zehutyosef.day.LiturgicalDay
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
@@ -87,15 +86,14 @@ internal fun headingEntries(blocks: List<Block>): List<Pair<Int, Heading>> =
 
 /**
  * The reader with its top bar and a drawer whose views list the shown prayer's headings, the
- * bookmarks and the book's sections (see [DrawerContent]). A long press on a paragraph, or the top
- * bar's bookmark button for the paragraph at the top, saves a bookmark in [bookmarks]. A section or
- * bookmark of another prayer calls [onOpenPrayer] with the prayer id and the anchor id (a block id,
- * or a bookmark's segment id), since this screen shows one prayer; once the caller shows that
- * prayer, the screen scrolls to the place. The top bar shows [day]'s Hebrew date; [onChooseDate]
- * hears the civil date picked ([chosenDate] is the one shown, null for today), or null for a return
- * to today. With [onOpenSettings], the drawer has a settings row at its bottom. [choices] and
- * [onPickWording] are the prayer's changeable wordings and what to do when one is picked (see
- * [PrayerScreen]).
+ * bookmarks and the book's sections (see [DrawerContent]). The toggle beside each heading saves or
+ * removes its bookmark in [bookmarks]. A section or bookmark of another prayer calls [onOpenPrayer]
+ * with the prayer id and the anchor id (a block id, or a bookmark's heading id), since this screen
+ * shows one prayer; once the caller shows that prayer, the screen scrolls to the place. The top bar
+ * shows [day]'s Hebrew date; [onChooseDate] hears the civil date picked ([chosenDate] is the one
+ * shown, null for today), or null for a return to today. With [onOpenSettings], the drawer has a
+ * settings row at its bottom. [choices] and [onPickWording] are the prayer's changeable wordings
+ * and what to do when one is picked (see [PrayerScreen]).
  */
 @Composable
 fun ReaderScreen(
@@ -128,7 +126,7 @@ fun ReaderScreen(
   }
 }
 
-/** A place in a prayer that is not shown yet: a section's anchor block or a bookmark's segment. */
+/** A place in a prayer that is not shown yet: a section's anchor block or a bookmark's heading. */
 internal data class Pending(val prayerId: String, val anchorId: String?, val bookmark: Bookmark?)
 
 @Composable
@@ -165,7 +163,7 @@ private fun ReaderContent(
         text = { id, arg -> latestResources.getString(id, arg) },
       ) { id, anchor, bookmark ->
         pending = Pending(id, anchor, bookmark)
-        latestOpenPrayer(id, bookmark?.segmentId ?: anchor)
+        latestOpenPrayer(id, bookmark?.headingId ?: anchor)
       }
     }
   // The shown prayer is replaced before the place in it can be scrolled to.
@@ -188,22 +186,51 @@ private fun ReaderContent(
     },
   ) {
     Column(Modifier.fillMaxSize()) {
-      TopBar(
-        prayer.title,
-        onContents = state::openDrawer,
-        onBookmark = state::saveTop,
-      ) {
+      TopBar(prayer.title, onContents = state::openDrawer) {
         TopBarDate(day, chosenDate, onChooseDate)
       }
-      Box(Modifier.weight(1f)) {
-        PrayerContent(prayer, style, listState, state::save, false, choices, onPickWording)
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
-      }
+      PrayerWithSnackbar(
+        Modifier.weight(1f),
+        state,
+        prayer,
+        style,
+        listState,
+        snackbar,
+        choices,
+        onPickWording,
+      )
     }
   }
 }
 
-/** What the reader's drawer and bookmark buttons do, over the prayer's scroll and snackbar. */
+/** The prayer under the top bar, its headings' bookmark toggles kept by [state], and [snackbar]. */
+@Composable
+private fun PrayerWithSnackbar(
+  modifier: Modifier,
+  state: ReaderActions,
+  prayer: Prayer,
+  style: ReaderStyle,
+  listState: LazyListState,
+  snackbar: SnackbarHostState,
+  choices: Map<String, Choice>,
+  onPickWording: (choiceId: String, optionId: String) -> Unit,
+) {
+  Box(modifier) {
+    PrayerContent(
+      prayer,
+      style,
+      listState,
+      state.bookmarked,
+      state::toggle,
+      insetTop = false,
+      choices,
+      onPickWording,
+    )
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+  }
+}
+
+/** What the reader's drawer and bookmark toggles do, over the prayer's scroll and snackbar. */
 internal class ReaderActions(
   private val book: Book,
   private val prayer: Prayer,
@@ -219,6 +246,10 @@ internal class ReaderActions(
   val blocks: List<Block> = flatten(prayer.blocks)
   var saved by mutableStateOf(bookmarks.all())
     private set
+
+  /** The ids of the bookmarked headings. */
+  val bookmarked: Set<String>
+    get() = saved.mapTo(mutableSetOf()) { it.headingId }
 
   val sections: List<Section> = book.sections
 
@@ -250,17 +281,15 @@ internal class ReaderActions(
     }
   }
 
-  fun save(segmentId: String?) {
-    val bookmark = segmentId?.let { newBookmark(prayer, book.sections, it) } ?: return
-    bookmarks.add(bookmark)
+  /** Bookmarks the heading [headingId] of this prayer, or removes its bookmark. */
+  fun toggle(headingId: String) {
+    if (saved.any { it.headingId == headingId }) bookmarks.remove(headingId)
+    else newBookmark(prayer, book.sections, headingId)?.let(bookmarks::add)
     saved = bookmarks.all()
-    say(text(R.string.reader_bookmarked, bookmark.label))
   }
 
-  fun saveTop() = save(topSegmentId(blocks, listState.firstVisibleItemIndex))
-
   fun remove(bookmark: Bookmark) {
-    bookmarks.remove(bookmark.segmentId)
+    bookmarks.remove(bookmark.headingId)
     saved = bookmarks.all()
   }
 
@@ -311,16 +340,11 @@ internal class ReaderActions(
 }
 
 /**
- * The reader's top bar, in its own color: the menu button, [title], the bookmark button, and [date]
- * at the end. The title gives up its room first, so the date stays whole.
+ * The reader's top bar, in its own color: the menu button, [title], and [date] at the end. The
+ * title gives up its room first, so the date stays whole.
  */
 @Composable
-private fun TopBar(
-  title: String,
-  onContents: () -> Unit,
-  onBookmark: () -> Unit,
-  date: @Composable () -> Unit,
-) {
+private fun TopBar(title: String, onContents: () -> Unit, date: @Composable () -> Unit) {
   val colors = MaterialTheme.colorScheme
   BoxWithConstraints(
     Modifier.fillMaxWidth().background(colors.primaryContainer).statusBarsPadding()
@@ -336,11 +360,6 @@ private fun TopBar(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         style = TextStyle(textDirection = TextDirection.Content),
-      )
-      BarButton(
-        R.drawable.ic_bookmark_border,
-        stringResource(R.string.reader_add_bookmark),
-        onBookmark,
       )
       Box(Modifier.widthIn(max = dateWidth)) { date() }
     }

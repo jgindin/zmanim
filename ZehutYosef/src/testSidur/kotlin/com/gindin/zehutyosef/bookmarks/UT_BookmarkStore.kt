@@ -21,8 +21,8 @@ class UT_BookmarkStore {
     ApplicationProvider.getApplicationContext<Context>()
       .getSharedPreferences(BOOKMARKS_FILE, Context.MODE_PRIVATE)
 
-  private val first = Bookmark("seg-1", "prayer-a", "Invented heading", listOf("s-1", "s-2"))
-  private val second = Bookmark("seg-2", "prayer-b", "Another \"quoted\" label", emptyList())
+  private val first = Bookmark("h-1", "prayer-a", "Invented heading", listOf("s-1", "s-2"))
+  private val second = Bookmark("h-2", "prayer-b", "Another \"quoted\" label", emptyList())
 
   @Test
   fun storeRoundTrips() {
@@ -33,12 +33,12 @@ class UT_BookmarkStore {
     // A new store over the same file reads what the first one wrote.
     assertEquals(listOf(first, second), BookmarkStore(prefs).all())
 
-    BookmarkStore(prefs).remove("seg-1")
+    BookmarkStore(prefs).remove("h-1")
     assertEquals(listOf(second), BookmarkStore(prefs).all())
   }
 
   @Test
-  fun addingTheSameSegmentReplacesIt() {
+  fun addingTheSameHeadingReplacesIt() {
     val store = BookmarkStore(prefs)
     store.add(first)
     store.add(first.copy(label = "Renamed"))
@@ -46,20 +46,23 @@ class UT_BookmarkStore {
   }
 
   @Test
-  fun storeIgnoresUnknownVersionKey() {
-    prefs.edit().putString("bookmarks_v2", """[{"future":"shape"}]""").apply()
+  fun readsAndWritesV2AndIgnoresV1() {
+    val v1 = """[{"segmentId":"s","prayerId":"p","label":"Old","sectionPath":[]}]"""
+    prefs.edit().putString("bookmarks_v1", v1).apply()
     val store = BookmarkStore(prefs)
     assertTrue(store.all().isEmpty())
 
     store.add(first)
     assertEquals(listOf(first), store.all())
-    // The newer app's data is left where it was.
-    assertEquals("""[{"future":"shape"}]""", prefs.getString("bookmarks_v2", null))
+    val written = prefs.getString("bookmarks_v2", null).orEmpty()
+    assertTrue(written, written.contains(""""headingId":"h-1""""))
+    // The older app's data is left where it was.
+    assertEquals(v1, prefs.getString("bookmarks_v1", null))
   }
 
   @Test
   fun storeSurvivesCorruptJson() {
-    prefs.edit().putString("bookmarks_v1", "{not json").apply()
+    prefs.edit().putString("bookmarks_v2", "{not json").apply()
     assertTrue(BookmarkStore(prefs).all().isEmpty())
   }
 }

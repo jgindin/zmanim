@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasAnyAncestor
@@ -125,23 +126,36 @@ class AccessibilityTest {
   @Test
   fun topBarButtonsHaveLabelsAndFingerSizedTouchTargets() {
     showReader()
-    listOf(
-        R.string.reader_contents_button,
-        R.string.reader_add_bookmark,
-      )
-      .map(::string)
-      .forEach { label ->
-        compose
-          .onNodeWithContentDescription(label)
-          .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-        assertTouchTarget(label)
-      }
+    listOf(R.string.reader_contents_button).map(::string).forEach { label ->
+      compose
+        .onNodeWithContentDescription(label)
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+      assertTouchTarget(label)
+    }
+  }
+
+  private fun bookmarkHeading(heading: String) =
+    context.getString(R.string.reader_bookmark_heading, heading)
+
+  @Test
+  fun headingToggleIsLabelledAndFingerSized() {
+    showReader()
+    val toggle = compose.onNodeWithContentDescription(bookmarkHeading("Sample part one"))
+    toggle.assert(
+      SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off)
+    )
+    assertTouchTarget(bookmarkHeading("Sample part one"))
+    toggle.performClick()
+    compose.waitForIdle()
+    toggle.assert(
+      SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On)
+    )
   }
 
   @Test
   fun removeBookmarkButtonHasAFingerSizedTouchTarget() {
     showReader()
-    compose.onNodeWithContentDescription(string(R.string.reader_add_bookmark)).performClick()
+    compose.onNodeWithContentDescription(bookmarkHeading("Sample part one")).performClick()
     compose.onNodeWithContentDescription(string(R.string.reader_contents_button)).performClick()
     compose.waitForIdle()
     compose.onNodeWithText(string(R.string.reader_bookmarks)).performClick()

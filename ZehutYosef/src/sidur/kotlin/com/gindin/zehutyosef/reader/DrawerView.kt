@@ -166,7 +166,7 @@ private fun BookmarksView(state: ReaderActions, back: () -> Unit) {
         )
       }
     }
-    items(state.saved, key = { "bookmark:${it.segmentId}" }) { bookmark ->
+    items(state.saved, key = { "bookmark:${it.headingId}" }) { bookmark ->
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(
           Modifier.weight(1f)

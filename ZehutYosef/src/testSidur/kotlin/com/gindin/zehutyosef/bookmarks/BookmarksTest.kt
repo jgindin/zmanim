@@ -8,13 +8,17 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -84,42 +88,73 @@ class BookmarksTest {
     compose.waitForIdle()
   }
 
+  private fun toggle(heading: String) =
+    compose.onNodeWithContentDescription(string(R.string.reader_bookmark_heading, heading))
+
   @Test
-  fun longPressAddsBookmarkLabelledByNearestHeading() {
+  fun headingToggleSavesAndShowsFilled() {
     show()
-    inList("Invented line 1.2").performTouchInput { longClick() }
+    toggle("Invented part 1").assertIsOff().performClick()
     compose.waitForIdle()
     assertEquals(
-      listOf(Bookmark("p1-2-s", "long", "Invented part 1", listOf("s-all", "s-1"))),
+      listOf(Bookmark("h1", "long", "Invented part 1", listOf("s-all", "s-1"))),
       store.all(),
     )
-    compose
-      .onNodeWithText(string(R.string.reader_bookmarked, "Invented part 1"))
-      .assertIsDisplayed()
+    toggle("Invented part 1").assertIsOn()
   }
 
   @Test
-  fun topBarButtonBookmarksTheSegmentAtTheTop() {
+  fun headingToggleAgainRemoves() {
     show()
-    compose.onNodeWithContentDescription(string(R.string.reader_add_bookmark)).performClick()
+    toggle("Invented part 1").performClick()
     compose.waitForIdle()
-    // The heading is first on screen, so the first paragraph after it is the one saved.
-    assertEquals("p1-1-s", store.all().single().segmentId)
+    toggle("Invented part 1").performClick()
+    compose.waitForIdle()
+    assertEquals(emptyList<Bookmark>(), store.all())
+    toggle("Invented part 1").assertIsOff()
+  }
+
+  @Test
+  fun removingInTheDrawerEmptiesTheHeadingsIcon() {
+    store.add(Bookmark("h1", "long", "Invented part 1", listOf("s-all", "s-1")))
+    show()
+    toggle("Invented part 1").assertIsOn()
+    openBookmarks()
+    compose
+      .onNodeWithContentDescription(string(R.string.reader_remove_bookmark, "Invented part 1"))
+      .performClick()
+    compose.waitForIdle()
+    toggle("Invented part 1").assertIsOff()
+  }
+
+  @Test
+  fun longPressSavesNothing() {
+    show()
+    inList("Invented line 1.2").performTouchInput { longClick() }
+    compose.waitForIdle()
+    assertEquals(emptyList<Bookmark>(), store.all())
+  }
+
+  @Test
+  fun noBookmarkButtonInTopBar() {
+    show()
+    // Only the headings' toggles save bookmarks; the top bar has no control for it.
+    compose.onAllNodesWithContentDescription("Add bookmark").assertCountEquals(0)
   }
 
   @Test
   fun bookmarkJumps() {
-    store.add(Bookmark("p3-15-s", "long", "Saved place", listOf("s-all", "s-3")))
+    store.add(Bookmark("h2", "long", "Saved place", listOf("s-all", "s-1")))
     show()
     openBookmarks()
     compose.onNode(hasText("Saved place") and hasAnyAncestor(hasTestTag(DRAWER_TAG))).performClick()
     compose.waitForIdle()
-    inList("Invented line 3.15").assertIsDisplayed()
+    inList("Invented part 2").assertIsDisplayed()
   }
 
   @Test
   fun bookmarkOfAnotherPrayerOpensThatPrayerThenScrolls() {
-    store.add(Bookmark("p3-15-s", "long", "Saved place", listOf("s-all", "s-3")))
+    store.add(Bookmark("h3", "long", "Saved place", listOf("s-all", "s-3")))
     val opened = mutableListOf<Pair<String, String?>>()
     // The reader starts on a short prayer and shows "long" only once asked to.
     var shown by mutableStateOf(longPrayer.copy(id = "intro", blocks = longPrayer.blocks.take(2)))
@@ -140,13 +175,13 @@ class BookmarksTest {
     compose.onNode(hasText("Saved place") and hasAnyAncestor(hasTestTag(DRAWER_TAG))).performClick()
     compose.waitForIdle()
 
-    assertEquals(listOf("long" to "p3-15-s"), opened)
-    inList("Invented line 3.15").assertIsDisplayed()
+    assertEquals(listOf("long" to "h3"), opened)
+    inList("Invented part 3").assertIsDisplayed()
   }
 
   @Test
   fun bookmarksViewListsLabelAndPrayer() {
-    store.add(Bookmark("p1-2-s", "long", "Saved place", listOf("s-all", "s-1")))
+    store.add(Bookmark("h1", "long", "Saved place", listOf("s-all", "s-1")))
     show()
     openBookmarks()
     // The prayer is named by its section in the book.
@@ -162,7 +197,7 @@ class BookmarksTest {
   @Test
   fun aHebrewLabelLinesUpOnTheRight() {
     // An invented Hebrew label: right to left, it starts at the row's right, by the remove button.
-    store.add(Bookmark("p1-2-s", "long", "בדיקה", listOf("s-all", "s-1")))
+    store.add(Bookmark("h1", "long", "בדיקה", listOf("s-all", "s-1")))
     show()
     openBookmarks()
     val label =
@@ -192,8 +227,8 @@ class BookmarksTest {
 
   @Test
   fun bookmarksRowCountsThem() {
-    store.add(Bookmark("p1-2-s", "long", "Saved place", listOf("s-all", "s-1")))
-    store.add(Bookmark("p3-15-s", "long", "Other place", listOf("s-all", "s-3")))
+    store.add(Bookmark("h1", "long", "Saved place", listOf("s-all", "s-1")))
+    store.add(Bookmark("h3", "long", "Other place", listOf("s-all", "s-3")))
     show()
     openDrawer()
     compose.waitForIdle()
@@ -208,7 +243,7 @@ class BookmarksTest {
 
   @Test
   fun missingBookmarkFallsBack() {
-    store.add(Bookmark("gone-s", "long", "Vanished", listOf("s-all", "s-3")))
+    store.add(Bookmark("gone", "long", "Vanished", listOf("s-all", "s-3")))
     show()
     openBookmarks()
     compose.onNode(hasText("Vanished") and hasAnyAncestor(hasTestTag(DRAWER_TAG))).performClick()
@@ -221,7 +256,7 @@ class BookmarksTest {
 
   @Test
   fun removingABookmarkDeletesIt() {
-    store.add(Bookmark("p1-2-s", "long", "Saved place", listOf("s-all", "s-1")))
+    store.add(Bookmark("h1", "long", "Saved place", listOf("s-all", "s-1")))
     show()
     openBookmarks()
     compose
