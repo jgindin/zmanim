@@ -296,7 +296,8 @@ instrumented tests against a physical phone that has the real app installed.
   Phase 2 (location), with the maintainer's decisions D1 to D7 in the design's section 8.
 - `docs/modernization/phase3/phase-3-design.md` and `phase-3-implementation.md`: the same for
   Phase 3 (the siddur: `:PrayerEngine`, the converter, the `sidur` reader), with decisions D1 to
-  D26 in the design's section 9.
+  D27 in the design's section 9. `reader-chrome-design.md` and `reader-chrome-implementation.md`
+  next to them cover the reader's top bar, drawer and bookmarks.
 
 ## Quick answers
 

@@ -227,10 +227,10 @@ The roadmap's sketch (`Prayer`/`PrayerSection`/`PrayerBlock`) is the starting po
   - **Default B:** a note is a small marker in the text, and tapping it opens a bottom sheet with the note (mockup: `.superpowers/brainstorm/170717-1796181603/content/footnotes.html`, option B; local and not committed).
   - **Setting A:** notes of kind `ACTION` appear inline as a quiet line at their place. The other kinds stay as markers.
 - **Table of contents:** a drawer listing the section tree, so the user can jump straight to any section, including headings inside a prayer (for example Ashre, the Amidah, Kedusha). With only Mincha it is short; its structure does not change as the siddur grows (D12).
-- **Bookmarks (D5):**
-  - the user can bookmark any unit (for example Ashre) and jump to it from the drawer;
+- **Bookmarks (D5, D27):**
+  - the user bookmarks a heading (for example Ashre) with the toggle beside it, and jumps to it from the drawer's Bookmarks view (`reader-chrome-design.md`);
   - bookmarks are stored on the phone, by permanent id, and included in Android's backup (proposed; no account and no sync);
-  - a bookmark whose unit has disappeared from a later export falls back to the nearest section that still exists, and says so.
+  - a bookmark whose heading has disappeared from a later export falls back to the nearest section that still exists, and says so.
 - **Settings,** in three tabs (the maintainer's choice, December 2026). The screen opens on **Appearance**: theme as four swatches, font as cards that each show a line of Hebrew and a line of English in that font, text size, and note style. A short sample of text drawn the way the reader draws it is pinned to the bottom of that tab, so each change can be seen as it is made. **Prayer** holds the custom, the wordings and location use; **Screen** holds keeping the screen on and focus mode. The settings are:
   - custom;
   - wording (D24): one entry per wording choice in the converted text, named by its prayer and blessing, showing each wording in Hebrew. The default is the printed wording. The choice's marker in the text opens the same choice in a bottom sheet, so it can be changed where it is read. A choice that later disappears from the text is ignored;
@@ -318,6 +318,7 @@ The maintainer will provide the siddur's English. In the book, it is on the faci
 | D24 | A footnote offering another wording ("Some say …", the fourth blessing of the Amidah), and an inline "(נ״א …)", become personal preferences. Only the chosen wording is shown; the default is the printed one. | 6.2, 6.4. |
 | D25 | "(לִבְרָכָה)" in the second blessing is the congregation's response during the repetition, shown as printed and marked as a response. | 6.2. |
 | D26 | Text whose only job the app already does is not shown: labels that only name a passage's condition, and instructions that only say where to go on a day the rules decide. A statement about one kind of day is shown only on that kind of day (December 2026). | 6.3. |
+| D27 | Bookmarks are on headings, saved and removed by a toggle beside each heading; a long press on a paragraph does not save one. The drawer's Bookmarks view lists them (`reader-chrome-design.md`, December 2026). | 6.4, 6.5. |
 
 ## 10. Open items for the builder
 
