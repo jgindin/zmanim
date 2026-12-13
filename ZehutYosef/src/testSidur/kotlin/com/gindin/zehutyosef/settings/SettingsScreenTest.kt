@@ -13,8 +13,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -27,6 +29,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
@@ -250,6 +253,19 @@ class SettingsScreenTest {
     compose.onNodeWithContentDescription(context.getString(R.string.settings_back)).performClick()
 
     assertEquals(1, left)
+  }
+
+  @Test
+  fun backButtonIsAStandardSizeIcon() {
+    compose.setContent { SettingsScreen(settings, emptyList()) {} }
+
+    compose
+      .onNodeWithContentDescription(
+        context.getString(R.string.settings_back),
+        useUnmergedTree = true,
+      )
+      .assertWidthIsEqualTo(24.dp)
+      .assertHeightIsEqualTo(24.dp)
   }
 
   @Test
