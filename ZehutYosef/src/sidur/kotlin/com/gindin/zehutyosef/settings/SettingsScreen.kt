@@ -35,6 +35,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
@@ -59,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -195,9 +198,8 @@ private fun SettingsTopBar(onBack: () -> Unit) {
     Modifier.fillMaxWidth().statusBarsPadding(),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    val backLabel = stringResource(R.string.settings_back)
-    TextButton(onClick = onBack) {
-      Text("←", Modifier.semantics { contentDescription = backLabel })
+    IconButton(onClick = onBack) {
+      Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.settings_back))
     }
     Text(
       stringResource(R.string.settings_title),

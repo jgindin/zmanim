@@ -9,3 +9,8 @@ Zmanim: Zmanim/src/main/assets/geoid/geoid.bin
   Geoid heights from EGM2008 by the US National Geospatial-Intelligence Agency (public domain), as
   gridded by GeographicLib (geographiclib.sourceforge.io) and sampled every degree for this app;
   see Zmanim/geoid/README.md.
+
+ZehutYosef: ZehutYosef/src/sidur/res/drawable/ic_*.xml
+  Icons from Material Symbols by Google (github.com/google/material-design-icons), licensed under
+  the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Converted from SVG to
+  Android vector drawables.
