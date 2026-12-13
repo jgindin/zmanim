@@ -78,5 +78,6 @@
   <string name="settings_wordings_summary" tools:ignore="MissingTranslation">Where the text has more than one wording, choose the one to show.</string>
   <!-- A wording choice in the list; %1$s is the title of the prayer it is in. -->
   <string name="settings_wording_in" tools:ignore="MissingTranslation">In %1$s</string>
+  <string name="settings_wording_left_out" tools:ignore="MissingTranslation">(left out)</string>
   <string name="settings_use_location_no_access" tools:ignore="MissingTranslation">Location access is off for this app, so the day changes at 19:00. Turn this on to allow it.</string>
 </resources>

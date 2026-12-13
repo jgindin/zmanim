@@ -9,6 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -43,12 +46,14 @@ import com.gindin.zehutyosef.reader.PrayerScreen
 import com.gindin.zehutyosef.reader.ReaderFont
 import com.gindin.zehutyosef.reader.ReaderStyle
 import com.gindin.zehutyosef.reader.ThemeChoice
+import com.gindin.zehutyosef.reader.appendRuns
 import com.gindin.zehutyosef.reader.choicesOf
 import com.gindin.zehutyosef.reader.chosenOptionId
 import com.gindin.zehutyosef.reader.sampleBook
 import com.gindin.zmanlib.calendar.HebrewCalendar
 import java.util.Calendar
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -114,6 +119,31 @@ class SettingsScreenTest {
     compose.onNodeWithTag(wordingOptionTag("ch1", "ch1-b")).assertIsSelected()
     assertEquals(mapOf("ch1" to "ch1-b"), settings.wordings.value)
     assertEquals("ch1-b", chosenOptionId(resolved(settings), "ch1"))
+  }
+
+  @Test
+  fun eachWordingIsShownInItsSentenceUnderItsSection() {
+    val entry = repo.choices().single()
+    // The sample's choice ends its paragraph, after a passage that differs between the customs.
+    val before = entry.context.before
+    assertEquals(setOf(Custom.RHODESLI, Custom.TURKISH), before.keys)
+    assertNotEquals(before[Custom.RHODESLI], before[Custom.TURKISH])
+    assertTrue(entry.context.after.isEmpty())
+    showSettings()
+    openTab(SettingsTab.PRAYER)
+    compose.onNodeWithTag(SETTINGS_LIST_TAG).performScrollToNode(hasTestTag(wordingTag("ch1")))
+    compose.onNodeWithText(entry.context.section!!).assertIsDisplayed()
+
+    for (custom in Custom.entries) {
+      settings.setCustom(custom)
+      compose.waitForIdle()
+      entry.choice.options.forEach { option ->
+        val wording = buildAnnotatedString { appendRuns(option.runs, Color.Gray) }.text
+        compose
+          .onNodeWithTag(wordingOptionTag("ch1", option.id))
+          .assertTextEquals("${before[custom]} $wording")
+      }
+    }
   }
 
   @Test

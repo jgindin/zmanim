@@ -68,15 +68,17 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gindin.prayerengine.model.Choice
+import com.gindin.prayerengine.model.ChoiceOption
 import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Note
 import com.gindin.prayerengine.model.NoteKind
@@ -121,6 +123,11 @@ private const val PERCENT = 100
 private const val SCALE_STEPS =
   ((MAX_TEXT_SCALE - MIN_TEXT_SCALE) * PERCENT / SCALE_STEP_PERCENT).toInt() - 1
 private const val FONT_SAMPLE_SP = 20f
+
+// A wording is read in its sentence, so it is set at about the reader's own size, not a label's.
+private const val WORDING_TEXT_SP = 20f
+private const val WORDING_LINE_HEIGHT = 1.5f
+private const val WORDING_SECTION_SP = 17f
 private val PREVIEW_HEIGHT = 112.dp
 
 /** The settings screen's tabs, in the order they show. */
@@ -228,33 +235,6 @@ private fun SectionTitle(@StringRes title: Int, trailing: String? = null) {
         style = MaterialTheme.typography.bodyMedium,
       )
     }
-  }
-}
-
-/** A row with a radio button, for one of the values of a setting. */
-@Composable
-private fun RadioRow(
-  selected: Boolean,
-  label: String,
-  modifier: Modifier = Modifier,
-  fontFamily: FontFamily? = null,
-  onClick: () -> Unit,
-) {
-  Row(
-    modifier
-      .fillMaxWidth()
-      .heightIn(min = 48.dp)
-      .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-      .padding(horizontal = 16.dp, vertical = 4.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    RadioButton(selected = selected, onClick = null)
-    Text(
-      label,
-      Modifier.padding(start = 16.dp),
-      fontFamily = fontFamily,
-      style = TextStyle(textDirection = TextDirection.Content),
-    )
   }
 }
 
@@ -597,29 +577,90 @@ private fun LazyListScope.wordingSection(
 private fun WordingChoice(settings: ReaderSettings, entry: BookChoice) {
   val wordings by settings.wordings.collectAsState()
   val style by settings.style.collectAsState()
-  val family = rememberFontFamily(style.font)
+  val custom by settings.custom.collectAsState()
   val choice: Choice = entry.choice
   val selected = wordings[choice.id] ?: choice.options.firstOrNull()?.id
-  val muted = MaterialTheme.colorScheme.onSurfaceVariant
-  Column(Modifier.fillMaxWidth().testTag(wordingTag(choice.id)).padding(top = 12.dp)) {
+  val colors = MaterialTheme.colorScheme
+  Column(
+    Modifier.fillMaxWidth()
+      .testTag(wordingTag(choice.id))
+      .padding(horizontal = 16.dp, vertical = 8.dp)
+  ) {
+    entry.context.section?.let {
+      Text(
+        it,
+        Modifier.fillMaxWidth(),
+        fontFamily = rememberFontFamily(style.font),
+        fontWeight = FontWeight.Bold,
+        fontSize = (WORDING_SECTION_SP * style.font.sizeFactor).sp,
+        style = TextStyle(textDirection = TextDirection.Content),
+      )
+    }
     Text(
       stringResource(R.string.settings_wording_in, entry.prayerTitle),
-      Modifier.padding(horizontal = 16.dp),
-      color = muted,
+      color = colors.onSurfaceVariant,
       style = MaterialTheme.typography.bodySmall,
     )
     choice.options.forEach { option ->
-      val text = buildAnnotatedString { appendRuns(option.runs, muted) }.text
-      RadioRow(
+      WordingCard(
+        entry.context.before[custom].orEmpty(),
+        option,
+        entry.context.after[custom].orEmpty(),
         option.id == selected,
-        text,
-        Modifier.testTag(wordingOptionTag(choice.id, option.id)),
-        family,
+        style.font,
+        Modifier.padding(top = 8.dp).testTag(wordingOptionTag(choice.id, option.id)),
       ) {
         settings.setWording(choice.id, option.id)
       }
     }
   }
+}
+
+/**
+ * One wording of a choice as a card: the words [before] and [after] the choice, in the reader's
+ * font at reading size, with the wording itself in bold and the accent color.
+ */
+@Composable
+private fun WordingCard(
+  before: String,
+  option: ChoiceOption,
+  after: String,
+  selected: Boolean,
+  font: ReaderFont,
+  modifier: Modifier,
+  onClick: () -> Unit,
+) {
+  val colors = MaterialTheme.colorScheme
+  val shape = RoundedCornerShape(12.dp)
+  val left = stringResource(R.string.settings_wording_left_out)
+  val text =
+    remember(before, option, after, colors) {
+      buildAnnotatedString {
+        if (before.isNotEmpty()) append("$before ")
+        val wording = buildAnnotatedString { appendRuns(option.runs, colors.onSurfaceVariant) }
+        withStyle(SpanStyle(color = colors.primary, fontWeight = FontWeight.Bold)) {
+          if (wording.isBlank()) append(left) else append(wording)
+        }
+        if (after.isNotEmpty()) append(" $after")
+      }
+    }
+  val size = WORDING_TEXT_SP * font.sizeFactor
+  Text(
+    text,
+    modifier
+      .fillMaxWidth()
+      .clip(shape)
+      .border(
+        if (selected) BorderStroke(2.dp, colors.primary) else BorderStroke(1.dp, colors.outline),
+        shape,
+      )
+      .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+      .padding(horizontal = 16.dp, vertical = 12.dp),
+    fontFamily = rememberFontFamily(font),
+    fontSize = size.sp,
+    lineHeight = (size * WORDING_LINE_HEIGHT).sp,
+    style = TextStyle(textDirection = TextDirection.Content),
+  )
 }
 
 @StringRes
