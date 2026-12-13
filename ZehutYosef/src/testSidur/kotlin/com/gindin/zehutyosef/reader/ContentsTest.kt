@@ -6,13 +6,16 @@ package com.gindin.zehutyosef.reader
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.gindin.prayerengine.model.Book
 import com.gindin.prayerengine.model.Heading
@@ -112,6 +115,16 @@ class ContentsTest {
       .performClick()
     compose.waitForIdle()
     inList("Invented part 3").assertIsDisplayed()
+  }
+
+  @Test
+  fun drawerTakesThreeQuartersOfTheWidth() {
+    show()
+    compose.onNodeWithContentDescription(contentsButton).performClick()
+    compose.waitForIdle()
+
+    // The screen is 411dp wide.
+    compose.onNodeWithTag(DRAWER_TAG).assertWidthIsEqualTo(308.25.dp)
   }
 
   @Test
