@@ -69,6 +69,12 @@ internal const val DRAWER_TAG = "contents-drawer"
 
 private const val INDENT_DP = 16
 
+/**
+ * How much of the screen's width the drawer takes. Material's own width (up to 360dp) nearly fills
+ * a phone and hides the text behind it; the sheet still keeps Material's minimum of 240dp.
+ */
+private const val DRAWER_WIDTH_FRACTION = 0.75f
+
 /** A section of the table of contents and how deep in the tree it is. */
 internal data class TocEntry(val section: Section, val depth: Int)
 
@@ -178,7 +184,9 @@ private fun ReaderContent(
   ModalNavigationDrawer(
     drawerState = drawerState,
     drawerContent = {
-      ModalDrawerSheet(modifier = Modifier.testTag(DRAWER_TAG)) { DrawerContent(state) }
+      ModalDrawerSheet(Modifier.fillMaxWidth(DRAWER_WIDTH_FRACTION).testTag(DRAWER_TAG)) {
+        DrawerContent(state)
+      }
     },
   ) {
     Column(Modifier.fillMaxSize()) {
