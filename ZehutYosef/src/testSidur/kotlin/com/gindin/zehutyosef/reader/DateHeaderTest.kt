@@ -28,7 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Choosing a date through the header's picker, and returning to today. */
+/** Choosing a date through the top bar's date, and returning to today in the calendar. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -52,7 +52,7 @@ class DateHeaderTest {
         DaySource.CHOSEN_DATE,
       )
     compose.setContent {
-      ReaderTheme(ThemeChoice.LIGHT) { DateHeader(day, chosenDate, { chosen += it }) }
+      ReaderTheme(ThemeChoice.LIGHT) { TopBarDate(day, chosenDate, { chosen += it }) }
     }
   }
 
@@ -83,13 +83,30 @@ class DateHeaderTest {
     assertEquals(emptyList<LocalDate?>(), chosen)
   }
 
+  private val today
+    get() = context.getString(com.gindin.zehutyosef.R.string.reader_today)
+
   @Test
-  fun todayClearsTheChosenDate() {
+  fun todayInTheCalendarClearsTheChosenDate() {
     show(LocalDate.of(2026, 12, 8))
-    compose
-      .onNodeWithText(context.getString(com.gindin.zehutyosef.R.string.reader_today))
-      .performClick()
+    compose.onNodeWithTag(DATE_HEADER_TAG).performClick()
+    compose.onNodeWithText(today).performClick()
+    compose.waitForIdle()
 
     assertEquals(listOf<LocalDate?>(null), chosen)
+  }
+
+  @Test
+  fun noTodayButtonOutsideTheCalendar() {
+    show(LocalDate.of(2026, 12, 8))
+    compose.onNodeWithText(today).assertDoesNotExist()
+  }
+
+  @Test
+  fun theCalendarOffersTodayOnlyForAChosenDate() {
+    show(null)
+    compose.onNodeWithTag(DATE_HEADER_TAG).performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText(today).assertDoesNotExist()
   }
 }

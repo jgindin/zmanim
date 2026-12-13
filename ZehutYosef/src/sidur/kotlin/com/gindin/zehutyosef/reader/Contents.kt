@@ -4,21 +4,26 @@
 
 package com.gindin.zehutyosef.reader
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -39,12 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Book
@@ -75,6 +82,12 @@ private const val INDENT_DP = 16
  */
 private const val DRAWER_WIDTH_FRACTION = 0.75f
 
+/**
+ * The most of the top bar's width the date takes. At the largest text sizes the date wraps rather
+ * than leave the title no room at all.
+ */
+private const val DATE_MAX_WIDTH_FRACTION = 0.6f
+
 /** A section of the table of contents and how deep in the tree it is. */
 internal data class TocEntry(val section: Section, val depth: Int)
 
@@ -96,7 +109,7 @@ internal fun headingEntries(blocks: List<Block>): List<Pair<Int, Heading>> =
  * paragraph at the top, saves a bookmark in [bookmarks]. A section or bookmark of another prayer
  * calls [onOpenPrayer] with the prayer id and the anchor id (a block id, or a bookmark's segment
  * id), since this screen shows one prayer; once the caller shows that prayer, the screen scrolls to
- * the place. A header shows [day]'s Hebrew date; [onChooseDate] hears the civil date picked
+ * the place. The top bar shows [day]'s Hebrew date; [onChooseDate] hears the civil date picked
  * ([chosenDate] is the one shown, null for today), or null for a return to today. With
  * [onOpenSettings], the top bar has a settings button. [choices] and [onPickWording] are the
  * prayer's changeable wordings and what to do when one is picked (see [PrayerScreen]).
@@ -195,8 +208,9 @@ private fun ReaderContent(
         onContents = state::openDrawer,
         onBookmark = state::saveTop,
         onSettings = onOpenSettings,
-      )
-      DateHeader(day, chosenDate, onChooseDate)
+      ) {
+        TopBarDate(day, chosenDate, onChooseDate)
+      }
       Box(Modifier.weight(1f)) {
         PrayerContent(prayer, style, listState, state::save, false, choices, onPickWording)
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -302,38 +316,55 @@ private class ReaderActions(
   }
 }
 
+/**
+ * The reader's top bar, in its own color: the menu button, [title], the bookmark and settings
+ * buttons, and [date] at the end. The title gives up its room first, so the date stays whole.
+ */
 @Composable
 private fun TopBar(
   title: String,
   onContents: () -> Unit,
   onBookmark: () -> Unit,
   onSettings: (() -> Unit)?,
+  date: @Composable () -> Unit,
 ) {
-  Row(
-    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding(),
-    verticalAlignment = Alignment.CenterVertically,
+  val colors = MaterialTheme.colorScheme
+  BoxWithConstraints(
+    Modifier.fillMaxWidth().background(colors.primaryContainer).statusBarsPadding()
   ) {
-    val contentsLabel = stringResource(R.string.reader_contents_button)
-    TextButton(onClick = onContents) {
-      Text("☰", Modifier.semantics { contentDescription = contentsLabel })
-    }
-    Text(
-      title,
-      Modifier.weight(1f),
-      fontWeight = FontWeight.Bold,
-      maxLines = 1,
-      style = TextStyle(textDirection = TextDirection.Content),
-    )
-    val addBookmarkLabel = stringResource(R.string.reader_add_bookmark)
-    TextButton(onClick = onBookmark) {
-      Text("☆", Modifier.semantics { contentDescription = addBookmarkLabel })
-    }
-    if (onSettings != null) {
-      val settingsLabel = stringResource(R.string.reader_settings_button)
-      TextButton(onClick = onSettings) {
-        Text("⚙", Modifier.semantics { contentDescription = settingsLabel })
+    val dateWidth = maxWidth * DATE_MAX_WIDTH_FRACTION
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      BarButton(R.drawable.ic_menu, stringResource(R.string.reader_contents_button), onContents)
+      Text(
+        title,
+        Modifier.weight(1f),
+        color = colors.onPrimaryContainer,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        style = TextStyle(textDirection = TextDirection.Content),
+      )
+      BarButton(
+        R.drawable.ic_bookmark_border,
+        stringResource(R.string.reader_add_bookmark),
+        onBookmark,
+      )
+      if (onSettings != null) {
+        BarButton(
+          R.drawable.ic_settings,
+          stringResource(R.string.reader_settings_button),
+          onSettings,
+        )
       }
+      Box(Modifier.widthIn(max = dateWidth)) { date() }
     }
+  }
+}
+
+@Composable
+private fun BarButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+  IconButton(onClick = onClick) {
+    Icon(painterResource(icon), label, tint = MaterialTheme.colorScheme.onPrimaryContainer)
   }
 }
 

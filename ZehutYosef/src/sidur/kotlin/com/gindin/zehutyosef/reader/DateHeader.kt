@@ -4,16 +4,10 @@
 
 package com.gindin.zehutyosef.reader
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gindin.zehutyosef.R
 import com.gindin.zehutyosef.day.LiturgicalDay
 import com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter
@@ -42,7 +37,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-/** The test tag of the date header's tappable date. */
+/** The test tag of the top bar's tappable date. */
 internal const val DATE_HEADER_TAG = "date-header"
 
 /**
@@ -66,71 +61,71 @@ internal fun dayDescription(day: LiturgicalDay): String? =
   day.date.getDescription().trim().takeIf { it.isNotEmpty() }
 
 /**
- * The Hebrew date whose rules the reader follows, with what is special about the day under it.
- * Tapping it opens a calendar to choose another day; [chosenDate] is the civil date chosen, or null
- * for today. A chosen date is outlined, and a "Today" button beside it calls [onChooseDate] with
- * null.
+ * The Hebrew date whose rules the reader follows, at the end of the top bar, with what is special
+ * about the day under it in smaller text. Tapping it opens a calendar to choose another day;
+ * [chosenDate] is the civil date chosen, or null for today. A chosen date is drawn in the theme's
+ * accent color, and the calendar then has a "Today" button, which calls [onChooseDate] with null.
  */
 @Composable
-internal fun DateHeader(
+internal fun TopBarDate(
   day: LiturgicalDay,
   chosenDate: LocalDate?,
   onChooseDate: (LocalDate?) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   var picking by remember { mutableStateOf(false) }
   val colors = MaterialTheme.colorScheme
   val chooseLabel = stringResource(R.string.reader_choose_date)
   val chosenLabel = stringResource(R.string.reader_date_chosen)
-  Row(
-    Modifier.fillMaxWidth().background(colors.background).padding(horizontal = 12.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.Center,
-  ) {
-    val shape = RoundedCornerShape(8.dp)
-    val outline =
-      if (chosenDate != null) Modifier.border(BorderStroke(1.dp, colors.primary), shape)
-      else Modifier
-    val description = dayDescription(day)
-    Column(
-      Modifier.then(outline)
-        .clickable { picking = true }
-        .padding(horizontal = 12.dp, vertical = 8.dp)
-        .semantics(mergeDescendants = true) {
-          contentDescription = chooseLabel
-          if (chosenDate != null) stateDescription = chosenLabel
-        }
-        .testTag(DATE_HEADER_TAG),
-      horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-      Text(
-        hebrewDateText(day),
-        color = colors.onBackground,
-        style = MaterialTheme.typography.titleMedium,
-      )
-      if (description != null) {
-        Text(
-          description,
-          color = colors.onSurfaceVariant,
-          style = MaterialTheme.typography.bodySmall,
-        )
+  val description = dayDescription(day)
+  // Too long for their room at the largest text sizes, the lines wrap and stay whole.
+  Column(
+    modifier
+      .clickable { picking = true }
+      .padding(horizontal = 12.dp, vertical = 4.dp)
+      .semantics(mergeDescendants = true) {
+        contentDescription = chooseLabel
+        if (chosenDate != null) stateDescription = chosenLabel
       }
-    }
-    if (chosenDate != null) {
-      TextButton(onClick = { onChooseDate(null) }) { Text(stringResource(R.string.reader_today)) }
+      .testTag(DATE_HEADER_TAG),
+    horizontalAlignment = Alignment.End,
+  ) {
+    Text(
+      hebrewDateText(day),
+      color = if (chosenDate != null) colors.tertiary else colors.onPrimaryContainer,
+      fontSize = DATE_SP.sp,
+    )
+    if (description != null) {
+      Text(
+        description,
+        color = if (chosenDate != null) colors.tertiary else colors.onPrimaryContainer,
+        fontSize = DESCRIPTION_SP.sp,
+      )
     }
   }
   if (picking) {
-    DatePickerSheet(chosenDate ?: LocalDate.now(), { picking = false }) {
+    val today =
+      if (chosenDate != null)
+        ({
+          picking = false
+          onChooseDate(null)
+        })
+      else null
+    DatePickerSheet(chosenDate ?: LocalDate.now(), today, { picking = false }) {
       picking = false
       onChooseDate(it)
     }
   }
 }
 
+private const val DATE_SP = 14
+private const val DESCRIPTION_SP = 12
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DatePickerSheet(
   initial: LocalDate,
+  onToday: (() -> Unit)?,
   onDismiss: () -> Unit,
   onPicked: (LocalDate) -> Unit,
 ) {
@@ -146,7 +141,12 @@ private fun DatePickerSheet(
       }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+      Row {
+        if (onToday != null) {
+          TextButton(onClick = onToday) { Text(stringResource(R.string.reader_today)) }
+        }
+        TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+      }
     },
   ) {
     DatePicker(state)
