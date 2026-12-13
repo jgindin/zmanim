@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
@@ -127,7 +128,6 @@ class AccessibilityTest {
     listOf(
         R.string.reader_contents_button,
         R.string.reader_add_bookmark,
-        R.string.reader_settings_button,
       )
       .map(::string)
       .forEach { label ->
@@ -143,6 +143,8 @@ class AccessibilityTest {
     showReader()
     compose.onNodeWithContentDescription(string(R.string.reader_add_bookmark)).performClick()
     compose.onNodeWithContentDescription(string(R.string.reader_contents_button)).performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText(string(R.string.reader_bookmarks)).performClick()
     compose.waitForIdle()
     val remove =
       compose.onNode(

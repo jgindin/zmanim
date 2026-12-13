@@ -83,7 +83,6 @@ class LargestTextTest {
     listOf(
         R.string.reader_contents_button,
         R.string.reader_add_bookmark,
-        R.string.reader_settings_button,
       )
       .forEach { compose.onNodeWithContentDescription(activity.getString(it)).assertIsDisplayed() }
 

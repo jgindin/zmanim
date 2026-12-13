@@ -5,6 +5,7 @@
 package com.gindin.zehutyosef.reader
 
 import android.content.Context
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,11 +14,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -43,6 +46,7 @@ import com.gindin.zehutyosef.day.DaySource
 import com.gindin.zehutyosef.day.LiturgicalDay
 import com.gindin.zmanlib.calendar.HebrewCalendar
 import java.util.Calendar
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -96,7 +100,7 @@ internal val longBook =
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
 class ContentsTest {
-  @get:Rule val compose = createComposeRule()
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
   private val opened = mutableListOf<Pair<String, String?>>()
 
@@ -185,7 +189,12 @@ class ContentsTest {
     compose.onNodeWithTag(DATE_HEADER_TAG).assertWidthIsEqualTo(short)
     // The title keeps some room, if only for its ellipsis.
     val titleWidth =
-      compose.onNodeWithText("Invented title", substring = true).getUnclippedBoundsInRoot().width
+      compose
+        .onNode(
+          hasText("Invented title", substring = true) and !hasAnyAncestor(hasTestTag(DRAWER_TAG))
+        )
+        .getUnclippedBoundsInRoot()
+        .width
     assertTrue("the title has no room", titleWidth > 0.dp)
     for (line in listOf(hebrewDateText(day), dayDescription(day)!!)) {
       val layouts = mutableListOf<TextLayoutResult>()
@@ -214,41 +223,179 @@ class ContentsTest {
     compose.onNodeWithTag(DRAWER_TAG).assertWidthIsEqualTo(308.25.dp)
   }
 
-  @Test
-  fun drawerListsSectionsAsATree() {
-    show()
+  private fun inDrawer(text: String) =
+    compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(DRAWER_TAG)))
+
+  private fun openDrawer() {
     compose.onNodeWithContentDescription(contentsButton).performClick()
-    compose
-      .onNode(
-        hasText(string(R.string.reader_contents_title)) and hasAnyAncestor(hasTestTag(DRAWER_TAG))
-      )
-      .assertIsDisplayed()
-    compose.onNodeWithText("Invented book").assertIsDisplayed()
-    compose.onNodeWithText("Invented chapter one").assertIsDisplayed()
+    compose.waitForIdle()
+  }
+
+  private fun tap(text: String) {
+    inDrawer(text).performClick()
+    compose.waitForIdle()
   }
 
   @Test
-  fun drawerNamesTheHeadingsOfThisPrayer() {
+  fun firstViewHasBookmarksAllPrayersAndThisPrayersHeadings() {
     show()
-    compose.onNodeWithContentDescription(contentsButton).performClick()
-    compose.onNodeWithText(string(R.string.reader_in_this_prayer)).assertIsDisplayed()
+    openDrawer()
+    inDrawer(string(R.string.reader_bookmarks)).assertIsDisplayed()
+    inDrawer(string(R.string.reader_all_prayers)).assertIsDisplayed()
+    inDrawer("Long prayer").assertIsDisplayed()
+    inDrawer("Invented part 1").assertIsDisplayed()
+    inDrawer("Invented book").assertDoesNotExist()
+  }
+
+  @Test
+  fun allPrayersDrillsIntoTheSections() {
+    show()
+    openDrawer()
+    tap(string(R.string.reader_all_prayers))
+    inDrawer("Invented book").assertIsDisplayed()
+    inDrawer("Invented chapter one").assertDoesNotExist()
+    inDrawer("Invented part 1").assertDoesNotExist()
+    tap("Invented book")
+    inDrawer("Invented chapter one").assertIsDisplayed()
+    tap("Invented other prayer")
+    assertEquals(listOf("away" to null), opened)
+  }
+
+  @Test
+  fun headingRowsAreCompact() {
+    show()
+    openDrawer()
+    val tops = (1..3).map { inDrawer("Invented part $it").getBoundsInRoot().top }
+    assertEquals(listOf(HEADING_ROW, HEADING_ROW), tops.zipWithNext { a, b -> b - a })
+  }
+
+  @Test
+  fun thisWholePrayerShowsItsContentsInTheDrawer() {
+    show()
+    openDrawer()
+    tap(string(R.string.reader_all_prayers))
+    tap("Invented book")
+    tap("Invented chapter one")
+    inDrawer(string(R.string.reader_all_prayers)).assertIsDisplayed()
+    inDrawer("Invented part 3").assertIsDisplayed()
+    assertEquals(emptyList<Pair<String, String?>>(), opened)
+  }
+
+  @Test
+  fun anotherWholePrayerOpensAtItsStartWithItsContentsInTheDrawer() {
+    val away = longPrayer.copy(id = "away", title = "Invented away prayer")
+    var shown by mutableStateOf(longPrayer)
+    compose.setContent {
+      ReaderScreen(
+        book = longBook,
+        prayer = shown,
+        style = ReaderStyle(theme = ThemeChoice.LIGHT),
+        bookmarks =
+          BookmarkStore(
+            ApplicationProvider.getApplicationContext<Context>()
+              .getSharedPreferences(BOOKMARKS_FILE, Context.MODE_PRIVATE)
+          ),
+        onOpenPrayer = { id, _ -> if (id == "away") shown = away },
+        day = SAMPLE_DAY,
+      )
+    }
+    openDrawer()
+    tap("Invented part 3")
+    inList("Invented part 1").assertDoesNotExist()
+    openDrawer()
+    tap(string(R.string.reader_all_prayers))
+    tap("Invented book")
+    tap("Invented other prayer")
+    inDrawer("Invented away prayer").assertIsDisplayed()
+    inDrawer(string(R.string.reader_all_prayers)).assertIsDisplayed()
+    inList("Invented part 1").assertIsDisplayed()
   }
 
   @Test
   fun sectionWithAnAnchorInThisPrayerScrolls() {
     show()
-    compose.onNodeWithContentDescription(contentsButton).performClick()
-    compose.onNodeWithText("Invented chapter three").performClick()
-    compose.waitForIdle()
+    openDrawer()
+    tap(string(R.string.reader_all_prayers))
+    tap("Invented book")
+    tap("Invented chapter three")
     inList("Invented part 3").assertIsDisplayed()
   }
 
   @Test
-  fun sectionOfAnotherPrayerAsksToOpenIt() {
+  fun backGoesUpOneView() {
     show()
-    compose.onNodeWithContentDescription(contentsButton).performClick()
-    compose.onNodeWithText("Invented other prayer").performClick()
+    openDrawer()
+    tap(string(R.string.reader_all_prayers))
+    tap("Invented book")
+    repeat(2) {
+      compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+      compose.waitForIdle()
+    }
+    inDrawer(string(R.string.reader_all_prayers)).assertIsDisplayed()
+    inDrawer("Invented part 1").assertIsDisplayed()
+  }
+
+  @Test
+  fun theBackArrowGoesUpOneView() {
+    show()
+    openDrawer()
+    tap(string(R.string.reader_all_prayers))
+    compose
+      .onNode(
+        hasContentDescription(string(R.string.reader_drawer_back)) and
+          hasAnyAncestor(hasTestTag(DRAWER_TAG))
+      )
+      .performClick()
     compose.waitForIdle()
-    org.junit.Assert.assertEquals(listOf("away" to null), opened)
+    inDrawer("Invented part 1").assertIsDisplayed()
+  }
+
+  @Test
+  fun reopeningTheDrawerShowsTheFirstView() {
+    show()
+    openDrawer()
+    tap(string(R.string.reader_all_prayers))
+    tap("Invented book")
+    // A section in this prayer scrolls to it and closes the drawer.
+    tap("Invented chapter three")
+    openDrawer()
+    inDrawer("Invented part 1").assertIsDisplayed()
+    inDrawer("Invented chapter three").assertDoesNotExist()
+  }
+
+  @Test
+  fun settingsIsAtTheBottomOfEveryView() {
+    var settings = 0
+    val prefs =
+      ApplicationProvider.getApplicationContext<Context>()
+        .getSharedPreferences(BOOKMARKS_FILE, Context.MODE_PRIVATE)
+    compose.setContent {
+      ReaderScreen(
+        book = longBook,
+        prayer = longPrayer,
+        style = ReaderStyle(theme = ThemeChoice.LIGHT),
+        bookmarks = BookmarkStore(prefs),
+        onOpenPrayer = { _, _ -> },
+        day = SAMPLE_DAY,
+        onOpenSettings = { settings++ },
+      )
+    }
+    // Only the drawer has a settings control.
+    compose
+      .onNodeWithContentDescription(string(R.string.reader_settings_button))
+      .assertDoesNotExist()
+    for (view in listOf(null, R.string.reader_all_prayers, R.string.reader_bookmarks)) {
+      openDrawer()
+      if (view != null) tap(string(view))
+      val drawer = compose.onNodeWithTag(DRAWER_TAG).getUnclippedBoundsInRoot()
+      val row = inDrawer(string(R.string.reader_settings_button))
+      // Pinned to the bottom; Robolectric gives the navigation bar no inset.
+      assertTrue(drawer.bottom - row.getUnclippedBoundsInRoot().bottom < 1.dp)
+      row.performClick()
+      compose.waitForIdle()
+    }
+    assertEquals(3, settings)
   }
 }
+
+private val HEADING_ROW = 40.dp

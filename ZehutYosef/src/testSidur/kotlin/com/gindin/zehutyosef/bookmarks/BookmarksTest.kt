@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.gindin.zehutyosef.R
 import com.gindin.zehutyosef.reader.DRAWER_TAG
@@ -29,6 +31,7 @@ import com.gindin.zehutyosef.reader.ThemeChoice
 import com.gindin.zehutyosef.reader.longBook
 import com.gindin.zehutyosef.reader.longPrayer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -71,6 +74,16 @@ class BookmarksTest {
   private fun openDrawer() =
     compose.onNodeWithContentDescription(string(R.string.reader_contents_button)).performClick()
 
+  private fun inDrawer(text: String) =
+    compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(DRAWER_TAG)))
+
+  private fun openBookmarks() {
+    openDrawer()
+    compose.waitForIdle()
+    inDrawer(string(R.string.reader_bookmarks)).performClick()
+    compose.waitForIdle()
+  }
+
   @Test
   fun longPressAddsBookmarkLabelledByNearestHeading() {
     show()
@@ -98,7 +111,7 @@ class BookmarksTest {
   fun bookmarkJumps() {
     store.add(Bookmark("p3-15-s", "long", "Saved place", listOf("s-all", "s-3")))
     show()
-    openDrawer()
+    openBookmarks()
     compose.onNode(hasText("Saved place") and hasAnyAncestor(hasTestTag(DRAWER_TAG))).performClick()
     compose.waitForIdle()
     inList("Invented line 3.15").assertIsDisplayed()
@@ -123,7 +136,7 @@ class BookmarksTest {
         day = SAMPLE_DAY,
       )
     }
-    openDrawer()
+    openBookmarks()
     compose.onNode(hasText("Saved place") and hasAnyAncestor(hasTestTag(DRAWER_TAG))).performClick()
     compose.waitForIdle()
 
@@ -132,18 +145,72 @@ class BookmarksTest {
   }
 
   @Test
-  fun drawerListsBookmarksUnderATitle() {
+  fun bookmarksViewListsLabelAndPrayer() {
     store.add(Bookmark("p1-2-s", "long", "Saved place", listOf("s-all", "s-1")))
     show()
+    openBookmarks()
+    // The prayer is named by its section in the book.
+    compose
+      .onNode(
+        hasText("Saved place") and
+          hasText("Invented chapter one") and
+          hasAnyAncestor(hasTestTag(DRAWER_TAG))
+      )
+      .assertIsDisplayed()
+  }
+
+  @Test
+  fun aHebrewLabelLinesUpOnTheRight() {
+    // An invented Hebrew label: right to left, it starts at the row's right, by the remove button.
+    store.add(Bookmark("p1-2-s", "long", "בדיקה", listOf("s-all", "s-1")))
+    show()
+    openBookmarks()
+    val label =
+      compose
+        .onNode(
+          hasText("בדיקה") and hasAnyAncestor(hasTestTag(DRAWER_TAG)),
+          useUnmergedTree = true,
+        )
+        .getUnclippedBoundsInRoot()
+    val remove =
+      compose
+        .onNodeWithContentDescription(string(R.string.reader_remove_bookmark, "בדיקה"))
+        .getUnclippedBoundsInRoot()
+    // The button's own padding, to its minimum touch size, can sit between them.
+    assertTrue(
+      "label ends at ${label.right}, button at ${remove.left}",
+      label.right >= remove.left - BUTTON_PADDING,
+    )
+  }
+
+  @Test
+  fun bookmarksViewSaysHowToAddOne() {
+    show()
+    openBookmarks()
+    inDrawer(string(R.string.reader_no_bookmarks)).assertIsDisplayed()
+  }
+
+  @Test
+  fun bookmarksRowCountsThem() {
+    store.add(Bookmark("p1-2-s", "long", "Saved place", listOf("s-all", "s-1")))
+    store.add(Bookmark("p3-15-s", "long", "Other place", listOf("s-all", "s-3")))
+    show()
     openDrawer()
-    compose.onNodeWithText(string(R.string.reader_bookmarks)).assertIsDisplayed()
+    compose.waitForIdle()
+    compose
+      .onNode(
+        hasText(string(R.string.reader_bookmarks)) and
+          hasText("2") and
+          hasAnyAncestor(hasTestTag(DRAWER_TAG))
+      )
+      .assertIsDisplayed()
   }
 
   @Test
   fun missingBookmarkFallsBack() {
     store.add(Bookmark("gone-s", "long", "Vanished", listOf("s-all", "s-3")))
     show()
-    openDrawer()
+    openBookmarks()
     compose.onNode(hasText("Vanished") and hasAnyAncestor(hasTestTag(DRAWER_TAG))).performClick()
     compose.waitForIdle()
     compose
@@ -156,11 +223,15 @@ class BookmarksTest {
   fun removingABookmarkDeletesIt() {
     store.add(Bookmark("p1-2-s", "long", "Saved place", listOf("s-all", "s-1")))
     show()
-    openDrawer()
+    openBookmarks()
     compose
       .onNodeWithContentDescription(string(R.string.reader_remove_bookmark, "Saved place"))
       .performClick()
     compose.waitForIdle()
     assertEquals(emptyList<Bookmark>(), store.all())
+  }
+
+  private companion object {
+    val BUTTON_PADDING = 8.dp
   }
 }

@@ -13,9 +13,10 @@
   <string name="reader_note_marker_description" tools:ignore="MissingTranslation">Note: %1$s</string>
   <string name="reader_contents_button" tools:ignore="MissingTranslation">Contents</string>
   <string name="reader_add_bookmark" tools:ignore="MissingTranslation">Add bookmark</string>
-  <string name="reader_contents_title" tools:ignore="MissingTranslation">Contents</string>
-  <string name="reader_in_this_prayer" tools:ignore="MissingTranslation">In this prayer</string>
   <string name="reader_bookmarks" tools:ignore="MissingTranslation">Bookmarks</string>
+  <string name="reader_all_prayers" tools:ignore="MissingTranslation">All prayers</string>
+  <string name="reader_drawer_back" tools:ignore="MissingTranslation">Back</string>
+  <string name="reader_no_bookmarks" tools:ignore="MissingTranslation">Tap the bookmark icon beside a heading to save it here.</string>
   <!-- Said by a screen reader for a bookmark's remove button; %1$s is the bookmark's label. -->
   <string name="reader_remove_bookmark" tools:ignore="MissingTranslation">Remove bookmark %1$s</string>
   <!-- Shown after a bookmark is saved; %1$s is the bookmark's label. -->

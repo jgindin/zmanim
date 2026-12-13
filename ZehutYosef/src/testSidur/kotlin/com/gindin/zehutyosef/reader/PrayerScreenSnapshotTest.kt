@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -17,6 +18,7 @@ import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.resolve
 import com.gindin.prayerengine.rules.ZmanLibRules
 import com.gindin.zehutyosef.R
+import com.gindin.zehutyosef.bookmarks.Bookmark
 import com.gindin.zehutyosef.bookmarks.BookmarkStore
 import com.gindin.zehutyosef.day.DaySource
 import com.gindin.zehutyosef.day.LiturgicalDay
@@ -130,6 +132,55 @@ class PrayerScreenSnapshotTest {
     }
     compose.onRoot().captureRoboImage(path)
   }
+
+  /** The reader with one bookmark and a settings row, its drawer open on [view] (null: first). */
+  private fun captureDrawer(theme: ThemeChoice, view: Int?, path: String) {
+    val date = HebrewCalendar.getForDate(2026, Calendar.NOVEMBER, 17)
+    val prefs = context.getSharedPreferences("snapshot-drawer", Context.MODE_PRIVATE)
+    val store = BookmarkStore(prefs)
+    prefs.edit().clear().commit()
+    store.add(Bookmark("h2-saved", "mincha", "Sample part one", listOf("s-sample", "s-part")))
+    compose.setContent {
+      ReaderScreen(
+        book = sampleBook().book(),
+        prayer = prayer.resolve(ZmanLibRules(date, Service.MINCHA), Custom.RHODESLI),
+        style = ReaderStyle(theme = theme),
+        bookmarks = store,
+        onOpenPrayer = { _, _ -> },
+        day = LiturgicalDay(date, Service.MINCHA, DaySource.CHOSEN_DATE),
+        onOpenSettings = {},
+      )
+    }
+    compose
+      .onNodeWithContentDescription(context.getString(R.string.reader_contents_button))
+      .performClick()
+    compose.waitForIdle()
+    if (view != null) {
+      compose.onNodeWithText(context.getString(view)).performClick()
+      compose.waitForIdle()
+    }
+    compose.onRoot().captureRoboImage(path)
+  }
+
+  @Test
+  fun drawerFirstView() =
+    captureDrawer(ThemeChoice.LIGHT, null, "screenshots/reader-drawer-first-view.png")
+
+  @Test
+  fun drawerBookmarksDark() =
+    captureDrawer(
+      ThemeChoice.DARK,
+      R.string.reader_bookmarks,
+      "screenshots/reader-drawer-bookmarks-dark.png",
+    )
+
+  @Test
+  fun drawerAllPrayersSepia() =
+    captureDrawer(
+      ThemeChoice.SEPIA,
+      R.string.reader_all_prayers,
+      "screenshots/reader-drawer-all-prayers-sepia.png",
+    )
 
   // 10 Tevet 5787 is a public fast, so the sample's fast-day passage shows.
   @Test
