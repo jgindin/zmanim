@@ -6,7 +6,10 @@ package com.gindin.zehutyosef.reader
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The Material color scheme the reader builds for each theme. */
@@ -40,9 +43,32 @@ class UT_ReaderColorScheme {
 
   @Test fun sepiaIsTheSepiaPalette() = check(readerColorScheme(ThemeChoice.SEPIA, true), sepia)
 
+  /** The WCAG contrast ratio of [a] on [b]. */
+  private fun contrast(a: Color, b: Color): Float {
+    val (lighter, darker) = listOf(a.luminance(), b.luminance()).sortedDescending()
+    return (lighter + 0.05f) / (darker + 0.05f)
+  }
+
+  @Test
+  fun barContrastsWithThePageAndCarriesItsText() {
+    val schemes =
+      ThemeChoice.entries.flatMap { theme ->
+        listOf(readerColorScheme(theme, false), readerColorScheme(theme, true))
+      }
+    for (scheme in schemes) {
+      val bar = scheme.primaryContainer
+      assertNotEquals(scheme.background, bar)
+      for (color in listOf(scheme.onPrimaryContainer, scheme.tertiary)) {
+        assertTrue("$color on $bar", contrast(color, bar) >= MIN_CONTRAST)
+      }
+    }
+  }
+
   @Test
   fun systemFollowsTheSystemSetting() {
     check(readerColorScheme(ThemeChoice.SYSTEM, false), light)
     check(readerColorScheme(ThemeChoice.SYSTEM, true), dark)
   }
 }
+
+private const val MIN_CONTRAST = 4.5f

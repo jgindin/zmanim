@@ -70,19 +70,48 @@ internal fun rememberFontFamily(font: ReaderFont): FontFamily {
 }
 
 /**
- * The three colors the reader paints with; every theme's Material color scheme is built from one.
+ * The colors the reader paints with; every theme's Material color scheme is built from one. [bar]
+ * is the top bar's background, set apart from the page, and [accent] marks a date other than today.
  */
-private data class Palette(val background: Color, val text: Color, val muted: Color)
+private data class Palette(
+  val background: Color,
+  val text: Color,
+  val muted: Color,
+  val bar: Color,
+  val accent: Color,
+)
 
-private val LightPalette = Palette(Color(0xFFFFFFFF), Color(0xFF1B1B1B), Color(0xFF666666))
-private val DarkPalette = Palette(Color(0xFF303030), Color(0xFFE6E6E6), Color(0xFFA0A0A0))
-private val SepiaPalette = Palette(Color(0xFFF4ECD8), Color(0xFF3B2F1E), Color(0xFF7A6A52))
+private val LightPalette =
+  Palette(
+    Color(0xFFFFFFFF),
+    Color(0xFF1B1B1B),
+    Color(0xFF666666),
+    Color(0xFFE8E8E8),
+    Color(0xFF1A56A8),
+  )
+private val DarkPalette =
+  Palette(
+    Color(0xFF303030),
+    Color(0xFFE6E6E6),
+    Color(0xFFA0A0A0),
+    Color(0xFF404040),
+    Color(0xFF9CC3F5),
+  )
+private val SepiaPalette =
+  Palette(
+    Color(0xFFF4ECD8),
+    Color(0xFF3B2F1E),
+    Color(0xFF7A6A52),
+    Color(0xFFE6DABF),
+    Color(0xFF8A4B14),
+  )
 
 /**
  * The Material color scheme for [theme]; [systemDark] settles [ThemeChoice.SYSTEM]. The palette's
  * background is every surface role, including the containers that bottom sheets and drawers draw
  * with, so those match the page behind them. Its text is the primary and inverse-surface color, so
- * text buttons and snackbars use reader colors. Sepia is a light scheme.
+ * text buttons and snackbars use reader colors. The bar is the primary container, with the text on
+ * it, and the accent is the tertiary color. Sepia is a light scheme.
  */
 fun readerColorScheme(theme: ThemeChoice, systemDark: Boolean): ColorScheme =
   when (theme) {
@@ -106,6 +135,9 @@ private fun Palette.toScheme(dark: Boolean): ColorScheme {
     inverseSurface = text,
     inverseOnSurface = background,
     inversePrimary = muted,
+    primaryContainer = bar,
+    onPrimaryContainer = text,
+    tertiary = accent,
     surfaceContainerLowest = background,
     surfaceContainerLow = background,
     surfaceContainer = background,
