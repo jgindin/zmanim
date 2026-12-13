@@ -10,8 +10,6 @@
   <string name="font_taamey_david">Taamey David</string>
   <string name="font_taamey_frank">Taamey Frank</string>
 
-  <string name="navigation_drawer_open">Open navigation drawer</string>
-  <string name="navigation_drawer_close">Close navigation drawer</string>
 
   <string name="action_about">About...</string>
   <string name="action_settings">Settings</string>
