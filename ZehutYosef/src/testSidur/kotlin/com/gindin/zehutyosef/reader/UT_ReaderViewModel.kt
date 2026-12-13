@@ -4,7 +4,6 @@
 
 package com.gindin.zehutyosef.reader
 
-import androidx.test.core.app.ApplicationProvider
 import com.gindin.prayerengine.model.Paragraph
 import com.gindin.prayerengine.model.Prayer
 import com.gindin.zehutyosef.day.DaySource
@@ -50,8 +49,7 @@ import org.robolectric.annotation.Config
 class UT_ReaderViewModel {
   private val newYork = ZoneId.of("America/New_York")
   private val dispatcher = UnconfinedTestDispatcher()
-  private val repository =
-    BookRepository(ApplicationProvider.getApplicationContext<android.content.Context>().assets)
+  private val repository = sampleBook()
 
   // 10 Tevet, a public fast, and an ordinary Tuesday (8 December 2026) that is not one.
   private val fastDay: LocalDate =
@@ -191,7 +189,6 @@ class UT_ReaderViewModel {
   @Test
   fun refreshLeavesAChosenDateAlone() = runTest {
     val clock = MovingClock(ZonedDateTime.of(ordinaryTuesday, LocalTime.of(12, 0), newYork))
-    val real = ApplicationProvider.getApplicationContext<android.content.Context>().assets
     var reads = 0
     val vm =
       viewModel(
@@ -199,7 +196,7 @@ class UT_ReaderViewModel {
         repo =
           BookRepository { path ->
             reads++
-            real.open(path).bufferedReader().readText()
+            sampleBookText(path)
           },
       )
     vm.chooseDate(ordinaryTuesday)
@@ -236,13 +233,12 @@ class UT_ReaderViewModel {
   @Test
   fun unreadablePrayerKeepsWhatIsShown() = runTest {
     var broken = false
-    val real = ApplicationProvider.getApplicationContext<android.content.Context>().assets
     val vm =
       viewModel(
         repo =
           BookRepository { path ->
             if (broken && path.endsWith("mincha.json")) error("damaged")
-            real.open(path).bufferedReader().readText()
+            sampleBookText(path)
           }
       )
     val before = vm.state.value!!

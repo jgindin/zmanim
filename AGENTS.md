@@ -57,9 +57,11 @@ Release variants are minified with R8 (see "Release builds"):
 `zehutyosef.textDir` (a Gradle property, for example in `~/.gradle/gradle.properties`) points at a
 checkout of the private repository that holds the real siddur; its `generated/` directory supplies
 the `sidur` flavor's `book/*.json` assets. Without it the flavor bundles the invented sample in
-`ZehutYosef/sample-book/`, which is fine for debug builds and tests; `checkSiddurTextSource` fails a
-`sidur` `release` build that lacks it, so a sidur release needs it (`releaseCheck`, which is never
-shipped, uses the sample like debug).
+`ZehutYosef/sample-book/`, which is fine for debug builds; `checkSiddurTextSource` fails a `sidur`
+`release` build that lacks it, so a sidur release needs it (`releaseCheck`, which is never shipped,
+bundles whichever book the property selects, like debug). The unit and screenshot tests always read
+the sample from `sample-book/` (`sampleBook()` in `testSidur`), never the app's assets: their
+screenshots are committed here, and the real text must never be.
 
 The build needs a `local.properties` with `sdk.dir=` (not committed). The Gradle daemon runs with a
 4 GB heap (`gradle.properties`); stop it when you are done on a small machine: `./gradlew --stop`.

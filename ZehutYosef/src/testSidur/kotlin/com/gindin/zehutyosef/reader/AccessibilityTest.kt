@@ -56,7 +56,7 @@ class AccessibilityTest {
   private val context: Context
     get() = ApplicationProvider.getApplicationContext()
 
-  private val repo by lazy { BookRepository(context.assets) }
+  private val repo by lazy { sampleBook() }
   private val raw by lazy { repo.prayer("mincha") }
 
   private fun string(id: Int) = context.getString(id)

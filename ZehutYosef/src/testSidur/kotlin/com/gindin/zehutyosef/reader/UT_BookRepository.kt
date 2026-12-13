@@ -15,15 +15,24 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class UT_BookRepository {
-  private val repository =
-    BookRepository(ApplicationProvider.getApplicationContext<android.content.Context>().assets)
+
+  /**
+   * Reads the book the app bundles. That is the real siddur when `zehutyosef.textDir` is set, so
+   * this asserts only what any book has, never its text.
+   */
+  @Test
+  fun readsTheBundledBook() {
+    val repository =
+      BookRepository(ApplicationProvider.getApplicationContext<android.content.Context>().assets)
+
+    assertTrue(repository.book().sections.isNotEmpty())
+    assertEquals("mincha", repository.prayer("mincha").id)
+  }
 
   @Test
-  fun loadsSampleBook() {
-    val book = repository.book()
-    assertTrue(book.sections.isNotEmpty())
+  fun readsTheSampleBook() {
+    val prayer = sampleBook().prayer("mincha")
 
-    val prayer = repository.prayer("mincha")
     assertEquals("mincha", prayer.id)
     assertEquals("Sample prayer", prayer.title)
     assertTrue(prayer.blocks.isNotEmpty())

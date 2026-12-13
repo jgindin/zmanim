@@ -56,8 +56,9 @@ abstract class StageBookTask @Inject constructor(private val files: FileSystemOp
  * `checkSiddurTextSource` stops it before its assets are merged, so the packaging fails. It is not
  * tied to the earlier steps, because `checkR8KeptNames` and `checkNewApi` build the release variant
  * only to inspect R8's output and lint, and never package the assets. The debug and `releaseCheck`
- * builds (debug-signed, never shipped; CI runs the latter without the private text) use the sample,
- * as does the other flavor.
+ * builds (debug-signed, never shipped; CI runs the latter without the private text) bundle
+ * whichever book the property selects. The unit and screenshot tests read the sample from
+ * `sample-book/` directly, so they and their committed screenshots never see the real text.
  */
 fun Project.zmanimSiddurBook() {
   val textDir = providers.gradleProperty(TEXT_DIR_PROPERTY)
