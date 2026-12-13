@@ -23,12 +23,21 @@ class BookRepository(private val read: (path: String) -> String) {
 
   fun prayer(id: String): Prayer = BookJson.decodePrayer(read("book/$id.json"))
 
-  /** Every choice in the book, each once, in reading order. */
+  /** Every choice in the book, each once, in reading order, with where it is. */
   fun choices(): List<BookChoice> =
     prayerIds(book().sections)
-      .flatMap { id -> prayer(id).let { p -> choicesOf(p).map { BookChoice(p.title, it) } } }
+      .flatMap { id ->
+        prayer(id).let { p -> choicesInContext(p).map { BookChoice(p.title, it.choice, it) } }
+      }
       .distinctBy { it.choice.id }
 }
 
-/** A [choice] that the book offers and the title of the prayer it is in. */
-data class BookChoice(val prayerTitle: String, val choice: Choice)
+/**
+ * A [choice] that the book offers, the title of the prayer it is in, and its [context]: the section
+ * and the words around it.
+ */
+data class BookChoice(
+  val prayerTitle: String,
+  val choice: Choice,
+  val context: ChoiceInContext = ChoiceInContext(choice),
+)
