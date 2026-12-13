@@ -12,7 +12,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import com.gindin.prayerengine.model.NoteKind
 import com.gindin.zehutyosef.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +43,19 @@ class NotesTest {
     compose.setContent {
       PrayerScreen(prayer, ReaderStyle(noteStyle = noteStyle, theme = ThemeChoice.LIGHT))
     }
+  }
+
+  @Test
+  fun eachKindOfNoteHasItsOwnSymbol() {
+    val symbols = listOf(NoteKind.SOURCE, NoteKind.ACTION, NoteKind.WHEN).map { it.symbolRes() }
+
+    assertEquals("source, how-to and when differ", 3, symbols.toSet().size)
+    assertFalse("none looks like a wording choice", CHOICE_SYMBOL in symbols)
+    assertEquals(
+      "an alternative wording looks like one",
+      CHOICE_SYMBOL,
+      NoteKind.ALT_WORDING.symbolRes(),
+    )
   }
 
   @Test

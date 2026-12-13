@@ -4,9 +4,8 @@
 
 package com.gindin.zehutyosef.reader
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +13,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
@@ -30,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -65,12 +64,13 @@ import com.gindin.prayerengine.model.TextRun
 import com.gindin.prayerengine.model.Variant
 import com.gindin.zehutyosef.R
 
-// The marker's box is the size of its dot's surroundings, not of a finger: Compose widens the
+// The marker's box is the size of its symbol's surroundings, not of a finger: Compose widens the
 //  touch bounds of a clickable node, and its accessibility bounds, to 48 dp around it, which
 //  AccessibilityTest asserts, so the box can stay small enough not to open up the line.
 private const val MARKER_BOX_SP = 24f
-private const val MARKER_DOT_DP = 10
-private const val MARKER_RING_DP = 2
+
+/** How much of the marker's box its symbol fills; the symbol grows with the text. */
+private const val MARKER_SYMBOL_FRACTION = 0.7f
 private const val INLINE_NOTE_SP = 13f
 private const val SHEET_TITLE_SP = 20f
 private const val SHEET_BODY_SP = 17f
@@ -96,6 +96,19 @@ internal fun NoteKind.labelRes(): Int =
     NoteKind.WHEN -> R.string.reader_note_when
     NoteKind.ALT_WORDING -> R.string.reader_note_alt_wording
   }
+
+/** The symbol of a note's marker: a book, a hand, a calendar, or the arrows of a wording. */
+@DrawableRes
+internal fun NoteKind.symbolRes(): Int =
+  when (this) {
+    NoteKind.SOURCE -> R.drawable.ic_note_source
+    NoteKind.ACTION -> R.drawable.ic_note_action
+    NoteKind.WHEN -> R.drawable.ic_note_when
+    NoteKind.ALT_WORDING -> R.drawable.ic_wording
+  }
+
+/** The symbol of the marker after a wording the user can change. */
+@DrawableRes internal val CHOICE_SYMBOL = R.drawable.ic_wording
 
 private fun markerId(noteId: String) = "note:$noteId"
 
@@ -142,30 +155,21 @@ internal fun AnnotatedString.Builder.appendChoiceMarker(chosen: Chosen, context:
   }
 }
 
-/** A hollow ring, to tell it from a note's filled dot. */
 @Composable
 private fun ChoiceMarker(onClick: () -> Unit) {
-  val description = stringResource(R.string.reader_wording_marker_description)
-  Box(
-    Modifier.fillMaxSize()
-      .semantics {
-        contentDescription = description
-        role = Role.Button
-      }
-      .clickable(onClick = onClick),
-    contentAlignment = Alignment.Center,
-  ) {
-    Box(
-      Modifier.size(MARKER_DOT_DP.dp)
-        .border(MARKER_RING_DP.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
-    )
-  }
+  Marker(CHOICE_SYMBOL, stringResource(R.string.reader_wording_marker_description), onClick)
 }
 
 @Composable
 private fun NoteMarker(note: Note, onClick: () -> Unit) {
   val description =
     stringResource(R.string.reader_note_marker_description, stringResource(note.kind.labelRes()))
+  Marker(note.kind.symbolRes(), description, onClick)
+}
+
+/** A tappable [symbol], drawn quietly in the muted text color, that [description] names. */
+@Composable
+private fun Marker(@DrawableRes symbol: Int, description: String, onClick: () -> Unit) {
   Box(
     Modifier.fillMaxSize()
       .semantics {
@@ -175,9 +179,11 @@ private fun NoteMarker(note: Note, onClick: () -> Unit) {
       .clickable(onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
-    Box(
-      Modifier.size(MARKER_DOT_DP.dp)
-        .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+    Icon(
+      painterResource(symbol),
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.fillMaxSize(MARKER_SYMBOL_FRACTION),
     )
   }
 }
