@@ -9,6 +9,7 @@ import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Chosen
 import com.gindin.prayerengine.model.Condition
 import com.gindin.prayerengine.model.Conditional
+import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Link
@@ -25,11 +26,11 @@ import com.gindin.prayerengine.model.Variant
 import com.gindin.prayerengine.rules.RuleEvaluator
 
 /**
- * Returns this prayer as the reader shows it for a day and a custom: passages whose conditions fail
- * are gone, a [Variant] is its [custom]'s wording, and a [Choice] is a [Chosen] holding the option
- * [wordings] names by choice id (the first option when it names none the choice has). Notes
- * attached to a conditional are dropped, since the conditional has been decided, and so are the
- * references to notes that are gone.
+ * Returns this prayer as the reader shows it for a day and a custom: passages and [ConditionalRun]s
+ * whose conditions fail are gone, a [Variant] is its [custom]'s wording, and a [Choice] is a
+ * [Chosen] holding the option [wordings] names by choice id (the first option when it names none
+ * the choice has). Notes attached to a conditional are dropped, since the conditional has been
+ * decided, and so are the references to notes that are gone.
  */
 public fun Prayer.resolve(
   rules: RuleEvaluator,
@@ -88,6 +89,7 @@ private class Resolver(
       is Response -> listOf(run.copy(runs = runs(run.runs)))
       is Link -> listOf(run.copy(runs = runs(run.runs)))
       is Chosen -> listOf(run.copy(runs = runs(run.runs)))
+      is ConditionalRun -> if (run.condition.holds()) runs(run.runs) else emptyList()
       is Choice -> {
         val option =
           run.options.firstOrNull { it.id == wordings[run.id] } ?: run.options.firstOrNull()

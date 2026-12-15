@@ -43,3 +43,11 @@ public data class Choice(val id: String, val options: List<ChoiceOption>) : Run
 @Serializable
 @SerialName("Chosen")
 public data class Chosen(val choiceId: String, val optionId: String, val runs: List<Run>) : Run
+
+/**
+ * Words said only when the condition holds: the inline counterpart of [Conditional], for wording
+ * that changes inside a sentence, such as a blessing's ending on some days.
+ */
+@Serializable
+@SerialName("ConditionalRun")
+public data class ConditionalRun(val condition: Condition, val runs: List<Run>) : Run
