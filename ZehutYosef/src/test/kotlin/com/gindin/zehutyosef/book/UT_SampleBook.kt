@@ -8,6 +8,7 @@ import com.gindin.prayerengine.BookJson
 import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Conditional
+import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Link
@@ -51,6 +52,7 @@ class UT_SampleBook {
         is Response -> allRuns(run.runs)
         is Link -> allRuns(run.runs)
         is Choice -> run.options.flatMap { allRuns(it.runs) }
+        is ConditionalRun -> allRuns(run.runs)
         else -> emptyList()
       }
   }
@@ -103,6 +105,7 @@ class UT_SampleBook {
         Response::class,
         Link::class,
         Choice::class,
+        ConditionalRun::class,
       )
     assertEquals(expectedRuns, runs.map { it::class }.toSet())
 

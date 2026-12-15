@@ -11,6 +11,7 @@ import com.gindin.prayerengine.model.ChoiceOption
 import com.gindin.prayerengine.model.Chosen
 import com.gindin.prayerengine.model.Condition
 import com.gindin.prayerengine.model.Conditional
+import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Link
@@ -59,6 +60,10 @@ class UT_BookJson {
           ),
         ),
         Chosen("c1", "o2", listOf(TextRun("two"))),
+        ConditionalRun(
+          Condition(listOf(Rule.TEN_DAYS_OF_REPENTANCE), negated = true),
+          listOf(TextRun("usual")),
+        ),
       )
     val blocks: List<Block> =
       listOf(
@@ -143,6 +148,7 @@ class UT_BookJson {
         "Link",
         "Choice",
         "Chosen",
+        "ConditionalRun",
       )
       .forEach { assertTrue(json.contains("\"type\":\"$it\""), "$it in $json") }
   }
@@ -161,7 +167,9 @@ class UT_BookJson {
             {"type":"Response","runs":[{"type":"TextRun","text":"amen","bold":true}]},
             {"type":"Link","runs":[{"type":"TextRun","text":"l"}]},
             {"type":"Choice","id":"c","options":[{"id":"o","runs":[{"type":"TextRun","text":"x"}]}]},
-            {"type":"Chosen","choiceId":"c","optionId":"o","runs":[{"type":"TextRun","text":"x"}]}
+            {"type":"Chosen","choiceId":"c","optionId":"o","runs":[{"type":"TextRun","text":"x"}]},
+            {"type":"ConditionalRun","condition":{"rules":["TEN_DAYS_OF_REPENTANCE"]},
+             "runs":[{"type":"TextRun","text":"k"}]}
           ]}]},
           {"type":"Rubric","id":"r","runs":[{"type":"TextRun","text":"i"}],"role":"INSTRUCTION"},
           {"type":"Conditional","id":"k","condition":{"rules":["TACHANUN"]},"blocks":[]}
@@ -188,6 +196,10 @@ class UT_BookJson {
                   Link(listOf(TextRun("l")), null),
                   Choice("c", listOf(ChoiceOption("o", listOf(TextRun("x"))))),
                   Chosen("c", "o", listOf(TextRun("x"))),
+                  ConditionalRun(
+                    Condition(listOf(Rule.TEN_DAYS_OF_REPENTANCE)),
+                    listOf(TextRun("k")),
+                  ),
                 ),
               )
             ),

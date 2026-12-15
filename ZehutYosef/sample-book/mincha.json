@@ -186,6 +186,46 @@
         ]
       },
       {
+        "type": "Paragraph",
+        "id": "p4",
+        "segments": [
+          {
+            "id": "p4-s1",
+            "runs": [
+              {
+                "type": "TextRun",
+                "text": "רֻמִין גֻדֶם "
+              },
+              {
+                "type": "ConditionalRun",
+                "condition": {
+                  "rules": ["TEN_DAYS_OF_REPENTANCE"],
+                  "negated": true
+                },
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "פֶלֶך רָזִין:"
+                  }
+                ]
+              },
+              {
+                "type": "ConditionalRun",
+                "condition": {
+                  "rules": ["TEN_DAYS_OF_REPENTANCE"]
+                },
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "חָמֵלֶך רָזִין:"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
         "type": "Conditional",
         "id": "c-0",
         "condition": {

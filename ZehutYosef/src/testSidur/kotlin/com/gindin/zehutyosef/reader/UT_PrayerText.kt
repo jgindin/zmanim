@@ -9,12 +9,15 @@ import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.ChoiceOption
 import com.gindin.prayerengine.model.Condition
 import com.gindin.prayerengine.model.Conditional
+import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Paragraph
+import com.gindin.prayerengine.model.Prayer
 import com.gindin.prayerengine.model.Response
 import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Run
 import com.gindin.prayerengine.model.Segment
+import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.model.TextRun
 import com.gindin.prayerengine.model.Variant
 import org.junit.Assert.assertEquals
@@ -62,6 +65,20 @@ class UT_PrayerText {
         listOf(ChoiceOption("o1", listOf(t("first"))), ChoiceOption("o2", listOf(t("second")))),
       )
     assertEquals("a first c", text(t("a"), choice, t("c")))
+  }
+
+  @Test
+  fun conditionalRunShowsItsWordsUntilResolved() {
+    val run = ConditionalRun(Condition(rules = listOf(Rule.TEN_DAYS_OF_REPENTANCE)), listOf(t("b")))
+    assertEquals("a b c", text(t("a"), run, t("c")))
+  }
+
+  @Test
+  fun aChoiceInsideAConditionalRunIsOffered() {
+    val choice = Choice("ch", listOf(ChoiceOption("o1", listOf(t("first")))))
+    val run = ConditionalRun(Condition(rules = listOf(Rule.TEN_DAYS_OF_REPENTANCE)), listOf(choice))
+    val prayer = Prayer("p", "P", Service.MINCHA, listOf(paragraph(run)), emptyList())
+    assertEquals(listOf(choice), choicesOf(prayer))
   }
 
   @Test

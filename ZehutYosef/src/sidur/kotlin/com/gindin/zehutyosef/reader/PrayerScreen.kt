@@ -55,6 +55,7 @@ import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Chosen
 import com.gindin.prayerengine.model.Conditional
+import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Link
@@ -313,8 +314,9 @@ internal fun paragraphText(
 }
 
 /**
- * The runs that a variant, choice, chosen or link shows until the prayer is resolved: the Rhodesli
- * wording, the first option, and so on. Null for the other kinds of run.
+ * The runs that a variant, choice, chosen, link or conditional run shows until the prayer is
+ * resolved: the Rhodesli wording, the first option, the conditional words, and so on. Null for the
+ * other kinds of run.
  */
 internal fun Run.shown(): List<Run>? =
   when (this) {
@@ -322,6 +324,7 @@ internal fun Run.shown(): List<Run>? =
     is Choice -> options.first().runs
     is Chosen -> runs
     is Link -> runs
+    is ConditionalRun -> runs
     is TextRun,
     is Response,
     is NoteRef -> null

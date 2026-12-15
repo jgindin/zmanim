@@ -57,6 +57,7 @@ import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Chosen
 import com.gindin.prayerengine.model.Conditional
+import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Link
 import com.gindin.prayerengine.model.Note
@@ -383,6 +384,7 @@ private fun collectRuns(runs: List<Run>, into: MutableList<Run>) {
         is Chosen -> listOf(run.runs)
         is Response -> listOf(run.runs)
         is Link -> listOf(run.runs)
+        is ConditionalRun -> listOf(run.runs)
         is TextRun,
         is NoteRef -> emptyList()
       }

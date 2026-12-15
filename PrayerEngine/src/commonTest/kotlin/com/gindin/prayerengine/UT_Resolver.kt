@@ -10,6 +10,7 @@ import com.gindin.prayerengine.model.ChoiceOption
 import com.gindin.prayerengine.model.Chosen
 import com.gindin.prayerengine.model.Condition
 import com.gindin.prayerengine.model.Conditional
+import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Link
 import com.gindin.prayerengine.model.Note
@@ -187,6 +188,43 @@ class UT_Resolver {
       emptyList(),
       (resolve(onlyTurkish, custom = Custom.RHODESLI).blocks[0] as Paragraph).segments[0].runs,
     )
+  }
+
+  @Test
+  fun conditionalRunReplacesWordsOnTheDaysItHolds() {
+    val tenDays = Condition(rules = listOf(Rule.TEN_DAYS_OF_REPENTANCE))
+    val otherDays = Condition(rules = listOf(Rule.TEN_DAYS_OF_REPENTANCE), negated = true)
+    val p =
+      prayer(
+        listOf(
+          Paragraph(
+            "a",
+            listOf(
+              Segment(
+                "s",
+                listOf(
+                  TextRun("x "),
+                  ConditionalRun(otherDays, listOf(TextRun("usual"))),
+                  ConditionalRun(tenDays, listOf(TextRun("king"))),
+                ),
+              )
+            ),
+          )
+        )
+      )
+    assertEquals(listOf(TextRun("x "), TextRun("usual")), runsOf(resolve(p)))
+    assertEquals(
+      listOf(TextRun("x "), TextRun("king")),
+      runsOf(resolve(p, rules(Rule.TEN_DAYS_OF_REPENTANCE))),
+    )
+  }
+
+  @Test
+  fun conditionalRunResolvesItsRuns() {
+    val run = ConditionalRun(Condition(custom = Custom.TURKISH), listOf(turkishOnly))
+    val p = prayer(listOf(Paragraph("a", listOf(Segment("s", listOf(run))))))
+    assertEquals(listOf(TextRun("tk")), runsOf(resolve(p, custom = Custom.TURKISH)))
+    assertEquals(emptyList(), runsOf(resolve(p, custom = Custom.RHODESLI)))
   }
 
   @Test
