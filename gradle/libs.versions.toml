@@ -37,11 +37,9 @@ androidxTestRunner = "1.7.0"
 androidxTestRules = "1.7.0"
 androidxTestEspresso = "3.7.0"
 androidxTestUiautomator = "2.4.1"
-androidxComposeUiTest = "1.11.4"
+androidxComposeUiTest = "1.13.1"
 # Same release as the BOM below maps ui to. The BOM pins every other androidx.compose artifact (ui, foundation, material3, ...).
-# Newer Compose releases (BOM 2026.08.00 on) and lifecycle 2.11 need compileSdk 37; this is the
-#  newest set that builds against 36.
-androidxComposeBom = "2026.06.01"
+androidxComposeBom = "2026.12.00"
 androidxActivity = "1.13.0"
 androidxLifecycle = "2.10.0"
 
