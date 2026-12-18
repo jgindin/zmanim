@@ -38,7 +38,7 @@ plugins {
 val libs = extensions.getByType(VersionCatalogsExtension::class.java).named("libs")
 
 android {
-  compileSdk = 36
+  compileSdk { version = release(37) { minorApiLevel = 1 } }
 
   defaultConfig {
     targetSdk = 36

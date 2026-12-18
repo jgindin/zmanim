@@ -23,7 +23,7 @@ kotlin {
 
   android {
     namespace = "com.gindin.prayerengine"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     minSdk = 24
 
     lint { checkOnly += "NewApi" }
