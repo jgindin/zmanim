@@ -28,8 +28,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -251,6 +253,15 @@ private fun sheetInsets(): WindowInsets =
     .union(WindowInsets.displayCutout)
     .only(WindowInsetsSides.Top + WindowInsetsSides.Bottom)
 
+/** A sheet state that opens straight to fully expanded, with no half-open stop. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun rememberExpandedSheetState(): SheetState =
+  rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+  )
+
 /** A bottom sheet with [note]'s text under a title naming its kind; [onDismiss] closes it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -262,7 +273,7 @@ internal fun NoteSheet(
   val colors = MaterialTheme.colorScheme
   ModalBottomSheet(
     onDismissRequest = onDismiss,
-    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    sheetState = rememberExpandedSheetState(),
     contentWindowInsets = { sheetInsets() },
   ) {
     val body: AnnotatedString =
@@ -304,7 +315,7 @@ internal fun WordingSheet(
   val family = rememberFontFamily(style.font)
   ModalBottomSheet(
     onDismissRequest = onDismiss,
-    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    sheetState = rememberExpandedSheetState(),
     contentWindowInsets = { sheetInsets() },
   ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
