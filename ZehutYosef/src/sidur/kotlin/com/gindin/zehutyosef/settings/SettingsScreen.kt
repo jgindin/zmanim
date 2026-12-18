@@ -48,7 +48,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -398,11 +400,12 @@ private fun TextSizeSection(settings: ReaderSettings) {
   val percent =
     stringResource(R.string.settings_text_size_value, (style.textScale * PERCENT).roundToInt())
   SectionTitle(R.string.settings_text_size, percent)
+  val slider = rememberSliderState(style.textScale, SCALE_STEPS, MIN_TEXT_SCALE..MAX_TEXT_SCALE)
+  // The settings own the scale; the slider follows them, including when they change elsewhere.
+  LaunchedEffect(style.textScale) { slider.value = style.textScale }
   Slider(
-    value = style.textScale,
+    state = slider,
     onValueChange = settings::setTextScale,
-    valueRange = MIN_TEXT_SCALE..MAX_TEXT_SCALE,
-    steps = SCALE_STEPS,
     modifier =
       Modifier.padding(horizontal = 16.dp)
         .testTag(TEXT_SIZE_TAG)
