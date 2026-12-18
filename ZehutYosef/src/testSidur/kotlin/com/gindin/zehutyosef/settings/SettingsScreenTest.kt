@@ -276,6 +276,21 @@ class SettingsScreenTest {
   }
 
   @Test
+  fun textSizeSliderFollowsTheSetting() {
+    showSettings()
+    compose.onNodeWithTag(SETTINGS_LIST_TAG).performScrollToNode(hasTestTag(TEXT_SIZE_TAG))
+    val slider = compose.onNodeWithTag(TEXT_SIZE_TAG)
+
+    compose.runOnUiThread { settings.setTextScale(MAX_TEXT_SCALE) }
+    compose.waitForIdle()
+
+    assertEquals(
+      MAX_TEXT_SCALE,
+      slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current,
+    )
+  }
+
+  @Test
   fun backButtonLeavesTheScreen() {
     var left = 0
     compose.setContent { SettingsScreen(settings, emptyList()) { left++ } }
