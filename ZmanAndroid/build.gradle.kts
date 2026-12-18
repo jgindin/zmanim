@@ -14,7 +14,7 @@ kotlin {
 
   android {
     namespace = "com.gindin.zmanandroid"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     minSdk = 24
 
     // Only NewApi: this module's code ships in the apps, so a call above minSdk crashes them on old
