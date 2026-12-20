@@ -4,6 +4,9 @@
 
 package com.gindin.zehutyosef.reader
 
+import android.os.Build
+import android.view.View
+import android.view.Window
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -33,10 +36,12 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,6 +60,9 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Chosen
@@ -253,6 +261,45 @@ private fun sheetInsets(): WindowInsets =
     .union(WindowInsets.displayCutout)
     .only(WindowInsetsSides.Top + WindowInsetsSides.Bottom)
 
+/**
+ * Whether the reader's window has its system bars hidden, as focus mode does. A sheet opens in a
+ * window of its own, and Android shows the bars for that window unless it hides them too; the bars
+ * coming back would resize the reader behind the sheet and move its text.
+ */
+@Composable
+private fun rememberReaderBarsHidden(): Boolean {
+  val view = LocalView.current
+  return remember(view) { view.statusBarHidden() }
+}
+
+/**
+ * Whether this view's window hides its status bar. Before Android 11 the insets call a bar visible
+ * whenever it keeps its room, and the reader keeps that room while the bars are hidden, so there
+ * the window's hide flag is what tells.
+ */
+@Suppress("DEPRECATION") // The hide flag is the only signal before Android 11.
+private fun View.statusBarHidden(): Boolean =
+  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+    rootView.systemUiVisibility and View.SYSTEM_UI_FLAG_FULLSCREEN != 0
+  } else {
+    ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.statusBars()) == false
+  }
+
+/** Hides the system bars of the sheet window this is composed in when [hidden], or shows them. */
+@Composable
+private fun SheetBars(hidden: Boolean) {
+  val view = LocalView.current
+  DisposableEffect(view, hidden) {
+    view.dialogWindow()?.setSystemBarsHidden(hidden)
+    onDispose {}
+  }
+}
+
+/** The window of the dialog that holds this view, or null outside a dialog. */
+private fun View.dialogWindow(): Window? =
+  generateSequence(this) { it.parent as? View }
+    .firstNotNullOfOrNull { (it as? DialogWindowProvider)?.window }
+
 /** A sheet state that opens straight to fully expanded, with no half-open stop. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -271,11 +318,13 @@ internal fun NoteSheet(
   onDismiss: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
+  val barsHidden = rememberReaderBarsHidden()
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = rememberExpandedSheetState(),
     contentWindowInsets = { sheetInsets() },
   ) {
+    SheetBars(barsHidden)
     val body: AnnotatedString =
       remember(note, colors.onSurfaceVariant) {
         buildAnnotatedString { appendRuns(note.runs, colors.onSurfaceVariant) }
@@ -313,11 +362,13 @@ internal fun WordingSheet(
 ) {
   val colors = MaterialTheme.colorScheme
   val family = rememberFontFamily(style.font)
+  val barsHidden = rememberReaderBarsHidden()
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = rememberExpandedSheetState(),
     contentWindowInsets = { sheetInsets() },
   ) {
+    SheetBars(barsHidden)
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
       Text(
         text = stringResource(R.string.reader_wording_title),

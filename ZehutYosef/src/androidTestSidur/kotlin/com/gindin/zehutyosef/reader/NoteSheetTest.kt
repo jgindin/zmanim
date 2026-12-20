@@ -6,7 +6,10 @@ package com.gindin.zehutyosef.reader
 
 import android.content.Context
 import android.graphics.Rect
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,8 +20,10 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import com.gindin.zehutyosef.settings.READER_SETTINGS_FILE
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -31,9 +36,11 @@ import org.junit.runner.RunWith
  * with animations off the sheet's slide ends at once, and a change in its height at that moment
  * left it settled hidden, so the next taps did nothing. The taps are real input through
  * UiAutomator: the Compose test rule drives frames from its own clock, under which the slide does
- * not end the same way. Focus mode, the animation scale and Android's record of having shown its
- * "Viewing full screen" message are set before the reader starts and put back afterwards. Location
- * is granted first, so the one-time dialog does not cover the reader.
+ * not end the same way. An open note also keeps the reader's bars hidden: a sheet's window showing
+ * them would resize the reader behind it and move its text. Focus mode, the animation scale and
+ * Android's record of having shown its "Viewing full screen" message are set before the reader
+ * starts and put back afterwards. Location is granted first, so the one-time dialog does not cover
+ * the reader.
  */
 @RunWith(AndroidJUnit4::class)
 class NoteSheetTest {
@@ -93,6 +100,33 @@ class NoteSheetTest {
         device.click(device.displayWidth / 2, device.displayHeight / SCRIM_TAP_FRACTION)
         assertTrue("the note did not close after opening ${opening + 1}", waitFor(kind, false))
       }
+    }
+  }
+
+  @Test
+  fun anOpenNoteKeepsTheReadersBarsHidden() {
+    assumeTrue(
+      "before Android 11 the reader keeps the bars' room while they are hidden",
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
+    )
+    ActivityScenario.launch(ReaderActivity::class.java).use { scenario ->
+      val first = scrollToANote()
+      assertNotNull("no note marker in the first screens of the book", first)
+      val kind = first!!.contentDescription.removePrefix(NOTE_PREFIX)
+      val marker = stillMarker()
+      assertNotNull("the note marker went away before it was tapped", marker)
+      marker!!.click()
+      assertTrue("the note did not open", waitFor(kind, shown = true))
+      // The bars come back, when they do, as the sheet's window takes focus; give them the time.
+      Thread.sleep(SETTLE_MS)
+
+      var statusBarShown = true
+      scenario.onActivity {
+        statusBarShown =
+          ViewCompat.getRootWindowInsets(it.window.decorView)
+            ?.isVisible(WindowInsetsCompat.Type.statusBars()) != false
+      }
+      assertFalse("opening the note showed the reader's status bar", statusBarShown)
     }
   }
 
@@ -178,5 +212,6 @@ class NoteSheetTest {
     const val SCRIM_TAP_FRACTION = 8
     const val STEP_MS = 300L
     const val SHEET_TIMEOUT_MS = 3_000L
+    const val SETTLE_MS = 1_000L
   }
 }
