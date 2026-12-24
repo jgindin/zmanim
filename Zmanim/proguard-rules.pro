@@ -7,8 +7,6 @@
 #  code reaches by name at runtime, each kept as narrow as the access it protects.
 #
 # Deliberately left without rules, because nothing looks them up by name:
-#  - com.gindin.eventBus: handlers are keyed by java.lang.Class objects (associatedType and
-#    event.javaClass), which stay consistent however R8 renames the event classes.
 #  - Enum constants used as SharedPreferences keys, Intent extras and Intent actions (Zmanim.Type,
 #    PersonalPreferences.Prefs, ZmanimPrefs, ZmanimService.Actions, ...): name() returns the string
 #    literal passed to the enum constructor, which R8 never rewrites, and valueOf() is kept by the
