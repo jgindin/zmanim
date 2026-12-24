@@ -44,6 +44,9 @@ dependencies {
   implementation(libs.kotlin.gradlePlugin)
   implementation(libs.kotlin.serialization.gradlePlugin)
   implementation(libs.kotlin.compose.gradlePlugin)
+  // KSP runs kotlin-inject's code generator; it hooks into the Kotlin Gradle plugin above, so it
+  //  comes from this classpath too, through zmanim.ksp-conventions.
+  implementation(libs.ksp.gradlePlugin)
 
   testImplementation(libs.kotlin.test)
   testImplementation(libs.junit.jupiter)
