@@ -4,7 +4,6 @@
 
 package com.gindin.zmanim.android.prefs;
 
-import com.gindin.zmanim.android.Activities;
 import com.gindin.zmanim.android.R;
 import com.gindin.zmanim.android.ZmanimActivity;
 import com.gindin.zmanlib.notification.NotificationDefaults;
@@ -14,15 +13,14 @@ import android.content.SharedPreferences;
 import androidx.annotation.StringRes;
 
 /**
- * Takes care of dealing with the user's preferences--invoking the activity, notifying the main app
- *  that it needs to update, etc...
+ * Reads the user's personal preferences and upgrades them from earlier versions of the app.
  */
 public class PersonalPrefsManager
-  extends AbstractPrefsManager<Class<PersonalPreferences>> {
+  extends AbstractPrefsManager {
 
 
   public PersonalPrefsManager( ZmanimActivity activity ) {
-    super( activity, ZmanimPrefs.PERSONAL, PersonalPreferences.class );
+    super( ZmanimPrefs.PERSONAL, activity );
 
   }
 
@@ -68,12 +66,6 @@ public class PersonalPrefsManager
     }
 
     return upgradeNotesId;
-  }
-
-
-  @Override
-  protected Activities getPrefActivity() {
-    return Activities.PERSONAL_PREFERENCS;
   }
 
 
