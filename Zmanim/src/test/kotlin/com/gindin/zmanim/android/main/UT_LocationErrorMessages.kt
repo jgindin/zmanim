@@ -32,8 +32,9 @@ class UT_LocationErrorMessages {
   // the tests are likely to run.
   private val zone = ZoneId.of("Pacific/Kiritimati")
 
-  private val messages =
-    LocationErrorMessages(context, Clock.fixed(Instant.parse("2026-03-06T12:00:00Z"), zone))
+  private val now = Instant.parse("2026-03-06T12:00:00Z")
+
+  private val messages = LocationErrorMessages(context) { Clock.fixed(now, zone) }
 
   // 23:30 on March 4 in UTC is 13:30 on March 5 in the clock's zone.
   private val fixTime = Instant.parse("2026-03-04T23:30:00Z").toEpochMilli()
@@ -64,6 +65,24 @@ class UT_LocationErrorMessages {
       ),
       message,
     )
+  }
+
+  // Ten hours behind UTC, where the same fix falls on March 4.
+  @Test
+  fun aTimeZoneChangeBetweenMessagesShowsTheFixInTheNewZone() {
+    var current = zone
+    val messages = LocationErrorMessages(context) { Clock.fixed(now, current) }
+    val error = LocationError(LocationError.Code.CANNOT_DETERMINE_LOCATION)
+
+    messages.messageFor(error, lastKnown)
+    current = ZoneId.of("Pacific/Honolulu")
+    val message = messages.messageFor(error, lastKnown)
+
+    val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+    format.timeZone = TimeZone.getTimeZone(current)
+    val lastTime = format.format(Date(fixTime))
+    assertTrue(lastTime, lastTime.startsWith("Mar 4, 2026"))
+    assertEquals(context.getString(R.string.cannot_update_location, lastTime), message.text)
   }
 
   @Test
