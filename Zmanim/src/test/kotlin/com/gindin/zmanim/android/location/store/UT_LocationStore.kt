@@ -111,6 +111,35 @@ class UT_LocationStore {
   }
 
   @Test
+  fun anAnswerForTheCurrentRequestIsItsFirstAnswer() {
+    store.beginRequest()
+    val request = store.beginRequest()
+
+    store.publishFirst(LocationAnswer.Found(albany), request)
+
+    assertEquals(
+      LocationSnapshot(answer = LocationAnswer.Found(albany), request = 2, answered = true),
+      store.state.value,
+    )
+  }
+
+  /** A place lookup sent for a request that a newer one has replaced is too late to answer it. */
+  @Test
+  fun anAnswerForAnEarlierRequestIsDropped() = runTest {
+    val first = store.beginRequest()
+    val second = store.beginRequest()
+    val waiting = store.state.value
+    val answer = async { store.awaitFirstAnswer(second, TIMEOUT) }
+    runCurrent()
+
+    store.publishFirst(LocationAnswer.Found(albany), first)
+    runCurrent()
+
+    assertEquals(waiting, store.state.value)
+    assertNull(answer.await())
+  }
+
+  @Test
   fun aKnownAnswerIsARequestOfItsOwnAnsweredAtOnce() {
     store.beginRequest()
     store.publishFirst(LocationAnswer.Found(albany))

@@ -45,9 +45,17 @@ class LocationStore {
   fun beginRequest(): Long =
     snapshot.updateAndGet { it.copy(request = it.request + 1, answered = false) }.request
 
-  /** The current request's answer: a named location, a typed place found, or an error. */
-  fun publishFirst(answer: LocationAnswer) {
-    snapshot.update { it.copy(answer = answer, answered = true) }
+  /**
+   * The answer to [request]: a named location, a typed place found, or an error. An answer to a
+   * request that a newer one has replaced is dropped. With no [request], the answer is the current
+   * request's.
+   */
+  @JvmOverloads
+  fun publishFirst(answer: LocationAnswer, request: Long? = null) {
+    snapshot.update {
+      if (request == null || request == it.request) it.copy(answer = answer, answered = true)
+      else it
+    }
   }
 
   /**

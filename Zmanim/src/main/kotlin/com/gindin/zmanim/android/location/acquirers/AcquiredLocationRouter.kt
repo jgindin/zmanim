@@ -17,7 +17,8 @@ import me.tatarka.inject.annotations.Inject
 /**
  * Takes what an acquirer found to where it goes next. A named location is the request's answer. A
  * location without a name (a device fix, entered coordinates, a typed place) goes to the place
- * namer first, which publishes the answer once it has named the fix or found the place.
+ * namer first, with the number of the request it answers, which publishes the answer once it has
+ * named the fix or found the place.
  */
 @AppScope
 @Inject
@@ -35,7 +36,7 @@ class AcquiredLocationRouter(
     if (location.isResolved()) {
       store.publishFirst(LocationAnswer.Found(location))
     } else {
-      sendToBeNamed(location)
+      sendToBeNamed(location, store.state.value.request)
     }
   }
 
@@ -55,7 +56,7 @@ class AcquiredLocationRouter(
     val now = store.state.value
     if (!now.waiting && now !== lookupSentFor) {
       lookupSentFor = now
-      sendToBeNamed(location)
+      sendToBeNamed(location, now.request)
     }
   }
 
@@ -63,11 +64,12 @@ class AcquiredLocationRouter(
     store.publishFirst(LocationAnswer.Failed(error, lastKnown))
   }
 
-  private fun sendToBeNamed(location: ZmanimLocation) {
+  private fun sendToBeNamed(location: ZmanimLocation, request: Long) {
     LocationToAddressConverter.enqueueWork(
       application,
       location,
       LocationToAddressConverter.Actions.RESOLVE_PLACE,
+      request,
     )
   }
 }
