@@ -14,15 +14,21 @@ import com.gindin.zmanim.android.location.acquirers.AcquiredLocationRouter
 import com.gindin.zmanim.android.location.acquirers.AppLocationAcquirers
 import com.gindin.zmanim.android.location.store.LocationStore
 import com.gindin.zmanim.android.main.CalculationDispatcher
+import com.gindin.zmanim.android.main.CurrentAnswerAlerts
+import com.gindin.zmanim.android.main.ElevationSettingApplier
+import com.gindin.zmanim.android.main.ElevationSwitch
 import com.gindin.zmanim.android.main.ExactAlarmAccess
 import com.gindin.zmanim.android.main.ExactAlarmQuestion
 import com.gindin.zmanim.android.main.ItemSettingsChanges
 import com.gindin.zmanim.android.main.LocationErrorMessages
+import com.gindin.zmanim.android.main.LocationFallback
 import com.gindin.zmanim.android.main.LocationRefresher
 import com.gindin.zmanim.android.main.LocationSignalObserver
 import com.gindin.zmanim.android.main.MainScreenViewModelFactory
 import com.gindin.zmanim.android.main.NotificationQuestion
 import com.gindin.zmanim.android.main.PermissionSequence
+import com.gindin.zmanim.android.main.ResumeLocationRefresh
+import com.gindin.zmanim.android.main.ServiceCurrentAnswerAlerts
 import com.gindin.zmanim.android.main.ServiceLocationRefresher
 import com.gindin.zmanim.android.main.SharedPrefsItemSettingsChanges
 import com.gindin.zmanim.android.main.SharedPrefsZmanChoiceSaver
@@ -30,6 +36,7 @@ import com.gindin.zmanim.android.main.ZmanChoiceSaver
 import com.gindin.zmanim.android.prefs.ZmanimPrefs
 import com.gindin.zmanim.android.service.AlertScheduling
 import com.gindin.zmanlib.location.ZmanimLocation
+import com.gindin.zmanlib.zman.ZmanimFactory
 import java.time.Clock
 import kotlinx.coroutines.Dispatchers
 import me.tatarka.inject.annotations.Component
@@ -75,6 +82,15 @@ abstract class AppComponent(@get:Provides val application: Application) {
    */
   abstract val exactAlarmAccess: ExactAlarmAccess
 
+  /** Switches the location settings away from the device's location when the app cannot use it. */
+  abstract val locationFallback: LocationFallback
+
+  /** Applies the user's elevation setting to the zmanim calculations. */
+  abstract val elevationSettingApplier: ElevationSettingApplier
+
+  /** Brings the app up to date from the location a resumed main screen kept. */
+  abstract val resumeLocationRefresh: ResumeLocationRefresh
+
   @Provides protected fun context(): Context = application
 
   @Provides protected fun systemClock(): Clock = Clock.systemDefaultZone()
@@ -100,6 +116,15 @@ abstract class AppComponent(@get:Provides val application: Application) {
   protected fun systemExactAlarmAccess(): ExactAlarmAccess = ExactAlarmAccess {
     !ExactAlarmPermission.isDenied(application)
   }
+
+  @Provides
+  protected fun elevationSwitch(): ElevationSwitch = ElevationSwitch {
+    ZmanimFactory.useElevation(it)
+  }
+
+  @Provides
+  protected fun currentAnswerAlerts(alerts: ServiceCurrentAnswerAlerts): CurrentAnswerAlerts =
+    alerts
 
   @Provides
   protected fun locationAcquirers(acquirers: AppLocationAcquirers): LocationAcquirers = acquirers

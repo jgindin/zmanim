@@ -14,9 +14,11 @@ import com.gindin.zmanim.android.location.LocationError;
 import com.gindin.zmanim.android.location.ZmanLocationUtil;
 import com.gindin.zmanim.android.location.acquirers.PlayServicesFusedClient;
 import com.gindin.zmanim.android.main.DaySwipeDetector;
+import com.gindin.zmanim.android.main.ElevationSettingApplier;
 import com.gindin.zmanim.android.main.ExactAlarmGrantWatcher;
 import com.gindin.zmanim.android.main.LocationErrorMessage;
 import com.gindin.zmanim.android.main.LocationErrorMessages;
+import com.gindin.zmanim.android.main.LocationFallback;
 import com.gindin.zmanim.android.main.LocationSignals;
 import com.gindin.zmanim.android.main.MainScreenBinding;
 import com.gindin.zmanim.android.main.MainScreenNavigator;
@@ -25,6 +27,7 @@ import com.gindin.zmanim.android.main.MainScreenStateObserver;
 import com.gindin.zmanim.android.main.MainScreenViewModel;
 import com.gindin.zmanim.android.main.PermissionSequence;
 import com.gindin.zmanim.android.main.PermissionState;
+import com.gindin.zmanim.android.main.ResumeLocationRefresh;
 import com.gindin.zmanim.android.messageDisplay.ApproximateLocationWarning;
 import com.gindin.zmanim.android.messageDisplay.DeterminingLocation;
 import com.gindin.zmanim.android.messageDisplay.MessageDisplayer;
@@ -35,13 +38,10 @@ import com.gindin.zmanim.android.prefs.PersonalPrefsManager;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanim.android.prefs.ZmanimSelectionPrefsManager;
 import com.gindin.zmanim.android.service.ZmanimReceiver;
-import com.gindin.zmanim.android.service.ZmanimService;
 import com.gindin.zmanim.android.zmanList.ZmanimSelector;
 import com.gindin.zmanlib.calendar.formatters.HebrewDateFormatter;
-import com.gindin.zmanlib.location.LatitudeLongitudeParser;
 import com.gindin.zmanlib.location.ZmanimLocation;
 import com.gindin.zmanlib.zman.ZmanFormatter;
-import com.gindin.zmanlib.zman.ZmanimFactory;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -62,7 +62,6 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentSender;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -105,6 +104,15 @@ public class ZmanimActivity
 
   /** Has the alerts scheduled again when exact alarms become allowed while the user is away. */
   private ExactAlarmGrantWatcher                            exactAlarmGrantWatcher;
+
+  /** Switches the location settings away from the device's location when the app cannot use it. */
+  private LocationFallback                                  locationFallback;
+
+  /** Applies the user's elevation setting to the zmanim calculations on each resume. */
+  private ElevationSettingApplier                           elevationSettingApplier;
+
+  /** Brings the app up to date, on resume, from the location this screen kept. */
+  private ResumeLocationRefresh                             resumeLocationRefresh;
 
   private DateView                                          dateView;
 
@@ -220,6 +228,9 @@ public class ZmanimActivity
 
     locationErrorMessages = AppGraph.from( this ).getLocationErrorMessages();
     permissionSequence = AppGraph.from( this ).getPermissionSequence();
+    locationFallback = AppGraph.from( this ).getLocationFallback();
+    elevationSettingApplier = AppGraph.from( this ).getElevationSettingApplier();
+    resumeLocationRefresh = AppGraph.from( this ).getResumeLocationRefresh();
 
     navigator = new MainScreenNavigator( this );
     exactAlarmGrantWatcher = new ExactAlarmGrantWatcher( AppGraph.from( this ).getExactAlarmAccess(), () -> {
@@ -271,9 +282,7 @@ public class ZmanimActivity
     // After midnight or a change of time zone, a day the user did not pick moves to the new today.
     viewModel.followToday();
 
-    final SharedPreferences locationPrefs = getSharedPreferences( ZmanimPrefs.LOCATION_MANAGEMENT.name(), Context.MODE_PRIVATE );
-    final boolean isUsingElevation = locationPrefs.getBoolean( LocationProviders.USE_ELEVATION.name(), false );
-    ZmanimFactory.useElevation( isUsingElevation );
+    elevationSettingApplier.apply();
 
     exactAlarmGrantWatcher.onResume();
 
@@ -704,40 +713,8 @@ public class ZmanimActivity
 
   private void handleNoLocationPermissions() {
 
-    final SharedPreferences locationManagementPrefs = getSharedPreferences( ZmanimPrefs.LOCATION_MANAGEMENT.name(), Context.MODE_PRIVATE );
-
     // The user didn't grant our permissions. The app can work, but they'll have to tell us where we are.
-    if ( ( lastKnownLocation != null ) && !lastKnownLocation.isInvalid ) {
-
-      LatitudeLongitudeParser holder = LatitudeLongitudeParser.latitude(
-        LatitudeLongitudeParser.Direction.NORTH, Double.toString( lastKnownLocation.getLatitude() ), "", "" );
-      String latitude = holder.toFullString( false );
-
-      holder = LatitudeLongitudeParser.longitude(
-        LatitudeLongitudeParser.Direction.EAST, Double.toString( lastKnownLocation.getLongitude() ), "", "" );
-      String longitude = holder.toFullString( false );
-
-      locationManagementPrefs
-        .edit()
-        .putBoolean( LocationProviders.LATITUDE_LONGITUDE_POSITION.name(), true )
-        .putBoolean( LocationProviders.STATIC_POSITION.name(), false )
-        .putBoolean( LocationProviders.DYNAMIC_POSITION.name(), false )
-        .putString( LocationProviders.LatitudeLongitudeProviderOptions.LATITUDE.name(), latitude )
-        .putString( LocationProviders.LatitudeLongitudeProviderOptions.LONGITUDE.name(), longitude )
-        .apply();
-
-    }
-    else {
-
-      locationManagementPrefs
-        .edit()
-        .putBoolean( LocationProviders.STATIC_POSITION.name(), true )
-        .putBoolean( LocationProviders.DYNAMIC_POSITION.name(), false )
-        .putBoolean( LocationProviders.LATITUDE_LONGITUDE_POSITION.name(), false )
-        .putString( LocationProviders.StaticProviderOptions.PLACE.name(), "Jerusalem, Israel" )
-        .apply();
-    }
-
+    locationFallback.useInsteadOfTheDevice( lastKnownLocation );
   }
 
 
@@ -890,8 +867,7 @@ public class ZmanimActivity
       viewModel.refresh();
     }
     else {
-      AppGraph.from( this ).getAcquiredLocationRouter().known( lastKnownLocation );
-      ZmanimService.enqueueWork( this, ZmanimService.Actions.SCHEDULE_FROM_CURRENT_LOCATION, false );
+      resumeLocationRefresh.refresh( lastKnownLocation );
     }
   }
 
