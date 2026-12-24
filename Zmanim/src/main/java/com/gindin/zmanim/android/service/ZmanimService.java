@@ -7,16 +7,13 @@ package com.gindin.zmanim.android.service;
 import com.gindin.eventBus.EventBus;
 import com.gindin.util.LogUtils;
 import kotlin.Pair;
+import kotlin.Unit;
+import kotlin.jvm.functions.Function1;
 import com.gindin.zmanim.android.BuildConfig;
 import com.gindin.zmanim.android.ZmanimActivity;
 import com.gindin.zmanim.android.di.AppComponent;
 import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.location.CachedLocationUsage;
-import com.gindin.zmanim.android.location.LocationAcquiredEvent;
-import com.gindin.zmanim.android.location.LocationError;
-import com.gindin.zmanim.android.location.LocationRequester;
-import com.gindin.zmanim.android.location.store.LocationAnswer;
-import com.gindin.zmanim.android.location.store.LocationStore;
 import com.gindin.zmanim.android.prefs.PersonalPreferences;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanlib.ZmanCallback;
@@ -35,6 +32,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.app.SafeJobIntentService;
 
+import java.time.Clock;
 import java.util.Calendar;
 import java.util.Date;
 
@@ -99,40 +97,31 @@ public class ZmanimService
 
   private static final int                                  JOB_ID = 5170;
 
-  private EventBus                                          eventBus = ZMANIM_EVENT_BUS;
-
-  /** Asks for the location in place of the app graph's requester; null for the graph's. */
+  /** Makes the alarm path's {@link AlertScheduling} for this service's scheduler; null for the app graph's. */
   @Nullable
-  private final LocationRequester                           givenRequester;
+  private final Function1<Function1<? super ZmanimLocation, Unit>, AlertScheduling> alertSchedulingFactory;
 
   @Nullable
-  private LocationRequester                                 locationRequester;
+  private AlertScheduling                                   alertScheduling;
 
-  @Nullable
-  private LocationStore                                     locationStore;
-
-  /** The request this service started; the requester is the whole app's, so it stops only this one. */
-  private volatile long                                     ownRequest;
-
-  @Nullable
-  private LocationAcquiredEvent.Handler                     locationAcquiredHandler;
+  private Clock                                             clock;
 
   private ZmanNotificationScheduler                         zmanNotificationScheduler;
 
 
-  /** The service as Android makes it, which takes the location requester from the app's graph. */
+  /** The service as Android makes it, which takes the alarm path's scheduling from the app's graph. */
   public ZmanimService() {
     this( null );
   }
 
 
   /**
-   * @param givenRequester asks for the location in place of the app graph's requester, so that a test decides what
-   *  each request's acquirer does.
+   * @param alertSchedulingFactory makes the alarm path's scheduling for the service's scheduler, in place of the app
+   *  graph's, so that a test decides what each request's acquirer does.
    */
   @VisibleForTesting
-  ZmanimService( @Nullable LocationRequester givenRequester ) {
-    this.givenRequester = givenRequester;
+  ZmanimService( @Nullable Function1<Function1<? super ZmanimLocation, Unit>, AlertScheduling> alertSchedulingFactory ) {
+    this.alertSchedulingFactory = alertSchedulingFactory;
   }
 
 
@@ -159,10 +148,15 @@ public class ZmanimService
     final Thread.UncaughtExceptionHandler exceptionHandler = Thread.getDefaultUncaughtExceptionHandler();
     Thread.setDefaultUncaughtExceptionHandler( exceptionHandler );
 
-    if ( locationRequester == null ) {
+    if ( alertScheduling == null ) {
       AppComponent graph = AppGraph.from( this );
-      locationRequester = ( givenRequester != null ) ? givenRequester : graph.getLocationRequester();
-      locationStore = graph.getLocationStore();
+      clock = graph.getClock();
+      Function1<Function1<? super ZmanimLocation, Unit>, AlertScheduling> newAlertScheduling =
+        ( alertSchedulingFactory != null ) ? alertSchedulingFactory : graph.getAlertScheduling();
+      alertScheduling = newAlertScheduling.invoke( location -> {
+        scheduleAlarms( location );
+        return Unit.INSTANCE;
+      } );
     }
 
     if ( zmanNotificationScheduler == null ) {
@@ -196,12 +190,6 @@ public class ZmanimService
 
       DisplayNotificationService.createNotificationChannel( this, zmanCallback );
     }
-
-
-    if ( locationAcquiredHandler == null ) {
-      locationAcquiredHandler = new LocationAcquiredHandler();
-      eventBus.addHandler( locationAcquiredHandler );
-    }
   }
 
 
@@ -209,14 +197,9 @@ public class ZmanimService
   public void onDestroy() {
 
     // Might be null if we get stopped before we're fully started...
-    if ( null != locationRequester ) {
-      locationRequester.cancel( ownRequest );
-      locationRequester = null;
-    }
-
-    if ( locationAcquiredHandler != null ) {
-      eventBus.removeHandler( locationAcquiredHandler );
-      locationAcquiredHandler = null;
+    if ( null != alertScheduling ) {
+      alertScheduling.cancel();
+      alertScheduling = null;
     }
 
     super.onDestroy();
@@ -239,7 +222,9 @@ public class ZmanimService
         break;
 
       case SCHEDULE_FROM_CURRENT_LOCATION:
-        scheduleFromCurrentLocation();
+        if ( alertScheduling != null ) {
+          alertScheduling.scheduleFromCurrentAnswer();
+        }
         break;
     }
 
@@ -251,69 +236,16 @@ public class ZmanimService
     // We have to figure out where we are in order to see when the next alarm is.
     final CachedLocationUsage cachedLocationUsage = force ? CachedLocationUsage.NEVER : CachedLocationUsage.PREFER;
 
-    if ( ( locationRequester == null ) || ( locationStore == null ) ) {
-      return;
+    if ( alertScheduling != null ) {
+      alertScheduling.requestAndSchedule( cachedLocationUsage );
     }
-
-    long request = locationRequester.request( cachedLocationUsage );
-    ownRequest = request;
-
-    // The work is not done until the request has its answer, which the event bus hands to the alarm handler: the
-    //  system may stop the app's process once this returns, and, in the background, before a fix arrives or is named.
-    // The handler runs on the main thread, from the store's bridge to the bus. It runs before this service is
-    //  destroyed only because the bridge's delivery is queued on the main thread before the service's teardown.
-    locationRequester.awaitAcquisition();
-    FirstAnswerWait.block( locationStore, request );
-  }
-
-
-  private void scheduleFromCurrentLocation() {
-
-    if ( locationStore == null ) {
-      return;
-    }
-
-    LocationAnswer answer = locationStore.getState().getValue().getAnswer();
-    if ( answer instanceof LocationAnswer.Found ) {
-      ZmanimLocation location = ( (LocationAnswer.Found)answer ).getLocation();
-      if ( !location.isInvalid ) {
-        scheduleAlarms( location );
-      }
-    }
-  }
-
-
-  private void handleLocation(
-    final ZmanimLocation  location
-  ) {
-
-    if ( locationAcquiredHandler == null ) {
-      // This is NOT supposed to happen. Send some data to try and diagnose.
-      //  UPDATE: Yet, now all of a sudden, I am seeing it! For me, this is happening after I go into the emulator
-      //    settings and change the time to test some alerting functionality...
-      return;
-    }
-    else {
-
-      eventBus.removeHandler( locationAcquiredHandler );
-      locationAcquiredHandler = null;
-
-      if ( location.isInvalid ) {
-        // Generally, this means that we don't have permission to acquire the location. This can happen
-        //  after the initial installation, before the user has had a chance to respond to the prompt.
-        return;
-      }
-    }
-
-
-    scheduleAlarms( location );
   }
 
 
   private void scheduleAlarms( final ZmanimLocation location ) {
 
-    Calendar now = Calendar.getInstance();
-    now.setTimeZone( location.getTimeZone() );
+    Calendar now = Calendar.getInstance( location.getTimeZone() );
+    now.setTimeInMillis( clock.millis() );
     zmanNotificationScheduler.run( location, now );
   }
 
@@ -384,27 +316,6 @@ public class ZmanimService
       );
     }
 
-  }
-
-
-  private class LocationAcquiredHandler
-    extends LocationAcquiredEvent.Handler {
-
-
-    @Override
-    public void onLocationAcquired(
-      ZmanimLocation location
-    ) {
-      handleLocation( location );
-    }
-
-
-    @Override
-    public void onError(
-      @NonNull  LocationError   error,
-      @Nullable ZmanimLocation  location
-    ) {
-    }
   }
 
 
