@@ -21,7 +21,7 @@ Java 21. Gradle itself runs on JetBrains Java 25 (`gradle/gradle-daemon-jvm.prop
 
 | Module | What | Language |
 |---|---|---|
-| `:ZmanUtils` | Event bus, MVP base types, `TelemetryTracker`. | Kotlin Multiplatform (`commonMain`, `jvmCommonMain`, `androidMain` via the AGP KMP library plugin) |
+| `:ZmanUtils` | `TelemetryTracker` only. | Kotlin Multiplatform (`commonMain`, with JVM and Android targets via the AGP KMP library plugin), `explicitApi()` |
 | `:ZmanAndroid` | Android code shared by the apps: the device's fused location source (`FusedLocationSource`, `PlayServicesFusedClient`). | Kotlin Multiplatform with an Android target only, via the AGP KMP library plugin, `explicitApi()` |
 | `:PrayerEngine` | The prayer model (books, prayers, blocks, runs, notes, conditions), its JSON format, `BookJson`, and the day rules (`RuleEvaluator`, `ZmanLibRules`). | Kotlin Multiplatform (`commonMain`; `jvmCommonMain`, shared by `jvm()` and Android, depends on `:ZmanLib` for the day rules), `explicitApi()` |
 | `:ZmanLib` | The domain: Hebrew calendar, holidays, zmanim, locations, notification scheduling. Wraps KosherJava. | Kotlin (JVM/Android), `explicitApi()` |
@@ -44,7 +44,6 @@ Always use the Gradle wrapper from the repository root (`./gradlew`). Versions l
 ```bash
 ./gradlew test assembleDebug verifyRoborazziDebug   # unit tests + screenshot verification + debug build
 ./gradlew :ZmanLib:test                              # just the domain tests
-./gradlew :ZmanUtils:jvmTest                         # just ZmanUtils' tests (`test` also works)
 ./gradlew :Zmanim:testDebugUnitTest                  # Zmanim's JVM tests (Robolectric)
 ./gradlew :Zmanim:installDebug                       # install on the connected device/emulator
 ./gradlew :ZehutYosef:installBarMitzvahDebug         # (or installSidurDebug)
@@ -111,7 +110,6 @@ The build needs a `local.properties` with `sdk.dir=` (not committed). The Gradle
 | Layer | Where | How to run |
 |---|---|---|
 | Domain tests (JUnit 5), incl. a golden table of every zman's time | `ZmanLib/src/test` (`golden/`, `upgrade/`) | `:ZmanLib:test` |
-| ZmanUtils tests (kotlin-test) | `ZmanUtils/src/jvmTest` | `:ZmanUtils:jvmTest` |
 | ZmanAndroid host tests (JUnit 4 via the vintage engine, Robolectric, Mockito) | `ZmanAndroid/src/androidHostTest` | `:ZmanAndroid:test` |
 | PrayerEngine tests (kotlin-test) | `PrayerEngine/src/commonTest`, `PrayerEngine/src/jvmTest` (the day rules) | `:PrayerEngine:jvmTest` |
 | Robolectric tests (JUnit 4 via the vintage engine), incl. notification pipeline, permission logic, saved-state upgrade tests | `Zmanim/src/test`, `ZehutYosef/src/test`, and for the `sidur` reader `ZehutYosef/src/testSidur` (Compose tests under Robolectric) | `test` |
@@ -307,6 +305,9 @@ instrumented tests against a physical phone that has the real app installed.
   Phase 3 (the siddur: `:PrayerEngine`, the converter, the `sidur` reader), with decisions D1 to
   D27 in the design's section 9. `reader-chrome-design.md` and `reader-chrome-implementation.md`
   next to them cover the reader's top bar, drawer and bookmarks.
+- `docs/modernization/phase4a/phase-4a-design.md` and `phase-4a-implementation.md`: the same for
+  Phase 4a (dependency injection, the location store and ViewModels, then Compose screens and a
+  widget), with decisions D1 to D16 in the design's section 13.
 
 ## Quick answers
 
