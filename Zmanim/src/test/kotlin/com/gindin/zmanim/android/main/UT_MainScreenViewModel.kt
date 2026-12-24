@@ -70,7 +70,7 @@ class UT_MainScreenViewModel {
     MainScreenViewModel(
       locationStore,
       SharedPrefsItemSettingsChanges(context),
-      SelectedDateStore(clock),
+      SelectedDateStore { clock },
       DayHeaderBuilder(context),
       DayItemsBuilder(context, dispatcher),
       LocationRefresher { refreshes++ },

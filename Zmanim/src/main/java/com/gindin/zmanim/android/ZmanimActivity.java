@@ -208,7 +208,8 @@ public class ZmanimActivity
 
     determiningLocationDialog = new DeterminingLocation( this );
 
-    // The ViewModel comes from the provider, which keeps it across a rotation and clears it with the activity.
+    // The ViewModel comes from the provider, which keeps it across a rotation and clears it with the activity. So a
+    //  rotated screen keeps the day the user picked, and a new screen gets a new ViewModel, which starts on today.
     viewModel = new ViewModelProvider( this, AppGraph.from( this ).getMainScreenViewModelFactory() )
       .get( MainScreenViewModel.class );
 
@@ -252,6 +253,9 @@ public class ZmanimActivity
   @Override
   protected void onResume() {
     super.onResume();
+
+    // After midnight or a change of time zone, a day the user did not pick moves to the new today.
+    viewModel.followToday();
 
     final SharedPreferences locationPrefs = getSharedPreferences( ZmanimPrefs.LOCATION_MANAGEMENT.name(), Context.MODE_PRIVATE );
     final boolean isUsingElevation = locationPrefs.getBoolean( LocationProviders.USE_ELEVATION.name(), false );
