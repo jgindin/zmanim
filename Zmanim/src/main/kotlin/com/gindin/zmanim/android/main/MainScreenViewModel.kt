@@ -89,6 +89,9 @@ class MainScreenViewModel(
 
   fun selectDate(date: HebrewDate) = dateStore.select(date)
 
+  /** Moves a day the user did not choose to today, as the screen comes back. */
+  fun followToday() = dateStore.followToday()
+
   fun refresh() = refresher.refresh()
 
   fun chooseZman(zman: Zman) = choiceSaver.save(zman)

@@ -47,6 +47,16 @@ class UT_MainScreenViewModelFactory {
     assertNotSame(viewModel, viewModelOf(Owner()))
   }
 
+  // Each screen has its own selected day, so a new screen opens on today, whatever day another
+  //  screen picked.
+  @Test
+  fun aNewScreenStartsOnTodayAfterAnotherPickedADay() {
+    val today = SelectedDateStore { graph.clock }.date.value
+    viewModelOf(Owner()).selectDate(today.tomorrow())
+
+    assertEquals(today, viewModelOf(Owner()).state.value.date)
+  }
+
   @Test(expected = IllegalArgumentException::class)
   fun itMakesNoOtherViewModel() {
     graph.mainScreenViewModelFactory.create(OtherViewModel::class.java)
