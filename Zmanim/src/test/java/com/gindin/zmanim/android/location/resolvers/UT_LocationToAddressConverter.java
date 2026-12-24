@@ -90,7 +90,15 @@ public class UT_LocationToAddressConverter {
   /** Sends the location to be named or found the way the app does, and lets the converter handle it. */
   private void resolvePlace( ZmanimLocation location ) {
 
-    LocationToAddressConverter.enqueueWork( context, location, LocationToAddressConverter.Actions.RESOLVE_PLACE );
+    long current = AppGraph.from( context ).getLocationStore().getState().getValue().getRequest();
+    resolvePlace( location, current );
+  }
+
+
+  /** Sends the location to be named or found for {@code request}, and lets the converter handle it. */
+  private void resolvePlace( ZmanimLocation location, long request ) {
+
+    LocationToAddressConverter.enqueueWork( context, location, LocationToAddressConverter.Actions.RESOLVE_PLACE, request );
     List<Intent> work = LocationHandovers.startingService( LocationHandovers.drainIntents(),
       LocationToAddressConverter.class );
     Assert.assertEquals( 1, work.size() );
@@ -356,6 +364,42 @@ public class UT_LocationToAddressConverter {
     Assert.assertEquals( request, snapshot.getRequest() );
     Assert.assertTrue( snapshot.getAnswered() );
     Assert.assertTrue( snapshot.getAnswer() instanceof LocationAnswer.Failed );
+  }
+
+
+  /** A newer request replaced the one the lookup was sent for, so the lookup is too late to answer. */
+  @Test
+  public void aLookupForAnEarlierRequestLeavesTheCurrentOneUnanswered() throws IOException {
+
+    Mockito.when( geocoder.getFromLocation( 42.65, -73.76, 5 ) ).thenReturn( Collections.singletonList( albany() ) );
+    LocationStore store = AppGraph.from( context ).getLocationStore();
+    long first = store.beginRequest();
+    long second = store.beginRequest();
+
+    resolvePlace( nearAlbany(), first );
+
+    Assert.assertEquals( new LocationSnapshot( null, second, false ), store.getState().getValue() );
+  }
+
+
+  /** Work the released app queued names no request; it answers the one that is current. */
+  @Test
+  public void aLookupThatNamesNoRequestAnswersTheCurrentOne() throws IOException {
+
+    Mockito.when( geocoder.getFromLocation( 42.65, -73.76, 5 ) ).thenReturn( Collections.singletonList( albany() ) );
+    LocationStore store = AppGraph.from( context ).getLocationStore();
+    store.beginRequest();
+    long current = store.beginRequest();
+
+    Intent work = new Intent( context, LocationToAddressConverter.class );
+    work.setAction( LocationToAddressConverter.Actions.RESOLVE_PLACE.name() );
+    work.putExtra( "LOCATION", ZmanLocationUtil.toBundle( nearAlbany() ) );
+    converter.onHandleWork( work );
+
+    LocationSnapshot snapshot = store.getState().getValue();
+    Assert.assertEquals( current, snapshot.getRequest() );
+    Assert.assertTrue( snapshot.getAnswered() );
+    Assert.assertTrue( snapshot.getAnswer() instanceof LocationAnswer.Found );
   }
 
 

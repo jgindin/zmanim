@@ -62,6 +62,16 @@ class UT_AcquiredLocationRouter {
   }
 
   @Test
+  fun aLocationWithoutANameIsSentToBeNamedForTheCurrentRequest() {
+    store.beginRequest()
+    val current = store.beginRequest()
+
+    router.acquired(fix)
+
+    assertEquals(current, LocationHandovers.drainPlaceLookups().single().request)
+  }
+
+  @Test
   fun aNamedLocationAlreadyInHandIsTheAnswerToARequestOfItsOwn() {
     val named = ZmanimLocation.Builder().from(fix).locationName("Albany, New York").build()
 
@@ -90,7 +100,9 @@ class UT_AcquiredLocationRouter {
 
     router.known(typed)
 
-    assertEquals("RESOLVE_PLACE", LocationHandovers.drainPlaceLookups().single().action)
+    val lookup = LocationHandovers.drainPlaceLookups().single()
+    assertEquals("RESOLVE_PLACE", lookup.action)
+    assertEquals(answered.request, lookup.request)
     assertEquals(answered, store.state.value)
   }
 
