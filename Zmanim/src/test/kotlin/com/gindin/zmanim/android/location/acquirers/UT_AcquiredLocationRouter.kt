@@ -71,13 +71,27 @@ class UT_AcquiredLocationRouter {
     assertTrue(LocationHandovers.drainPlaceLookups().isEmpty())
   }
 
+  /**
+   * A typed place that was not found is kept by the screen and sent again on each resume. No
+   * request begins for it, so the screen does not show that it is looking for the location.
+   */
   @Test
-  fun anUnnamedLocationAlreadyInHandIsSentToBeNamedForARequestOfItsOwn() {
-    router.known(fix)
+  fun aLocationAlreadyInHandStillToBeNamedIsSentToBeNamedWithoutANewRequest() {
+    val typed =
+      ZmanimLocation.Builder().locationName("Nowhereville").userName("Nowhereville").build()
+    store.beginRequest()
+    store.publishFirst(
+      LocationAnswer.Failed(
+        LocationError(LocationError.Code.PLACE_NOT_FOUND, "Nowhereville"),
+        typed,
+      )
+    )
+    val answered = store.state.value
+
+    router.known(typed)
 
     assertEquals("RESOLVE_PLACE", LocationHandovers.drainPlaceLookups().single().action)
-    assertEquals(1L, store.state.value.request)
-    assertFalse(store.state.value.answered)
+    assertEquals(answered, store.state.value)
   }
 
   /** The answer the waiting request asked for is on its way, and is newer. */
