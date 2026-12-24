@@ -6,8 +6,6 @@ package com.gindin.zmanim.android;
 
 import com.gindin.zmanim.android.di.AppComponent;
 import com.gindin.zmanim.android.di.AppComponentKt;
-import com.gindin.zmanim.android.location.store.LocationStoreBusBridge;
-import com.gindin.zmanim.android.service.ZmanimService;
 
 import android.app.Application;
 import android.content.Context;
@@ -42,9 +40,6 @@ public class ZmanimApplication
     super.onCreate();
 
     component = AppComponentKt.createAppComponent( this );
-
-    // Temporary, until the main screen and the alarm path read the location store themselves.
-    new LocationStoreBusBridge( component.getLocationStore(), ZmanimService.ZMANIM_EVENT_BUS ).start();
   }
 
 

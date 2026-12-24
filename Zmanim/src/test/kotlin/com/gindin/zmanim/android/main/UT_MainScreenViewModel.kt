@@ -11,15 +11,18 @@ import app.cash.turbine.test
 import com.gindin.zmanim.android.location.LocationError
 import com.gindin.zmanim.android.location.store.LocationAnswer
 import com.gindin.zmanim.android.location.store.LocationStore
+import com.gindin.zmanim.android.main.MainScreenFixtures.september7
 import com.gindin.zmanim.android.main.MainScreenFixtures.september7Zmanim
 import com.gindin.zmanim.android.main.MainScreenFixtures.september7ZmanimWithSecondsAndAChoice
 import com.gindin.zmanim.android.main.MainScreenFixtures.september9
 import com.gindin.zmanim.android.main.MainScreenFixtures.september9Zmanim
 import com.gindin.zmanim.android.main.MainScreenFixtures.shown
 import com.gindin.zmanim.android.main.MainScreenFixtures.yonkers
+import com.gindin.zmanim.android.main.MainScreenFixtures.yonkersFixedAt
 import com.gindin.zmanim.android.prefs.PersonalPreferences
 import com.gindin.zmanim.android.prefs.ZmanimPrefs
 import com.gindin.zmanlib.location.ZmanimLocation
+import com.gindin.zmanlib.zman.Zman
 import com.gindin.zmanlib.zman.Zmanim
 import java.time.Clock
 import java.time.Instant
@@ -60,6 +63,8 @@ class UT_MainScreenViewModel {
 
   private var refreshes = 0
 
+  private val chosen = mutableListOf<Zman>()
+
   // Made in each test after the main dispatcher is the test's, since its scope runs on main.
   private val viewModel by lazy {
     MainScreenViewModel(
@@ -69,6 +74,7 @@ class UT_MainScreenViewModel {
       DayHeaderBuilder(context),
       DayItemsBuilder(context, dispatcher),
       LocationRefresher { refreshes++ },
+      ZmanChoiceSaver { chosen += it },
     )
   }
 
@@ -291,5 +297,53 @@ class UT_MainScreenViewModel {
   fun refreshAsksForTheLocation() {
     viewModel.refresh()
     assertEquals(1, refreshes)
+  }
+
+  // The place in each answer counts, even when it equals the one shown: a newer fix at the same
+  //  place has a newer time, which the place's details show.
+  @Test
+  fun aNewerAnswerAtAnEqualPlaceShowsItsDetails() =
+    runTest(dispatcher) {
+      val later = yonkersFixedAt(LATER_FIX_TIME)
+      locationStore.publishFirst(LocationAnswer.Found(yonkers))
+      viewModel.state.test {
+        advanceUntilIdle()
+        assertEquals(yonkers.toString(), expectMostRecentItem().header.placeDetails)
+
+        locationStore.publishFirst(LocationAnswer.Found(later), locationStore.beginRequest())
+        advanceUntilIdle()
+        assertEquals(later.toString(), expectMostRecentItem().header.placeDetails)
+      }
+    }
+
+  @Test
+  fun theStateCarriesTheDayAndThePlaceItShows() =
+    runTest(dispatcher) {
+      viewModel.state.test {
+        advanceUntilIdle()
+        val before = expectMostRecentItem()
+        assertEquals(september7, before.date)
+        assertNull(before.location)
+
+        locationStore.publishFirst(LocationAnswer.Found(yonkers))
+        viewModel.selectDate(september9)
+        advanceUntilIdle()
+        val after = expectMostRecentItem()
+        assertEquals(september9, after.date)
+        assertEquals(yonkers, after.location)
+      }
+    }
+
+  @Test
+  fun choosingAZmanSavesTheChoice() {
+    val zman = september7.getZmanim(yonkers).first().getByName("GR'A 96 Minutes Zmaniyot")!!
+
+    viewModel.chooseZman(zman)
+
+    assertEquals(listOf(zman), chosen)
+  }
+
+  private companion object {
+    const val LATER_FIX_TIME = 60_000L
   }
 }

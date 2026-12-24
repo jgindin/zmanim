@@ -4,37 +4,38 @@
 
 package com.gindin.zmanim.android;
 
-import com.gindin.eventBus.EventBus;
-import com.gindin.mvp.Presenter;
 import com.gindin.util.EdgeToEdgeUtil;
 import com.gindin.util.LogUtils;
-import com.gindin.zmanim.android.datePicker.HebrewDateChangedEvent;
 import com.gindin.zmanim.android.di.AppGraph;
-import com.gindin.zmanim.android.display.daily.header.DateDisplayModule;
-import com.gindin.zmanim.android.display.daily.header.EditLocationPrefsEvent;
-import com.gindin.zmanim.android.display.daily.header.LocationDisplayModule;
-import com.gindin.zmanim.android.display.daily.main.ZmanimDisplayModule;
+import com.gindin.zmanim.android.display.daily.header.DateViewImpl;
+import com.gindin.zmanim.android.display.daily.header.LocationViewImpl;
+import com.gindin.zmanim.android.display.daily.main.ZmanimViewImpl;
 import com.gindin.zmanim.android.feedback.FeedbackFragment;
-import com.gindin.zmanim.android.location.LocationAcquiredEvent;
 import com.gindin.zmanim.android.location.LocationError;
-import com.gindin.zmanim.android.location.RequestLocationUpdateEvent;
 import com.gindin.zmanim.android.location.ZmanLocationUtil;
 import com.gindin.zmanim.android.location.acquirers.PlayServicesFusedClient;
+import com.gindin.zmanim.android.main.LocationSignals;
+import com.gindin.zmanim.android.main.MainScreenBinding;
+import com.gindin.zmanim.android.main.MainScreenState;
+import com.gindin.zmanim.android.main.MainScreenStateObserver;
+import com.gindin.zmanim.android.main.MainScreenViewModel;
 import com.gindin.zmanim.android.messageDisplay.ApproximateLocationWarning;
 import com.gindin.zmanim.android.messageDisplay.DeterminingLocation;
 import com.gindin.zmanim.android.messageDisplay.MessageDisplayer;
 import com.gindin.zmanim.android.messageDisplay.ExplainWhyWeNeedLocationDialog;
+import com.gindin.zmanim.android.prefs.LocationProviderPreferences;
 import com.gindin.zmanim.android.prefs.LocationProviders;
+import com.gindin.zmanim.android.prefs.PersonalPreferences;
 import com.gindin.zmanim.android.prefs.PersonalPrefsManager;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanim.android.prefs.ZmanimSelectionPrefsManager;
 import com.gindin.zmanim.android.service.ZmanimReceiver;
 import com.gindin.zmanim.android.service.ZmanimService;
-import com.gindin.zmanlib.calendar.HebrewCalendar;
-import com.gindin.zmanlib.calendar.HebrewDate;
+import com.gindin.zmanim.android.zmanList.ZmanimSelector;
 import com.gindin.zmanlib.calendar.formatters.HebrewDateFormatter;
 import com.gindin.zmanlib.location.LatitudeLongitudeParser;
 import com.gindin.zmanlib.location.ZmanimLocation;
+import com.gindin.zmanlib.zman.ZmanFormatter;
 import com.gindin.zmanlib.zman.ZmanimFactory;
 
 import androidx.annotation.NonNull;
@@ -42,6 +43,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
+import androidx.lifecycle.ViewModelProvider;
 import com.google.android.gms.common.GoogleApiAvailability;
 import com.google.android.gms.common.GooglePlayServicesUtil;
 import com.google.android.material.snackbar.Snackbar;
@@ -70,15 +72,14 @@ import android.view.MotionEvent;
 import android.view.View;
 
 import java.text.DateFormat;
-import java.util.ArrayList;
 import java.util.Date;
-import java.util.List;
 
 /**
  * Entry point to the Android application which displays zmanim.
  */
 public class ZmanimActivity
-  extends AppCompatActivity {
+  extends AppCompatActivity
+  implements MainScreenStateObserver {
 
   private static final String                               LOCATION_BUNDLE_KEY = "last known location";
 
@@ -90,24 +91,20 @@ public class ZmanimActivity
    */
   static final int                                          NOTIFICATION_PERMISSION_REQUEST_CODE = 100;
 
-  private final List<Presenter<?>>                          loadedPresenters = new ArrayList<>();
+  /** The main screen's state, and the user's actions on it. */
+  private MainScreenViewModel                               viewModel;
 
-  /** What date is currently being viewed? */
-  private HebrewDate                                        currentDate;
+  private DateViewImpl                                      dateView;
+
+  private LocationViewImpl                                  locationView;
+
+  private ZmanimViewImpl                                    zmanimView;
 
   /** We want to detect swiping. */
   private GestureDetector                                   gestureDetector;
 
-  /** Listen for requests to get a new location. */
-  private RequestLocationUpdateEvent.Handler                locationRequestHandler;
-
-  private LocationAcquiredEvent.Handler                     rawLocationAcquiredHandler;
-
   // TODO: Inject this
   private PersonalPrefsManager                              personalPrefsManager;
-
-  // TODO: Inject this
-  private EventBus                                          eventBus;
 
 
   /** We use a progress dialog to let the user know we're working. */
@@ -115,8 +112,6 @@ public class ZmanimActivity
 
   // TODO: Inject this
   private MessageDisplayer                                  messageDisplayer = new MessageDisplayer();
-
-  private HebrewDateChangedEvent.Handler                    dateChangedHandler;
 
   private ZmanimLocation                                    lastKnownLocation;
 
@@ -213,40 +208,23 @@ public class ZmanimActivity
 
     determiningLocationDialog = new DeterminingLocation( this );
 
-    eventBus = ZmanimService.ZMANIM_EVENT_BUS;
+    // The ViewModel comes from the provider, which keeps it across a rotation and clears it with the activity.
+    viewModel = new ViewModelProvider( this, AppGraph.from( this ).getMainScreenViewModelFactory() )
+      .get( MainScreenViewModel.class );
 
-    // todo: Move to background thread????????
+    ZmanFormatter zmanFormatter = new ZmanFormatter( () ->
+      personalPrefsManager.getBoolean( PersonalPreferences.Prefs.SHOW_SECONDS.name(), false ) );
 
-    DateDisplayModule dateDisplayModule = new DateDisplayModule( this, eventBus );
-    loadedPresenters.add( dateDisplayModule.create() );
-
-    LocationDisplayModule locationDisplayModule = new LocationDisplayModule( this, eventBus );
-    loadedPresenters.add( locationDisplayModule.create() );
-
-    ZmanimDisplayModule zmanimDisplayModule = new ZmanimDisplayModule( this, eventBus, personalPrefsManager);
-    loadedPresenters.add( zmanimDisplayModule.create() );
+    dateView = new DateViewImpl( viewModel::selectDate, this );
+    locationView = new LocationViewImpl( this::editLocationPrefs, this );
+    zmanimView = new ZmanimViewImpl( this, viewModel::chooseZman, new ZmanimSelector( this, zmanFormatter ) );
 
     setupViewListeners();
 
-    dateChangedHandler = new HebrewDateChangeHandler();
-    eventBus.addHandler( dateChangedHandler );
-
-    locationRequestHandler = new RequestLocationUpdateEvent.Handler() {
-      @Override
-      public void onLocationUpdateRequested( final RequestLocationUpdateEvent event ) {
-        runOnUiThread( () -> determiningLocationDialog.show() );
-      }
-    };
-    eventBus.addHandler( locationRequestHandler );
+    MainScreenBinding.observe( this, viewModel, this );
 
     // Now start listening for location changes...
-    rawLocationAcquiredHandler = new RawLocationAcquiredHandler();
-    eventBus.addHandler( rawLocationAcquiredHandler );
-
-    // Have to get setup for today.
-    // TODO:  We should actually be storing the date the user is viewing in the savedInstanceState!
-    currentDate = HebrewCalendar.today();
-    eventBus.fire( new HebrewDateChangedEvent( currentDate ) );
+    AppGraph.from( this ).getLocationSignalObserver().observe( this, new ScreenLocationSignals() );
 
     // Make sure that we're going to update our alarms...
     ZmanimReceiver.scheduleRepeatingChecks( this );
@@ -317,10 +295,6 @@ public class ZmanimActivity
   @Override
   protected void onDestroy() {
 
-    eventBus.removeHandler( locationRequestHandler );
-    eventBus.removeHandler( dateChangedHandler );
-    eventBus.removeHandler( rawLocationAcquiredHandler );
-
     determiningLocationDialog.dismiss();
     if ( notificationPermissionDialog != null ) {
       notificationPermissionDialog.dismiss();
@@ -328,11 +302,6 @@ public class ZmanimActivity
     if ( exactAlarmPermissionDialog != null ) {
       exactAlarmPermissionDialog.dismiss();
     }
-
-    for ( Presenter<?> presenter : loadedPresenters ) {
-      presenter.destroy();
-    }
-    loadedPresenters.clear();
 
     super.onDestroy();
   }
@@ -376,7 +345,7 @@ public class ZmanimActivity
           // Tell the user they'll have to choose either a specific place or a lat/long, but we can't use their location...
           handleNoLocationPermissions();
           showErrorMessage( getResources().getString( R.string.play_services_not_available ), R.string.edit_location,
-            v -> eventBus.fire( new EditLocationPrefsEvent() )
+            v -> editLocationPrefs()
           );
         }
         break;
@@ -386,11 +355,33 @@ public class ZmanimActivity
           // Tell the user they'll have to choose either a specific place or a lat/long, but we can't use their location...
           handleNoLocationPermissions();
           showErrorMessage( getResources().getString( R.string.no_location_management_action ), R.string.edit_location,
-            v -> eventBus.fire( new EditLocationPrefsEvent() )
+            v -> editLocationPrefs()
           );
         }
         break;
     }
+  }
+
+
+  /** Draws the main screen's state into its views. */
+  @Override
+  public void render( @NonNull MainScreenState state ) {
+
+    dateView.display( state.getHeader(), state.getDate() );
+    locationView.display( state.getHeader() );
+    zmanimView.display( state.getItems(), state.getDate(), state.getLocation() );
+
+    final String formattedDate = HebrewDateFormatter.getInstance( HebrewDateFormatter.Style.LONG )
+      .format( state.getDate(), lastKnownLocation );
+    LogUtils.setContext( "HebrewDate", formattedDate  );
+  }
+
+
+  /** Lets the user change how the location is found; onActivityResult() hears whether they did. */
+  private void editLocationPrefs() {
+
+    startActivityForResult( new Intent( this, LocationProviderPreferences.class ),
+      Activities.EDIT_LOCATION_PREFERENCES.ordinal() );
   }
 
 
@@ -617,7 +608,7 @@ public class ZmanimActivity
             }
             else {
               locationPermissionFlowActive = false;
-              eventBus.fire( new EditLocationPrefsEvent() );
+              editLocationPrefs();
             }
           }
         );
@@ -643,7 +634,7 @@ public class ZmanimActivity
               }
               else {
                 locationPermissionFlowActive = false;
-                eventBus.fire( new EditLocationPrefsEvent() );
+                editLocationPrefs();
               }
             }
           );
@@ -726,7 +717,7 @@ public class ZmanimActivity
       if ( !anyGranted( grantResults ) ) {
         handleNoLocationPermissions();
         showErrorMessage( R.string.cannot_use_dynamic_location, R.string.edit_location,
-          v -> eventBus.fire( new EditLocationPrefsEvent() )
+          v -> editLocationPrefs()
         );
       }
       else if ( NEED_TO_REQUEST_BACKGROUND_LOCATION_PERMISSION ) {
@@ -749,7 +740,7 @@ public class ZmanimActivity
       //  the refresh...
       if ( ( grantResults.length <= 0 ) || ( grantResults[ 0 ] != PackageManager.PERMISSION_GRANTED ) ) {
         showErrorMessage( R.string.cannot_show_notifications, R.string.action_dismiss,
-          v -> eventBus.fire( new EditLocationPrefsEvent() )
+          v -> editLocationPrefs()
         );
       }
       else {
@@ -887,7 +878,7 @@ public class ZmanimActivity
     }
 
     if ( id == R.id.location_prefs ) {
-      eventBus.fire( new EditLocationPrefsEvent() );
+      editLocationPrefs();
       return true;
     }
 
@@ -947,7 +938,7 @@ public class ZmanimActivity
   private void refresh( boolean acquireLocation ) {
 
     if ( acquireLocation ) {
-      ZmanimService.enqueueWork( this, ZmanimService.Actions.FIND_LOCATION, true );
+      viewModel.refresh();
     }
     else {
       AppGraph.from( this ).getAcquiredLocationRouter().known( lastKnownLocation );
@@ -982,15 +973,13 @@ public class ZmanimActivity
       }
 
       if ( Math.abs( xVelocity ) > Math.abs( yVelocity ) ) {
-        HebrewDateChangedEvent event;
         if ( xDiff > 0 ) {
-          event = new HebrewDateChangedEvent( currentDate.tomorrow() );
+          viewModel.nextDay();
         }
         else {
-          event = new HebrewDateChangedEvent( currentDate.yesterday() );
+          viewModel.previousDay();
         }
 
-        eventBus.fire( event );
         return true;
       }
 
@@ -1001,41 +990,32 @@ public class ZmanimActivity
 
 
 
-  private class HebrewDateChangeHandler
-    extends HebrewDateChangedEvent.Handler {
+  /** Shows the "determining location" dialog while a request runs, and what its answer means for the user. */
+  private class ScreenLocationSignals
+    implements LocationSignals {
 
     @Override
-    public void onHebrewDateChanged( HebrewDate newDate ) {
-      currentDate = newDate;
-
-      final String formattedDate = HebrewDateFormatter.getInstance( HebrewDateFormatter.Style.LONG )
-        .format( newDate, lastKnownLocation );
-      LogUtils.setContext( "HebrewDate", formattedDate  );
+    public void requestStarted() {
+      determiningLocationDialog.show();
     }
-  }
 
-
-  private class RawLocationAcquiredHandler
-    extends LocationAcquiredEvent.Handler {
 
     @Override
-    public void onLocationAcquired(
-      final ZmanimLocation location
-    ) {
+    public void found( @NonNull ZmanimLocation location ) {
 
       LogUtils.setContext( "Location", location.toString() );
 
-      runOnUiThread( () -> rebuildUI( location, null ) );
+      rebuildUI( location, null );
     }
 
 
     @Override
-    public void onError(
+    public void failed(
       @NonNull  LocationError   error,
-      @Nullable ZmanimLocation  location
+      @Nullable ZmanimLocation  lastKnown
     ) {
 
-      runOnUiThread( () -> rebuildUI( location, error ) );
+      rebuildUI( lastKnown, error );
     }
   }
 
