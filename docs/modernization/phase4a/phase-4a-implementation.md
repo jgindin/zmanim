@@ -30,9 +30,9 @@
 
 ## Review Focus
 
-1. **A refresh during the alarm path's wait.** The user taps refresh while the periodic check waits for a fix: the waiter must get the new request's answer, schedule once, and not hang. Test in Task 4.
+1. **A refresh during the alarm path's wait.** The user taps refresh while the periodic check waits for its request's first answer (the named place, since every fix is named before it is an answer): the waiter must get the new request's answer, schedule once, and not hang. Test in Task 4.
 2. **Location permission revoked or never granted.** The store's answer is an error with no location; the alarm path schedules nothing and returns; the screen shows today's permission message. Tests in Tasks 4 and 7.
-3. **A typed place (static acquirer) that the place namer cannot find.** The first answer is the converter's error, not a silent wait until the timeout. Test in Task 3.
+3. **A typed place (static acquirer) that the place namer cannot find.** The place namer gives the request its first answer, so here that answer is the converter's error, not a silent wait until the timeout. Test in Task 3.
 4. **Process death and a cold start from an old pending intent** (`SCHEDULE_ALARM` with `FORCE_SCHEDULE`, or an unknown action name such as `LOCATION_ACQUIRED` from the released app): the new graph is built, the intent is handled or ignored, no crash. Test in Task 4.
 5. **Swiping days quickly across midnight or a time-zone change:** the header and list always show the same date. Test in Task 6.
 
@@ -75,6 +75,13 @@ The design's 6.6 says "tests move first". Under D14 each test instead moves in t
 
 ### Task 3: The graph, the clock and the location store, written by the acquirers
 
+**Status (2026-12-24):** done (#162). kotlin-inject 0.9.0 with KSP 2.3.16, applied through a new build-logic plugin, `zmanim.ksp-conventions`. Where it differs from the steps:
+- Every fix, typed place and entered coordinate goes to the place namer before it is an answer, as the released app does, so a request's first answer is the named place or the namer's `PLACE_NOT_FOUND`. There is no `publishNamed`. Nothing sends `RESOLVE_LOCATION` work any more, so that action is gone, and the namer ignores work under an action it does not know.
+- The routing lives in a new `AcquiredLocationRouter`, shared by the acquirers and `ZmanimLocationAcquiredService`; `AppLocationAcquirers` behind the `LocationAcquirers` interface makes the acquirers, and `AcquirerType` names them.
+- The screen's kept location on resume never answers another request: `LocationStore.publishKnown` and `beginRequestUnlessWaiting` give it a request of its own, and only when none is waiting. The resume then reschedules alerts through a new service action, `SCHEDULE_FROM_CURRENT_LOCATION`, from the store's current answer. `LocationRequester.cancel(request)` stops only that request, so a service going away leaves a newer request running.
+- `RequestLocationUpdateEvent` stayed as a notice the temporary bridge fired, for the "determining location" dialog, and went with the bridge in Task 6. The alarm path already waited for the store's first answer here.
+- The detekt commit is left out: with `TooManyFunctions` on, the existing `FileGeocodeCache` fails it. Splitting it, `ignorePrivate`, or an exclusion is the maintainer's choice.
+
 **Files:**
 - Catalog commit (shared file, own commit): `gradle/libs.versions.toml` adds `ksp`, `kotlin-inject-runtime`, `kotlin-inject-compiler`, `turbine`.
 - detekt commit (shared, own commit): turn `complexity>TooManyFunctions` on for `:Zmanim` only, through a module-level config file `Zmanim/detekt.yml` layered on the shared one (D12). If the detekt plugin in `build-logic` cannot layer per module, raise it instead of changing `build-logic`.
@@ -113,6 +120,12 @@ The design's 6.6 says "tests move first". Under D14 each test instead moves in t
 
 ### Task 4: The alarm path reads the store
 
+**Status (2026-12-24):** done (#163). `ALARM_ANSWER_TIMEOUT` is 60 seconds. Where it differs from the steps:
+- A first commit tags each place lookup with the number of the request it answers, so a lookup for a replaced request no longer answers the newer one (`publishFirst(answer, request)`; work from the released app, which has no number, answers the current request).
+- `AlertScheduling` is made through an assisted factory, one per service instance. It keeps `awaitAcquisition()` before the wait, as the released app does, so the 60 seconds do not include the device's 30-second fix window. It also handles `SCHEDULE_FROM_CURRENT_LOCATION` (`scheduleFromCurrentAnswer`) and has `cancel()`, which stops the request it started.
+- `AppComponent.locationRequester` is gone; nothing outside the graph needed it.
+- The notification tests give the service a requester whose acquirer answers with the test's location, through `ZmanimService`'s test constructor, which takes the alarm path's `AlertScheduling` factory (the tests call it through `ServiceWithRequester`). No test pins the graph's clock.
+
 **Files:** Modify `ZmanimService.java`. Create `service/AlertScheduling.kt`. Modify `NotificationTestBase.java` and its subclasses as needed. Test: `service/UT_AlertScheduling.kt`, new cases in `UT_ZmanimService` (create if absent).
 
 **Interfaces:**
@@ -127,6 +140,13 @@ The design's 6.6 says "tests move first". Under D14 each test instead moves in t
 - [ ] **Step 6:** Run the PR gates; mutation-check. Commit `Have the alarm path wait for the location store's answer instead of a one-shot event handler.` Bookmark `4a1-alarm-path`; PR.
 
 ### Task 5: The selected date and the main screen's state
+
+**Status (2026-12-24):** done, with Task 6 (#164). Where it differs from the steps:
+- A `Failed` answer keeps the place already shown, as the presenters did; a small reducer (`ShownLocation.kt`) holds that rule, and the ViewModel keeps the shown place for its whole life. `DayHeaderBuilder.build` takes the place to show, not the answer.
+- The items are rebuilt when the zman choices or `SHOW_SECONDS` change, through `ItemSettingsChanges` (`SharedPrefsItemSettingsChanges` watches the preferences).
+- `refresh()` goes through a `LocationRefresher` interface. `LocationSnapshot.waiting` defines "a request is unanswered" in one place.
+- `inIsrael` is always false: `ZmanimLocation` has nothing that reliably marks a place in Israel, so the `IL` test could not be written.
+- The lifecycle ViewModel library is declared in its own catalog commit.
 
 **Files:** Create `main/SelectedDateStore.kt`, `main/DayHeaderBuilder.kt`, `main/DayHeader.kt`, `main/DayItemsBuilder.kt`, `main/DayItem.kt`, `main/MainScreenState.kt`, `main/MainScreenViewModel.kt`. Tests: `UT_SelectedDateStore.kt`, `UT_DayHeaderBuilder.kt`, `UT_DayItemsBuilder.kt`, `UT_MainScreenViewModel.kt`. No screen uses them yet **except** through Task 6, so Tasks 5 and 6 are **one PR** (D14: no code without its caller); they are separate tasks only so each has its own test cycle and review gate.
 
@@ -144,6 +164,14 @@ The design's 6.6 says "tests move first". Under D14 each test instead moves in t
 
 ### Task 6: The main screen draws the ViewModel's state (same PR as Task 5)
 
+**Status (2026-12-24):** done (#164). Where it differs from the steps:
+- `MainScreenViewModelFactory` makes the ViewModel from the graph. The "determining location" dialog and the error messages come from a new `LocationSignalObserver`, which tells the screen each request's start and answer once, under `STARTED`, with no replay after a rotation.
+- `ServiceLocationRefresher` is the production refresh, and the zman choice is saved by `ZmanChoiceSaver` through `MainScreenViewModel.chooseZman`. `MainScreenState` also carries the raw date and place, which the date picker and the zman options need.
+- The dates in the header are drawn only once a place is shown, as before. Each new activity, a rotated one included, starts on today, as the released app does.
+- The MVP view interfaces (`DateView`, `LocationView`, `ZmanimView`) and `RequestLocationUpdateEvent` were deleted too. `ZMANIM_EVENT_BUS` was left with no users, for Task 9.
+- With the interfaces gone, the view classes were renamed without the `Impl` suffix: `DateViewImpl`, `LocationViewImpl` and `ZmanimViewImpl` are now `DateView`, `LocationView` and `ZmanimView`, renamed in a commit of their own so that history follows the files.
+- The lifecycle runtime library is declared in its own catalog commit.
+
 **Files:** Modify `ZmanimActivity.java`, `DateViewImpl.java`, `LocationViewImpl.java`, `ZmanimViewImpl.java`. Delete the presenters (`DatePresenter*`, `LocationPresenter*`, `ZmanimPresenter*`), the display modules (`*DisplayModule.java`), `AbstractMvpModule`, `AbstractView`, `HebrewDateChangedEvent`, `EditLocationPrefsEvent`, `LocationAcquiredEvent`, and Task 3's temporary bridge. Modify the screen tests: `ZmanimSnapshotTest`, `UT_ApproximateLocationWarningOnMainScreen`, `UT_FeedbackFragment`, `UT_NotificationPermission`, `UT_ExactAlarmPermission`.
 
 **Interfaces:** Consumes Task 5. Produces `fun interface MainScreenStateObserver { fun render(state: MainScreenState) }` implemented by the activity, plus a Kotlin helper `MainScreenBinding.observe(activity: ComponentActivity, viewModel: MainScreenViewModel, observer: MainScreenStateObserver)` that collects `state` with `repeatOnLifecycle(STARTED)` (Java cannot call `repeatOnLifecycle` directly).
@@ -155,6 +183,11 @@ The design's 6.6 says "tests move first". Under D14 each test instead moves in t
 - [ ] **Step 5:** Commits: `Add the selected-date store and the main screen's ViewModel with its header and day-item builders.` then `Draw the main screen from its ViewModel and remove the presenters.` Bookmark `4a1-main-viewmodel`; PR.
 
 ### Task 7: Location errors and the permission sequence out of the activity
+
+**Status (2026-12-24):** done (#165). The shapes follow the code rather than the sketch:
+- `ErrorAction` is `DISMISS, NONE, REQUEST_LOCATION_PERMISSION, REQUEST_BACKGROUND_PERMISSION, RESOLVE_LOCATION_SETTINGS, RESOLVE_WITH_PLAY_SERVICES`, the cases the activity's `switch` had; `text` is set only for `DISMISS`. `LocationErrorMessages` reads the clock on every message, so a time-zone change shows the fix in the new zone.
+- `PermissionSequence` takes two narrow interfaces, `NotificationQuestion` and `ExactAlarmQuestion`, over the static `NotificationPermission` and `ExactAlarmPermission`. `PermissionStep` is `NOTIFICATIONS, EXACT_ALARMS, NONE`: the location question comes from the request's `NO_PERMISSIONS` error, so the sequence only waits while it is open.
+- `handleNoLocationPermissions` stayed in the activity here; Task 8b moved it.
 
 **Files:** Create `main/LocationErrorMessages.kt`, `main/LocationErrorMessage.kt`, `main/PermissionSequence.kt`. Modify `ZmanimActivity.java` (`handleLocationError`, `handleNoLocationPermissions`, `requestNotificationPermissionIfNeeded`, `requestExactAlarmPermissionIfNeeded`, `onRequestPermissionsResult`). Tests: `UT_LocationErrorMessages.kt`, `UT_PermissionSequence.kt`; existing `UT_NotificationPermission`, `UT_ExactAlarmPermission` unchanged in assertions.
 
@@ -169,6 +202,13 @@ The design's 6.6 says "tests move first". Under D14 each test instead moves in t
 
 ### Task 8: Navigation, the exact-alarm watcher and the swipe out of the activity
 
+**Status (2026-12-24):** done (#166). Where it differs from the steps:
+- `MainScreenNavigator` takes a `FragmentActivity` (the feedback form needs one) and opens personal settings, location settings, feedback and the system's exact-alarm page. There is no `openZmanChoices`: choosing a zman happens in the list's own dialog. About, Help and Privacy stay in the activity, because they are managed dialogs paired with its `onCreateDialog`.
+- `ExactAlarmGrantWatcher` reads exact-alarm access through a narrow `ExactAlarmAccess` interface.
+- `DaySwipeDetector` treats a null first event (allowed from API 33) as no swipe.
+- A second commit removes what the move left without callers: `AbstractPrefsManager.editPrefs()`, `getPrefActivity()` and `ZmanimSelectionPreferences`.
+- Three jobs that were still in the activity moved in Task 8b.
+
 **Files:** Create `main/MainScreenNavigator.kt`, `main/ExactAlarmGrantWatcher.kt`, `main/DaySwipeDetector.kt`. Modify `ZmanimActivity.java` (`onOptionsItemSelected`, `onActivityResult` routing, `rescheduleAlertsIfExactAlarmsBecameAllowed`, `ZmanimGestureListener`, `onTouchEvent`). Tests: one `UT_` per class.
 
 **Interfaces (produces):**
@@ -180,7 +220,18 @@ The design's 6.6 says "tests move first". Under D14 each test instead moves in t
 - [ ] **Step 2:** FAIL. **Step 3:** Implement and delegate. **Step 4:** PR gates; mutation-check. `ZmanimActivity` now holds only lifecycle wiring, rendering into views, and dialog display.
 - [ ] **Step 5:** Commit `Move navigation, the exact-alarm watcher and the day swipe out of the main activity.` Bookmark `4a1-navigation`; PR.
 
+### Task 8b: The location fallback, the elevation setting and the resume refresh out of the activity
+
+**Status (2026-12-24):** done (#167). Added after Task 8 found three jobs still in `ZmanimActivity` that are neither lifecycle wiring, drawing nor dialogs (D12, 6.5.1). Each keeps its behavior, keys and order of calls:
+- `LocationFallback`: when the app cannot use the device's location, saves the last valid fix as typed coordinates, or else "Jerusalem, Israel" as a typed place (the activity's `handleNoLocationPermissions` delegates to it).
+- `ElevationSettingApplier`: on resume, reads `USE_ELEVATION` and applies it to the calculations, through a narrow `ElevationSwitch` over `ZmanimFactory.useElevation`.
+- `ResumeLocationRefresh`: the unforced resume refresh, which hands the activity's kept location to the router and then asks, through `CurrentAnswerAlerts` (`ServiceCurrentAnswerAlerts`), for the alerts to be scheduled from the store's answer.
+
+The activity keeps choosing between the forced and the unforced refresh. Found while doing it, and left as they are: the alarm path never applies `USE_ELEVATION` (only the main screen's resume does), and the `AppUpgrader` step for versions up to 338 removes the `USE_ELEVATION` key, which is the key the settings screen writes.
+
 ### Task 9: Delete the event bus and the MVP types
+
+**Status (2026-12-24):** done; the PR is to be opened. The usage check found no use of the bus or the MVP types in `:ZehutYosef`, here or on `main`. The `jvmCommon` source set of `:ZmanUtils`, which held only the bus, is gone with it, and so is the `proguard-rules.pro` comment about the bus. `:ZmanUtils` now holds only `TelemetryTracker` and has no tests.
 
 **Files:** Delete from `:ZmanUtils`: `eventBus/EventBus.kt`, `Event.kt`, `EventHandler.kt`, `EventCacheControl.kt`, `jvmTest/.../UT_EventBus.kt`, `mvp/Presenter.kt`, `View.kt`, `MvpModule.kt`, `AbstractPresenter.kt`. Modify `ZmanimService.java` (remove `ZMANIM_EVENT_BUS`). Modify `AGENTS.md` (module table: `:ZmanUtils` is `TelemetryTracker` only; the Location bullet's "through `ZmanimService` and the event bus" becomes "through `LocationStore`") — shared file, own commit. Modify the roadmap's 4a.1 status line.
 

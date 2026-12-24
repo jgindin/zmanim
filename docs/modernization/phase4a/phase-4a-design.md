@@ -38,7 +38,7 @@ pass.
 | Piece | What exists | Consequence |
 |---|---|---|
 | Event bus | `com.gindin.eventBus.EventBus` in `:ZmanUtils` (Kotlin port from Phase 1). One static instance, `ZmanimService.ZMANIM_EVENT_BUS`, shared by the service and the activity, which works only because they share a process. It carries four events: `LocationAcquiredEvent` (cached, so a late subscriber gets the last one with "catch-up"), `RequestLocationUpdateEvent` (starts an acquisition; the activity also shows the "determining location" dialog on it), `HebrewDateChangedEvent`, and `EditLocationPrefsEvent`. | The cached-event-with-catch-up behavior is exactly a `StateFlow`'s. The bus holds back every other event while one is dispatched, which is why `ZmanimLocationManager.awaitAcquisition()` is called after the request, not in its handler. |
-| Location path | The acquirers (`DynamicLocationAcquirer` through `DeviceLocationBridge`, `StaticLocationAcquirer`, `LatitudeLongitudeLocationAcquirer`), `ZmanimLocationAcquiredService` (a legacy Play-services broadcast) and `LocationToAddressConverter` (place naming, a `JobIntentService`) all report by enqueuing work on `ZmanimService` with the location in a `Bundle`. The service fires `LocationAcquiredEvent` on the bus. A raw fix is fired first and the named place again after the converter runs. | Every hop is an intent plus a `Bundle` round trip inside one process. A store the acquirers write to directly removes the hops. |
+| Location path | The acquirers (`DynamicLocationAcquirer` through `DeviceLocationBridge`, `StaticLocationAcquirer`, `LatitudeLongitudeLocationAcquirer`), `ZmanimLocationAcquiredService` (a legacy Play-services broadcast) and `LocationToAddressConverter` (place naming, a `JobIntentService`) all report by enqueuing work on `ZmanimService` with the location in a `Bundle`. The service fires `LocationAcquiredEvent` on the bus. A fix has no name yet, so it goes to the converter first, and only the named place (or the converter's error) is fired. | Every hop is an intent plus a `Bundle` round trip inside one process. A store the acquirers write to directly removes the hops. |
 | Alarm path | `ZmanimReceiver` and `ExactAlarmPermission` enqueue `SCHEDULE_ALARM`; the main screen's refresh enqueues `FIND_LOCATION`, which does the same work. The service builds its own `ZmanimLocationManager` in `onCreate` (and cancels its acquisition in `onDestroy`), fires a request, and blocks in `awaitAcquisition()`. Each service instance also installs a one-shot `LocationAcquiredHandler` in `onCreate`, which runs `ZmanNotificationScheduler` with the **first** location the bus carries while that instance lives, whatever work brought it (an alarm tick, the user's refresh, an acquirer's report, a named place), then unsubscribes. A new request cancels any acquisition still running. | In practice every acquisition ends with one rescheduling of the alerts, on its first answer. The alarm path needs "the next location answer, then done", and must keep the service alive until it has it. |
 | Services | `ZmanimService` and `LocationToAddressConverter` are `JobIntentService`s, through a local `SafeJobIntentService` copy. `JobIntentService` is deprecated. | Moved to WorkManager before the widget (8.1, D16). |
 | MVP | Three presenter/view/module triples on the main screen: date header (`DatePresenterImpl`), location header (`LocationPresenterImpl`), zman list (`ZmanimPresenterImpl`, which formats times on an `AsyncTask`; `AsyncTask` is also used by `PrefsBasedZmanCallback` on the alarm path, `CalculatingZmanRowHolder` and `LocationProviderPreferences`). Base types in `:ZmanUtils` (`Presenter`, `View`, `MvpModule`, `AbstractPresenter`) and `:Zmanim` (`AbstractMvpModule`, `AbstractView`). | Replaced by ViewModels publishing screen state. |
@@ -222,8 +222,11 @@ and `RequestLocationUpdateEvent` carry today.
   the service calls the location manager instead of firing an event. The request sets the store's
   "in progress" state, which is what the main screen's "determining location" dialog reacts to.
 - **Readers.** The main screen's ViewModels, the alarm path, and later the widget.
-- **Order of the two answers.** A raw fix is published first and the named place later, as today;
-  the store publishes both, and readers that need a name wait for it, as today.
+- **One answer per request.** A location without a name (every fix, a typed place, entered
+  coordinates) is sent to the place namer first, as today, and the store publishes only what comes
+  back: the named place, or the namer's error with the unnamed location. Readers therefore never
+  see a raw fix. Each lookup carries the number of the request it answers, so a lookup for a
+  replaced request does not answer the newer one.
 - **Saving.** Where a location is saved to disk today (`ZmanLocationUtil.save`) does not change.
 
 ### 6.3 The selected-date store
@@ -240,10 +243,11 @@ error), with the same "cached is fine" versus "force" choice as today. Then it r
 `ZmanNotificationScheduler` as today.
 
 **When alerts are rescheduled** (author's call, keeping today's behavior): every acquisition ends
-with one rescheduling, on its **first** answer (the raw fix, not the named place), whoever started
-it: the periodic check, the user's refresh, a change of location settings, or a typed place. A
-named place arriving later does not reschedule again, as today. An answer that is an error with no
-usable location schedules nothing, as today (`location.isInvalid`). A test pins each of these
+with one rescheduling, on its **first** answer, whoever started it: the periodic check, the user's
+refresh, a change of location settings, or a typed place. The first answer is the named place (or
+the place namer's error), because every fix is named before the store publishes it (6.2). Nothing
+later in the same request reschedules again. An answer that is an error with no usable location
+schedules nothing, as today (`location.isInvalid`). A test pins each of these
 cases before the bus goes (6.6).
 
 The other `AsyncTask`s (`PrefsBasedZmanCallback` on the alarm path, `CalculatingZmanRowHolder`,
@@ -295,8 +299,12 @@ location-error messages and the permission sequence they lead into) can share a 
 | `LocationErrorMessages` | Maps a `LocationError` (and the last known fix's time) to the message and the action to offer. No views. |
 | `PermissionSequence` | Decides which permission to ask for next (location, notifications, exact alarms; once each, never stacked), using the existing `NotificationPermission` and `ExactAlarmPermission`. |
 | `ExactAlarmGrantWatcher` | Notices on resume that exact alarms became allowed and asks the scheduler to reschedule. |
-| `MainScreenNavigator` | Opens the destinations the menu names (settings, location settings, feedback, about, help). |
+| `MainScreenNavigator` | Opens the places the screen leads to (personal settings, location settings, feedback, the system's exact-alarm page). About, Help and Privacy stay in the activity, as managed dialogs. |
 | `DaySwipeDetector` | Turns a horizontal fling into "next day" or "previous day". |
+| `LocationSignalObserver` | Tells the screen when each location request starts and what its answer is, once each, for the "determining location" dialog and the error messages. |
+| `LocationFallback` | Switches the location settings away from the device's location when the app cannot use it (the last fix as coordinates, else a default place). |
+| `ElevationSettingApplier` | Applies the saved elevation setting to the zmanim calculations on resume. |
+| `ResumeLocationRefresh` | On resume, hands the location the screen kept to the store and asks for alerts to be scheduled from the store's answer. |
 
 `ApproximateLocationWarning` already is such a class and stays. What is left in the activity is
 lifecycle wiring and binding state to views, which is what the 4a.4 Compose screen replaces.
@@ -317,7 +325,7 @@ Before the bus is deleted:
 - `UT_ZmanimLocationManager` and `UT_UpgradeLocationManagementPrefs` call the location manager
   directly instead of firing a request event.
 - New tests cover the store (Turbine for the flow); the rescheduling rule (6.4: each trigger
-  reschedules once, on the first answer, and a later named place does not); the alarm path's wait
+  reschedules once, on the first answer, and nothing later in the same request does); the alarm path's wait
   for the next answer, including the "no fix" and timeout cases and a refresh that replaces the
   request being waited for; and the ViewModel's state for a date and a location.
 - `ZmanimSnapshotTest`'s goldens do not change.
