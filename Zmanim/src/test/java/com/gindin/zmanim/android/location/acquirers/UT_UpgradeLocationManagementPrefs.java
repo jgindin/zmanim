@@ -4,9 +4,10 @@
 
 package com.gindin.zmanim.android.location.acquirers;
 
-import com.gindin.eventBus.EventBus;
-import com.gindin.zmanim.android.location.RequestLocationUpdateEvent;
-import com.gindin.zmanim.android.location.ZmanimLocationManager;
+import com.gindin.zmanim.android.location.AcquirerType;
+import com.gindin.zmanim.android.location.CachedLocationUsage;
+import com.gindin.zmanim.android.location.LocationRequester;
+import com.gindin.zmanim.android.location.store.LocationStore;
 import com.gindin.zmanim.android.prefs.LocationProviders;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanim.android.upgrade.UpgradeFixtures;
@@ -21,11 +22,13 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.Mockito;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
 
@@ -62,15 +65,17 @@ public class UT_UpgradeLocationManagementPrefs {
   @Test
   public void theLatitudeLongitudeProviderIsChosen() {
 
-    EventBus eventBus = new EventBus();
-    ZmanimLocationManager manager = new ZmanimLocationManager( context, eventBus, prefs );
+    List<AcquirerType> chosen = new ArrayList<>();
+    LocationRequester requester = new LocationRequester( prefs, new LocationStore(), type -> {
+      chosen.add( type );
+      return Mockito.mock( LocationAcquirer.class );
+    } );
 
-    // The manager falls back to the device's location, and records that choice, only when it finds no selected
+    // The requester falls back to the device's location, and records that choice, only when it finds no selected
     //  provider.
-    eventBus.fire( new RequestLocationUpdateEvent( RequestLocationUpdateEvent.CachedLocationUsage.NEVER ) );
+    requester.request( CachedLocationUsage.NEVER );
 
-    // The manager keeps the acquirer it chose in a private field; there is no other way to see which one it is.
-    Assert.assertTrue( currentAcquirer( manager ) instanceof LatitudeLongitudeLocationAcquirer );
+    Assert.assertEquals( List.of( AcquirerType.LAT_LONG_FROM_USER ), chosen );
 
     Assert.assertFalse( prefs.getBoolean( "DYNAMIC_POSITION", true ) );
     Assert.assertFalse( prefs.getBoolean( "STATIC_POSITION", true ) );
@@ -115,19 +120,6 @@ public class UT_UpgradeLocationManagementPrefs {
       LocationProviders.TimeZoneOptions.TIME_ZONE_LOCALE.name() );
 
     Assert.assertEquals( constantNames, prefs.getAll().keySet() );
-  }
-
-
-  private static Object currentAcquirer( ZmanimLocationManager manager ) {
-
-    try {
-      Field field = ZmanimLocationManager.class.getDeclaredField( "currentAcquirer" );
-      field.setAccessible( true );
-      return field.get( manager );
-    }
-    catch ( ReflectiveOperationException e ) {
-      throw new AssertionError( e );
-    }
   }
 
 }

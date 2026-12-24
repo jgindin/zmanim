@@ -4,10 +4,9 @@
 
 package com.gindin.zmanim.android.location.acquirers;
 
+import com.gindin.zmanim.android.location.CachedLocationUsage;
 import com.gindin.zmanim.android.location.LocationError;
-import com.gindin.zmanim.android.location.RequestLocationUpdateEvent;
 import com.gindin.zmanim.android.prefs.LocationProviders;
-import com.gindin.zmanim.android.service.ZmanimService;
 import com.gindin.zmanlib.location.ZmanimLocation;
 
 import android.content.Context;
@@ -21,11 +20,9 @@ import java.util.TimeZone;
  *<p/>
  *
  * The acquirer will do what it needs to in order to provide a location to the application when acquire() is invoked.
- *  When the location is acquired, work will be enqueued to the ZmanimService to handle the result.
- *
- *<p/>
- *  Due to the fact that some acquirers may have a cached location (in order to provide faster startup for the
- *    application), multiple of these events could be fired.
+ *  What it finds goes to the {@link AcquiredLocationRouter}, once for each acquisition: one location, or the error
+ *  that stopped it. The device's acquirer reports only the first answer its source gives, which is a recent fix the
+ *  device already had or a fresh one.
  *
  *<p/>
  *  If, for any reason, the acquisition is to be canceled, cancel() will handle that.
@@ -59,26 +56,30 @@ public abstract class LocationAcquirer {
 
   protected final Context                                   context;
 
+  private final AcquiredLocationRouter                      router;
+
 
   LocationAcquirer(
-    SharedPreferences locationManagementPrefs,
-    Context           context
+    SharedPreferences       locationManagementPrefs,
+    Context                 context,
+    AcquiredLocationRouter  router
   ) {
     this.locationManagementPrefs = locationManagementPrefs;
     this.context = context;
+    this.router = router;
   }
 
 
   /**
    * Called to acquire the current location information.
    */
-  public abstract void acquire( final RequestLocationUpdateEvent.CachedLocationUsage cachedLocationUsage );
+  public abstract void acquire( final CachedLocationUsage cachedLocationUsage );
 
 
   /**
-   * Blocks until the acquisition started by acquire() has handed over its answer. The service calls it after
-   *  starting the acquisition, so that it keeps running while the device looks for its location. Acquirers that
-   *  answer within acquire() have nothing to wait for.
+   * Blocks until the acquisition started by acquire() has handed over its answer. The service calls it, through the
+   *  location requester, after starting the acquisition, so that it keeps running while the device looks for its
+   *  location. Acquirers that answer within acquire() have nothing to wait for.
    */
   public void awaitCompletion() {
     // Nothing by default
@@ -115,7 +116,7 @@ public abstract class LocationAcquirer {
     ZmanimLocation newLocation
   ) {
 
-    ZmanimService.enqueueWork( context, newLocation );
+    router.acquired( newLocation );
   }
 
 
@@ -124,15 +125,7 @@ public abstract class LocationAcquirer {
     @Nullable ZmanimLocation  lastKnownLocation
   ) {
 
-    ZmanimService.enqueueWork( context, error, lastKnownLocation );
+    router.notAcquired( error, lastKnownLocation );
   }
 
-
-  final void firePlaceAcquired(
-    ZmanimLocation newPlace
-  ) {
-
-    ZmanimService.enqueueWork( context, newPlace );
-  }
-
-}  // End of LocationProvider class
+}  // End of LocationAcquirer class

@@ -15,6 +15,8 @@ plugins {
   //  toolchain, the Roborazzi/Robolectric unit-test wiring, the APK/AAB output-renaming Variant API
   //  block, the shared :ZmanLib / libs/*.jar dependencies and the shared test dependencies.
   id("zmanim.android-application-conventions")
+  // KSP runs kotlin-inject's code generator for the app's dependency graph (di/AppComponent.kt).
+  id("zmanim.ksp-conventions")
 }
 
 // Feeds this module's major/minor into the advanced-build-version plugin (applied by the
@@ -120,8 +122,18 @@ dependencies {
 
   implementation(libs.kotlinx.serialization.json)
 
+  // Dispatchers.Main, on which the location store's changes reach the event bus.
+  implementation(libs.kotlinx.coroutines.android)
+
+  implementation(libs.kotlin.inject.runtime)
+  ksp(libs.kotlin.inject.compiler)
+
   // Fakes the Play Services location client and the system Geocoder in the location tests.
   testImplementation(libs.mockito.core)
+
+  // The location store's flow and its waits, in tests that control time.
+  testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(libs.turbine)
 
   // Drives the system notification permission prompt, which belongs to another app, from the
   // on-device tests.

@@ -1,9 +1,9 @@
 package com.gindin.zmanim.android.location.acquirers;
 
+import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.location.LocationError;
 import com.gindin.zmanim.android.location.ZmanLocationUtil;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
-import com.gindin.zmanim.android.service.ZmanimService;
 import com.gindin.zmanlib.location.ZmanimLocation;
 
 import com.google.android.gms.location.LocationResult;
@@ -66,7 +66,8 @@ public class ZmanimLocationAcquiredService
     catch ( Exception e ) {
       // Some errors are coming in where calling extractResult causes a RuntimeException:
       //  java.lang.RuntimeException: Parcel android.os.Parcel@4e7729e8: Unmarshalling unknown type code 7274595 at offset 308
-      ZmanimService.enqueueWork( context, new LocationError( LocationError.Code.CANNOT_DETERMINE_LOCATION ), null );
+      AppGraph.from( context ).getAcquiredLocationRouter()
+        .notAcquired( new LocationError( LocationError.Code.CANNOT_DETERMINE_LOCATION ), null );
       result = null;
     }
 
@@ -86,6 +87,6 @@ public class ZmanimLocationAcquiredService
     // See the save() in DynamicLocationProvider when we are just using the location provider's last known position...
     ZmanLocationUtil.save( context, location );
 
-    ZmanimService.enqueueWork( context, location );
+    AppGraph.from( context ).getAcquiredLocationRouter().acquired( location );
   }
 }
