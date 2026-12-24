@@ -18,7 +18,7 @@ import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 
-import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -41,9 +41,12 @@ public class UT_LocationErrorOnMainScreen {
   private final Context                                     context = ApplicationProvider.getApplicationContext();
 
 
-  /** Launching the main activity runs the app's upgrade steps, which leave this process-wide flag set. */
-  @After
-  public void restoreProcessWideState() {
+  /**
+   * Launching the main activity runs the app's upgrade steps, which leave this process-wide flag set; an earlier test
+   *  can leave it set too.
+   */
+  @Before
+  public void resetProcessWideState() {
     LocationToAddressConverter.wipeCacheOnStart = false;
   }
 
@@ -54,7 +57,7 @@ public class UT_LocationErrorOnMainScreen {
     try ( ActivityScenario<ZmanimActivity> scenario = ActivityScenario.launch( ZmanimActivity.class ) ) {
       scenario.onActivity( activity -> {
 
-        fail( new LocationError( LocationError.Code.PLACE_NOT_FOUND, "Atlantis" ) );
+        publishError( new LocationError( LocationError.Code.PLACE_NOT_FOUND, "Atlantis" ) );
 
         assertTrue( shows( activity, context.getString( R.string.place_not_found, "Atlantis" ) ) );
         assertTrue( shows( activity, context.getString( R.string.action_dismiss ) ) );
@@ -69,7 +72,7 @@ public class UT_LocationErrorOnMainScreen {
     try ( ActivityScenario<ZmanimActivity> scenario = ActivityScenario.launch( ZmanimActivity.class ) ) {
       scenario.onActivity( activity -> {
 
-        fail( new LocationError( LocationError.Code.BAD_INPUT ) );
+        publishError( new LocationError( LocationError.Code.BAD_INPUT ) );
 
         assertFalse( shows( activity, context.getString( R.string.action_dismiss ) ) );
       } );
@@ -77,7 +80,7 @@ public class UT_LocationErrorOnMainScreen {
   }
 
 
-  private static void fail( LocationError error ) {
+  private static void publishError( LocationError error ) {
 
     LocationStore store = AppGraph.from( ApplicationProvider.getApplicationContext() ).getLocationStore();
     store.publishFirst( new LocationAnswer.Failed( error, null ), store.beginRequest() );

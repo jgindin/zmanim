@@ -14,9 +14,12 @@ import java.util.Date
 import java.util.TimeZone
 import me.tatarka.inject.annotations.Inject
 
-/** Maps a [LocationError] to the message the main screen shows and the action it offers. */
+/**
+ * Maps a [LocationError] to the message the main screen shows and the action it offers. [clock] is
+ * asked on each message, so that a fix's time is shown in the time zone the device is in then.
+ */
 @Inject
-class LocationErrorMessages(private val context: Context, private val clock: Clock) {
+class LocationErrorMessages(private val context: Context, private val clock: () -> Clock) {
 
   /**
    * The message for [error]. [lastKnown] is the last fix the screen showed, if any: when the
@@ -44,7 +47,7 @@ class LocationErrorMessages(private val context: Context, private val clock: Clo
       return context.getString(R.string.cannot_determine_location)
     }
     val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-    format.timeZone = TimeZone.getTimeZone(clock.zone)
+    format.timeZone = TimeZone.getTimeZone(clock().zone)
     return context.getString(
       R.string.cannot_update_location,
       format.format(Date(lastKnown.locationTime)),
