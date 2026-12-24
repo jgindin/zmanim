@@ -248,15 +248,19 @@ policy updates the public one too.
   (`BadTokenException`; see `DeterminingLocation` and the permission helpers).
 
 - **Location** (Phase 2). The rules live in `:ZmanLib` (`com.gindin.zmanlib.location`), as plain
-  Kotlin with coroutines; `:Zmanim` adapts Android and Play services to them and hands the results
-  to the screens through `ZmanimService` and the event bus, which Phase 4a replaces.
+  Kotlin with coroutines; `:Zmanim` adapts Android and Play services to them. `LocationRequester`
+  starts a request with the acquirer the user chose, and the answer goes to the app-wide
+  `LocationStore` (a `StateFlow`, in the kotlin-inject graph that `ZmanimApplication` builds; Java
+  reaches it through `AppGraph.from(context)`). Until the screens read the store, a temporary
+  `LocationStoreBusBridge` forwards it to the event bus they listen to.
   - **The device's location:** `FusedLocationSource` (a `LocationSource` whose answers are a
     `Flow<LocationState>`) takes a fix under 30 minutes old or asks for a fresh high-accuracy one
     for up to 30 seconds. It lives in `:ZmanAndroid`, in the package
     `com.gindin.zmanim.android.location.acquirers`, with `PlayServicesFusedClient`, and takes
     everything app-specific through its constructor; `ZmanimLocationSource` in `:Zmanim` wires it
-    to the app's preferences, saved location, place data and the bundled geoid grid. `DeviceLocationBridge` gives `ZmanimService` the first answer,
-    as a fix or as the `LocationError` code the screens show. An approximate-only grant is
+    to the app's preferences, saved location, place data and the bundled geoid grid. `DeviceLocationBridge` reports the first answer,
+    as a fix or as the `LocationError` code the screens show. A fix has no name yet, so
+    `AcquiredLocationRouter` sends it to be named, and the named place is the request's answer. An approximate-only grant is
     accepted, and the main screen warns about it once (`ApproximateLocationWarning`).
   - **Naming a place, and finding a typed one:** `ResolverChain` asks, in order, the cache
     (`FileGeocodeCache`, file `GeocodeCache`; it reads the older `CachedLocations` file once, on
