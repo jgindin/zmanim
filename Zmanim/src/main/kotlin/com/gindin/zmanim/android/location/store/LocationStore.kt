@@ -22,7 +22,12 @@ import me.tatarka.inject.annotations.Inject
  * @property request how many requests have begun.
  * @property answered whether the latest request has had its first answer.
  */
-data class LocationSnapshot(val answer: LocationAnswer?, val request: Long, val answered: Boolean)
+data class LocationSnapshot(val answer: LocationAnswer?, val request: Long, val answered: Boolean) {
+
+  /** Whether a request has begun and waits for its first answer. */
+  val waiting: Boolean
+    get() = request > 0 && !answered
+}
 
 /**
  * Holds the app's one answer to "where are we?". Whoever asks for the location begins a request;
@@ -53,26 +58,11 @@ class LocationStore {
   fun publishKnown(answer: LocationAnswer): Boolean {
     var published = false
     snapshot.update {
-      published = !it.isWaiting()
+      published = !it.waiting
       if (published) it.copy(answer = answer, request = it.request + 1, answered = true) else it
     }
     return published
   }
-
-  /**
-   * Begins a request for a location already in hand that is still to be named. Does nothing while a
-   * request waits for its first answer, which is newer. Returns the request's number, or null.
-   */
-  fun beginRequestUnlessWaiting(): Long? {
-    var begun: Long? = null
-    snapshot.update {
-      begun = if (it.isWaiting()) null else it.request + 1
-      if (begun != null) it.copy(request = it.request + 1, answered = false) else it
-    }
-    return begun
-  }
-
-  private fun LocationSnapshot.isWaiting(): Boolean = request > 0 && !answered
 
   /**
    * Waits for the first answer to [request], or to any request begun after it, since a newer

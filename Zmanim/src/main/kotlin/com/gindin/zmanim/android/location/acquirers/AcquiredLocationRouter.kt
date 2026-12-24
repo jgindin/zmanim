@@ -34,13 +34,16 @@ class AcquiredLocationRouter(
   }
 
   /**
-   * Takes a location the app already had, such as the one a screen kept, to where it goes next, as
-   * a request of its own. While a request waits for its answer, which is newer, it is dropped.
+   * Takes a location the app already had, such as the one a screen kept, to where it goes next. A
+   * named one is the answer to a request of its own. One still to be named, such as a typed place
+   * that was not found, is sent to be named again without beginning a request, so the screen does
+   * not show that it is looking for the location; its answer replaces the current one. While a
+   * request waits for its answer, which is newer, the location is dropped.
    */
   fun known(location: ZmanimLocation) {
     if (location.isResolved()) {
       store.publishKnown(LocationAnswer.Found(location))
-    } else if (store.beginRequestUnlessWaiting() != null) {
+    } else if (!store.state.value.waiting) {
       sendToBeNamed(location)
     }
   }

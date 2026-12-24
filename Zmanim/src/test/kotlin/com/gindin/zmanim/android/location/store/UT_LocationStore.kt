@@ -147,26 +147,6 @@ class UT_LocationStore {
     assertEquals(LocationAnswer.Found(seattle), answer.await())
   }
 
-  @Test
-  fun aRequestBegunUnlessOneIsWaitingIsCounted() {
-    store.publishFirst(LocationAnswer.Found(albany))
-
-    assertEquals(1L, store.beginRequestUnlessWaiting())
-    assertEquals(
-      LocationSnapshot(answer = LocationAnswer.Found(albany), request = 1, answered = false),
-      store.state.value,
-    )
-  }
-
-  @Test
-  fun noRequestIsBegunWhileOneIsWaiting() {
-    store.beginRequest()
-    val waiting = store.state.value
-
-    assertNull(store.beginRequestUnlessWaiting())
-    assertEquals(waiting, store.state.value)
-  }
-
   private fun place(name: String, latitude: Double): ZmanimLocation =
     ZmanimLocation.Builder().locationName(name).atLatitude(latitude).atLongitude(-73.76).build()
 
