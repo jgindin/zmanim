@@ -14,6 +14,7 @@ import com.gindin.zmanim.android.location.acquirers.AcquiredLocationRouter
 import com.gindin.zmanim.android.location.acquirers.AppLocationAcquirers
 import com.gindin.zmanim.android.location.store.LocationStore
 import com.gindin.zmanim.android.main.CalculationDispatcher
+import com.gindin.zmanim.android.main.ExactAlarmAccess
 import com.gindin.zmanim.android.main.ExactAlarmQuestion
 import com.gindin.zmanim.android.main.ItemSettingsChanges
 import com.gindin.zmanim.android.main.LocationErrorMessages
@@ -68,6 +69,12 @@ abstract class AppComponent(@get:Provides val application: Application) {
   /** Decides which permission question the main screen asks next. */
   abstract val permissionSequence: PermissionSequence
 
+  /**
+   * Whether exact alarms are allowed, for the main screen's
+   * [com.gindin.zmanim.android.main.ExactAlarmGrantWatcher].
+   */
+  abstract val exactAlarmAccess: ExactAlarmAccess
+
   @Provides protected fun context(): Context = application
 
   @Provides protected fun systemClock(): Clock = Clock.systemDefaultZone()
@@ -87,6 +94,11 @@ abstract class AppComponent(@get:Provides val application: Application) {
   @Provides
   protected fun exactAlarmQuestion(): ExactAlarmQuestion = ExactAlarmQuestion {
     ExactAlarmPermission.shouldAsk(application)
+  }
+
+  @Provides
+  protected fun systemExactAlarmAccess(): ExactAlarmAccess = ExactAlarmAccess {
+    !ExactAlarmPermission.isDenied(application)
   }
 
   @Provides
