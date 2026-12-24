@@ -7,8 +7,10 @@ package com.gindin.zmanim.android.feedback;
 import com.gindin.zmanim.android.BuildConfig;
 import com.gindin.zmanim.android.R;
 import com.gindin.zmanim.android.ZmanimActivity;
-import com.gindin.zmanim.android.location.LocationAcquiredEvent;
+import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter;
+import com.gindin.zmanim.android.location.store.LocationAnswer;
+import com.gindin.zmanim.android.location.store.LocationStore;
 import com.gindin.zmanim.android.service.ZmanimService;
 import com.gindin.zmanlib.location.ZmanimLocation;
 
@@ -312,7 +314,8 @@ public class UT_FeedbackFragment {
       .at( LOCATION_TIME )
       .build();
 
-    ZmanimService.ZMANIM_EVENT_BUS.fire( new LocationAcquiredEvent( location ) );
+    LocationStore store = AppGraph.from( context() ).getLocationStore();
+    store.publishFirst( new LocationAnswer.Found( location ), store.beginRequest() );
     idle();
   }
 

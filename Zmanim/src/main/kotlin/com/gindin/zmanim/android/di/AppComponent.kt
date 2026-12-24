@@ -11,10 +11,20 @@ import com.gindin.zmanim.android.location.LocationAcquirers
 import com.gindin.zmanim.android.location.acquirers.AcquiredLocationRouter
 import com.gindin.zmanim.android.location.acquirers.AppLocationAcquirers
 import com.gindin.zmanim.android.location.store.LocationStore
+import com.gindin.zmanim.android.main.CalculationDispatcher
+import com.gindin.zmanim.android.main.ItemSettingsChanges
+import com.gindin.zmanim.android.main.LocationRefresher
+import com.gindin.zmanim.android.main.LocationSignalObserver
+import com.gindin.zmanim.android.main.MainScreenViewModelFactory
+import com.gindin.zmanim.android.main.ServiceLocationRefresher
+import com.gindin.zmanim.android.main.SharedPrefsItemSettingsChanges
+import com.gindin.zmanim.android.main.SharedPrefsZmanChoiceSaver
+import com.gindin.zmanim.android.main.ZmanChoiceSaver
 import com.gindin.zmanim.android.prefs.ZmanimPrefs
 import com.gindin.zmanim.android.service.AlertScheduling
 import com.gindin.zmanlib.location.ZmanimLocation
 import java.time.Clock
+import kotlinx.coroutines.Dispatchers
 import me.tatarka.inject.annotations.Component
 import me.tatarka.inject.annotations.Provides
 
@@ -40,7 +50,17 @@ abstract class AppComponent(@get:Provides val application: Application) {
   /** Makes the alarm path's [AlertScheduling] for the scheduler that sets the alarms. */
   abstract val alertScheduling: ((ZmanimLocation) -> Unit) -> AlertScheduling
 
+  /** Makes the main screen's ViewModel for each screen that asks. */
+  abstract val mainScreenViewModelFactory: MainScreenViewModelFactory
+
+  /** Tells one main screen about each request for the location; a new one for each screen. */
+  abstract val locationSignalObserver: LocationSignalObserver
+
+  @Provides protected fun context(): Context = application
+
   @Provides protected fun systemClock(): Clock = Clock.systemDefaultZone()
+
+  @Provides protected fun calculationDispatcher(): CalculationDispatcher = Dispatchers.Default
 
   @AppScope
   @Provides
@@ -49,6 +69,17 @@ abstract class AppComponent(@get:Provides val application: Application) {
 
   @Provides
   protected fun locationAcquirers(acquirers: AppLocationAcquirers): LocationAcquirers = acquirers
+
+  @Provides
+  protected fun locationRefresher(refresher: ServiceLocationRefresher): LocationRefresher =
+    refresher
+
+  @Provides
+  protected fun itemSettingsChanges(changes: SharedPrefsItemSettingsChanges): ItemSettingsChanges =
+    changes
+
+  @Provides
+  protected fun zmanChoiceSaver(saver: SharedPrefsZmanChoiceSaver): ZmanChoiceSaver = saver
 }
 
 /** Builds the component; Java cannot call the generated `create` extension directly. */

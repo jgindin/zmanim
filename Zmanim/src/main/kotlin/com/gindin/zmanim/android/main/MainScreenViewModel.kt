@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.gindin.zmanim.android.location.store.LocationStore
 import com.gindin.zmanlib.calendar.HebrewDate
 import com.gindin.zmanlib.location.ZmanimLocation
+import com.gindin.zmanlib.zman.Zman
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,20 +33,31 @@ class MainScreenViewModel(
   private val headerBuilder: DayHeaderBuilder,
   private val itemsBuilder: DayItemsBuilder,
   private val refresher: LocationRefresher,
+  private val choiceSaver: ZmanChoiceSaver,
 ) : ViewModel() {
 
-  /** The place the screen shows, and whether a request for the location waits for its answer. */
-  private data class Place(val location: ZmanimLocation?, val locating: Boolean)
+  /**
+   * The place the screen shows, and whether a request for the location waits for its answer. The
+   * request's number makes each request's place a new one, since a place equals another at the same
+   * spot even when its fix is newer, and the header shows the fix's details.
+   */
+  private data class Place(val location: ZmanimLocation?, val locating: Boolean, val request: Long)
 
   private val firstPlace =
-    locationStore.state.value.let { Place(shownLocationAfter(null, it.answer), it.waiting) }
+    locationStore.state.value.let {
+      Place(shownLocationAfter(null, it.answer), it.waiting, it.request)
+    }
 
   // Held for the ViewModel's life, not only while the screen collects, so that a failure that
   //  comes while the screen is away cannot erase the place it showed.
   private val places: StateFlow<Place> =
     locationStore.state
       .scan(firstPlace) { place, snapshot ->
-        Place(shownLocationAfter(place.location, snapshot.answer), snapshot.waiting)
+        Place(
+          shownLocationAfter(place.location, snapshot.answer),
+          snapshot.waiting,
+          snapshot.request,
+        )
       }
       .stateIn(viewModelScope, SharingStarted.Eagerly, firstPlace)
 
@@ -66,6 +78,8 @@ class MainScreenViewModel(
           headerBuilder.build(dateStore.date.value, firstPlace.location),
           items = emptyList(),
           locating = firstPlace.locating,
+          date = dateStore.date.value,
+          location = firstPlace.location,
         ),
       )
 
@@ -77,11 +91,15 @@ class MainScreenViewModel(
 
   fun refresh() = refresher.refresh()
 
+  fun chooseZman(zman: Zman) = choiceSaver.save(zman)
+
   private suspend fun stateFor(date: HebrewDate, place: Place) =
     MainScreenState(
       header = headerBuilder.build(date, place.location),
       items = place.location?.let { itemsBuilder.build(date, it) }.orEmpty(),
       locating = place.locating,
+      date = date,
+      location = place.location,
     )
 
   private companion object {

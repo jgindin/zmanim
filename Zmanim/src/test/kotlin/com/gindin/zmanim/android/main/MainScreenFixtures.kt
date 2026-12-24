@@ -17,14 +17,17 @@ import java.util.TimeZone
  */
 internal object MainScreenFixtures {
 
-  val yonkers: ZmanimLocation =
+  val yonkers: ZmanimLocation = yonkersFixedAt(0L)
+
+  /** [yonkers] as a fix taken at [time], in milliseconds since the epoch. */
+  fun yonkersFixedAt(time: Long): ZmanimLocation =
     ZmanimLocation.Builder()
       .locationName("Yonkers, NY")
       .atLatitude(40.9312)
       .atLongitude(-73.8988)
       .atElevation(0.0)
       .inTimeZone(TimeZone.getTimeZone("America/New_York"))
-      .at(0L)
+      .at(time)
       .build()
 
   val september7: HebrewDate = september(7)

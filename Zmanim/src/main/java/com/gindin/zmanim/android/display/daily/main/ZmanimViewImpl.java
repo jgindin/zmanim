@@ -4,7 +4,7 @@
 
 package com.gindin.zmanim.android.display.daily.main;
 
-import com.gindin.mvp.AbstractView;
+import com.gindin.zmanim.android.main.DayItem;
 import com.gindin.zmanim.android.zmanList.ZmanRowHolder;
 import com.gindin.zmanim.android.zmanList.ZmanimListAdapter;
 import com.gindin.zmanim.android.zmanList.ZmanimSelector;
@@ -14,95 +14,69 @@ import com.gindin.zmanlib.zman.Zman;
 import com.gindin.zmanlib.zman.Zmanim;
 
 import android.content.Context;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
 import android.view.View;
-import android.widget.AdapterView;
 import android.widget.ListView;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 /**
- *
+ * Draws a day's zmanim, and lets the user choose another zman of a kind by tapping its row.
  */
-class ZmanimViewImpl<P extends ZmanimPresenter>
-  extends AbstractView<P>
-  implements ZmanimView<P> {
+public class ZmanimViewImpl {
 
   private final ListView                                    listView;
 
   /** Manages the selection process, allowing the user to select a different zman. */
-  private ZmanimSelector                                    selector;
+  private final ZmanimSelector                              selector;
 
+  /** The day and place on screen, which the choices offered for a zman are for. */
+  private HebrewDate                                        shownDate;
+
+  @Nullable
+  private ZmanimLocation                                    shownLocation;
 
 
   public ZmanimViewImpl(
     FragmentActivity      owner,
+    final Consumer<Zman>  onZmanChosen,
     final ZmanimSelector  zmanimSelector
   ) {
 
-    super( owner );
     selector = zmanimSelector;
     listView = (ListView)owner.findViewById( android.R.id.list );
     listView.setAdapter( new ZmanimViewListAdapter( owner, new ArrayList<Zman>() ) );
 
-    listView.setOnItemClickListener(
-      new AdapterView.OnItemClickListener() {
-        @Override
-        public void onItemClick(
-          AdapterView<?>  adapterView,
-          View            view,
-          int             position,
-          long            id
-        ) {
-
-          ZmanimViewListAdapter adapter = (ZmanimViewListAdapter)adapterView.getAdapter();
-          Zman zman = adapter.getItem( position );
-          getPresenter().userWantsToSeeZmanOptions( zman );
-        }
-      }
-    );
+    listView.setOnItemClickListener( ( adapterView, view, position, id ) -> {
+      ZmanimViewListAdapter adapter = (ZmanimViewListAdapter)adapterView.getAdapter();
+      Zman zman = adapter.getItem( position );
+      selector.selectFrom( shownDate, shownLocation, zman.type, onZmanChosen::accept );
+    } );
   }
 
 
-  @Override
-  public void displayZmanim( final Zman[] zmanimForTheDay ) {
-
-    owner.runOnUiThread(
-      new Runnable() {
-        public void run() {
-          ZmanimViewListAdapter adapter = (ZmanimViewListAdapter)listView.getAdapter();
-          adapter.updateZmanim( Arrays.asList( zmanimForTheDay ) );
-        }
-      }
-    );
-  }
-
-
-  @Override
-  public void displayTimeForZman(
-    Zman    zman,
-    String  formattedTime
+  /** Draws {@code items}, the zmanim of {@code date} at {@code location}. */
+  public void display(
+    List<DayItem>             items,
+    HebrewDate                date,
+    @Nullable ZmanimLocation  location
   ) {
+
+    shownDate = date;
+    shownLocation = location;
 
     ZmanimViewListAdapter adapter = (ZmanimViewListAdapter)listView.getAdapter();
-    adapter.updateTimeForZman( zman, formattedTime );
-  }
-
-
-  @Override
-  public void showZmanOptions(
-    final Zman            zman,
-    final ZmanimLocation  currentLocation,
-    final HebrewDate      currentDate
-  ) {
-
-    final ZmanimSelector.SelectionCallback selectionCallback = new ZmanimSelector.SelectionCallback() {
-      public void selected( Zman selection ) {
-        getPresenter().userChangedZman( selection );
+    List<Zman> zmanim = new ArrayList<>();
+    for ( DayItem item : items ) {
+      if ( item instanceof DayItem.ZmanItem ) {
+        DayItem.ZmanItem zmanItem = (DayItem.ZmanItem)item;
+        adapter.updateTimeForZman( zmanItem.getZman(), zmanItem.getTime() );
+        zmanim.add( zmanItem.getZman() );
       }
-    };
-
-    selector.selectFrom( currentDate, currentLocation, zman.type, selectionCallback );
+    }
+    adapter.updateZmanim( zmanim );
   }
 
 
@@ -134,8 +108,8 @@ class ZmanimViewImpl<P extends ZmanimPresenter>
 
 
     void updateTimeForZman(
-      Zman    zman,
-      String  formattedTime
+      Zman              zman,
+      @Nullable String  formattedTime
     ) {
 
       formattedZmanTimes.put( zman.type, formattedTime );

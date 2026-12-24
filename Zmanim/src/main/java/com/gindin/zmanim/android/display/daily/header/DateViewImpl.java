@@ -4,8 +4,8 @@
 
 package com.gindin.zmanim.android.display.daily.header;
 
-import com.gindin.mvp.AbstractView;
 import com.gindin.zmanim.android.R;
+import com.gindin.zmanim.android.main.DayHeader;
 import com.gindin.zmanlib.calendar.HebrewCalendar;
 import com.gindin.zmanlib.calendar.HebrewDate;
 
@@ -21,12 +21,15 @@ import android.view.View;
 import android.widget.DatePicker;
 import android.widget.TextView;
 
+import java.util.function.Consumer;
+
 /**
- *
+ * Draws the Hebrew and secular dates and the description of the day, and lets the user pick another day by tapping
+ *  the secular date.
  */
-class DateViewImpl<P extends DatePresenter>
-  extends AbstractView<P>
-  implements DateView<P> {
+public class DateViewImpl {
+
+  private final FragmentActivity                            owner;
 
   private final TextView                                    hebrewDateView;
   private final TextView                                    secularDateView;
@@ -34,11 +37,15 @@ class DateViewImpl<P extends DatePresenter>
 
   private final DatePickerDialog.OnDateSetListener          dateSetListener;
 
+  /** The day on screen, which the date picker starts at. */
+  private HebrewDate                                        shownDate;
 
-  DateViewImpl(
-    FragmentActivity owner
+
+  public DateViewImpl(
+    Consumer<HebrewDate>  onDatePicked,
+    FragmentActivity      owner
   ) {
-    super( owner );
+    this.owner = owner;
 
     dateSetListener = new DatePickerDialog.OnDateSetListener() {
       public void onDateSet(
@@ -47,7 +54,14 @@ class DateViewImpl<P extends DatePresenter>
         int month,
         int date
       ) {
-        getPresenter().userChangedDate( year, month, date );
+
+        // The picker can report the same day more than once; only a different day is a change.
+        if ( ( shownDate == null ) ||
+             ( shownDate.getGregorianYear() != year ) ||
+             ( shownDate.getGregorianMonth() != month ) ||
+             ( shownDate.getGregorianDayOfMonth() != date ) ) {
+          onDatePicked.accept( HebrewCalendar.getForDate( year, month, date ) );
+        }
       }
     };
 
@@ -55,7 +69,7 @@ class DateViewImpl<P extends DatePresenter>
     secularDateView.setOnClickListener(
       new View.OnClickListener() {
         public void onClick( View v ) {
-          getPresenter().userWantsToChangeDate();
+          allowUserToChangeDate();
         }
       }
     );
@@ -65,54 +79,45 @@ class DateViewImpl<P extends DatePresenter>
   }
 
 
-  @Override
-  public void displayDate(
-    final String formattedHebrewDate,
-    final String formattedSecularDate
+  /**
+   * Draws {@code header}'s dates and description for {@code date}. The dates stay off the screen until there is a
+   *  place, since the Hebrew date depends on whether the place's sunset has passed.
+   */
+  public void display(
+    DayHeader   header,
+    HebrewDate  date
   ) {
 
-    owner.runOnUiThread(
-      new Runnable() {
-        @Override
-        public void run() {
-          hebrewDateView.setText( formattedHebrewDate );
-          secularDateView.setText(  Html.fromHtml( "<u>" + formattedSecularDate + "</u>" ) );
-        }
-      }
-    );
+    shownDate = date;
 
+    if ( header.getPlaceName() != null ) {
+      hebrewDateView.setText( header.getHebrewDate() );
+      secularDateView.setText(  Html.fromHtml( "<u>" + header.getCivilDate() + "</u>" ) );
+    }
+
+    displayDescriptionOfTheDay( header.getDayDescription() );
   }
 
 
-  @Override
-  public void allowUserToChangeDate( HebrewDate currentDate ) {
+  private void allowUserToChangeDate() {
 
     // Yes...I know that I should be using Fragment#setArguments, but that's just overkill.
     ChangeDateFragment changeDateFragment = new ChangeDateFragment();
-    changeDateFragment.init( currentDate, dateSetListener );
+    changeDateFragment.init( shownDate, dateSetListener );
 
     changeDateFragment.show( owner.getSupportFragmentManager(), "secularDatePicker" );
   }
 
 
-  @Override
-  public void displayDescriptionOfTheDay( @Nullable final String descriptionOfTheDay ) {
+  private void displayDescriptionOfTheDay( @Nullable final String descriptionOfTheDay ) {
 
-    owner.runOnUiThread(
-      new Runnable() {
-        @Override
-        public void run() {
-
-          if ( ( descriptionOfTheDay == null ) || descriptionOfTheDay.trim().isEmpty() ) {
-            owner.findViewById( R.id.holiday_row ).setVisibility( View.GONE );
-          }
-          else {
-            owner.findViewById( R.id.holiday_row ).setVisibility( View.VISIBLE );
-            dateDescriptionView.setText( descriptionOfTheDay );
-          }
-        }
-      }
-    );
+    if ( ( descriptionOfTheDay == null ) || descriptionOfTheDay.trim().isEmpty() ) {
+      owner.findViewById( R.id.holiday_row ).setVisibility( View.GONE );
+    }
+    else {
+      owner.findViewById( R.id.holiday_row ).setVisibility( View.VISIBLE );
+      dateDescriptionView.setText( descriptionOfTheDay );
+    }
   }
 
 

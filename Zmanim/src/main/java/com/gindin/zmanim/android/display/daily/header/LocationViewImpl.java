@@ -4,75 +4,69 @@
 
 package com.gindin.zmanim.android.display.daily.header;
 
-import com.gindin.mvp.AbstractView;
 import com.gindin.zmanim.android.R;
+import com.gindin.zmanim.android.main.DayHeader;
 
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.FragmentActivity;
 import android.view.View;
 import android.widget.TextView;
 
 /**
- * Implementation of the LocationView.
+ * Draws the name of the place, shows its details on a long click, and hands a click on to whoever lets the user
+ *  change how the location is found.
  */
-class LocationViewImpl<P extends LocationPresenter>
-  extends AbstractView<P>
-  implements LocationView<P> {
+public class LocationViewImpl {
+
+  private final FragmentActivity                            owner;
 
   private final TextView                                    locationView;
 
-  /** When the user clicks on the location, they're indicating they want to change it. */
-  private final View.OnClickListener                        locationClickListener = new View.OnClickListener() {
-    public void onClick( View view ) {
-      getPresenter().userWantsToEditLocationPrefs();
-    }
-  };
+  /** What a long click on the place shows. */
+  @Nullable
+  private String                                            locationDetails;
 
 
-  /** When the user long-clicks on the location, they're indicating they want to see some details about it. */
-  private final View.OnLongClickListener                    locationLongClickListener = new View.OnLongClickListener() {
-    public boolean onLongClick( View view ) {
-      getPresenter().userWantsToSeeLocationDetails();
-      return true;
-    }
-  };
-
-
-  LocationViewImpl(
-    FragmentActivity owner
+  public LocationViewImpl(
+    Runnable          onEditLocation,
+    FragmentActivity  owner
   ) {
 
-    super( owner );
+    this.owner = owner;
     locationView = (TextView)owner.findViewById( R.id.location );
-    locationView.setOnClickListener( locationClickListener );
-    locationView.setOnLongClickListener( locationLongClickListener );
-  }
 
-  @Override
-  public void displayLocation( final String formattedLocation ) {
+    // When the user clicks on the location, they're indicating they want to change it.
+    locationView.setOnClickListener( view -> onEditLocation.run() );
 
-    owner.runOnUiThread(
-      new Runnable() {
-        @Override
-        public void run() {
-          locationView.setText( formattedLocation );
-        }
-      }
-    );
-
+    // When the user long-clicks on the location, they're indicating they want to see some details about it.
+    locationView.setOnLongClickListener( view -> {
+      showLocationDetails( locationDetails );
+      return true;
+    } );
   }
 
 
-  @Override
-  public void showLocationDetails( String locationDetails ) {
+  /** Draws {@code header}'s place. With no place yet, the screen keeps what it shows. */
+  public void display( DayHeader header ) {
+
+    locationDetails = header.getPlaceDetails();
+
+    if ( header.getPlaceName() != null ) {
+      locationView.setText( header.getPlaceName() );
+    }
+  }
+
+
+  private void showLocationDetails( @Nullable String details ) {
 
     ShowLocationDetailsDialogFragment fragment = new ShowLocationDetailsDialogFragment();
     Bundle args = new Bundle();
-    args.putString( ShowLocationDetailsDialogFragment.LOCATION_ARG, locationDetails );
+    args.putString( ShowLocationDetailsDialogFragment.LOCATION_ARG, details );
 
     fragment.setArguments( args );
     fragment.show( owner.getSupportFragmentManager(), "showLocationDetails" );

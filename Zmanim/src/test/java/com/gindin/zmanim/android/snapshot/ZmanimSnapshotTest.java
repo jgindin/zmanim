@@ -12,13 +12,15 @@ import com.gindin.zmanim.android.ExactAlarmPermission;
 import com.gindin.zmanim.android.NotificationPermission;
 import com.gindin.zmanim.android.R;
 import com.gindin.zmanim.android.ZmanimActivity;
-import com.gindin.zmanim.android.datePicker.HebrewDateChangedEvent;
-import com.gindin.zmanim.android.location.LocationAcquiredEvent;
+import com.gindin.zmanim.android.di.AppComponent;
+import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter;
+import com.gindin.zmanim.android.location.store.LocationAnswer;
+import com.gindin.zmanim.android.location.store.LocationStore;
+import com.gindin.zmanim.android.main.MainScreenViewModel;
 import com.gindin.zmanim.android.prefs.LocationProviders;
 import com.gindin.zmanim.android.prefs.PersonalPreferences;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
-import com.gindin.zmanim.android.service.ZmanimService;
 import com.gindin.zmanlib.calendar.HebrewCalendar;
 import com.gindin.zmanlib.calendar.HebrewDate;
 import com.gindin.zmanlib.location.ZmanimLocation;
@@ -31,6 +33,7 @@ import android.view.View;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import androidx.lifecycle.ViewModelProvider;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 
@@ -57,16 +60,14 @@ import java.util.TimeZone;
  *  which is available, or safely triggerable, inside a Robolectric JVM test.
  *<p/>
  *
- * Rather than fighting that pipeline, this test uses the same seam the production code itself
- *  uses to communicate a location or date change to the UI: {@code ZmanimService.ZMANIM_EVENT_BUS}.
- *  {@link ZmanimActivity}'s own {@code refresh()} call in {@code onResume()} still fires (it
- *  enqueues work against {@code ZmanimService}), but under Robolectric that enqueue is a
+ * Rather than fighting that pipeline, this test uses the same seams the production code itself
+ *  uses: the activity's {@link MainScreenViewModel} for the day shown, and the app's {@link LocationStore}
+ *  for the location. {@link ZmanimActivity}'s own {@code refresh()} call in {@code onResume()} still
+ *  fires (it enqueues work against {@code ZmanimService}), but under Robolectric that enqueue is a
  *  observable no-op (no {@code JobScheduler}/service actually runs), so it never races with, or
- *  overwrites, the fixed values we push moments later. We then fire a fixed
- *  {@link HebrewDateChangedEvent} (September 7, 2026) and a fixed {@link LocationAcquiredEvent}
- *  (Yonkers, NY) directly on that bus -- exactly the events {@code ZmanimActivity},
- *  {@code DatePresenterImpl}, and {@code ZmanimPresenterImpl} already listen for -- so the
- *  rendered screen depends only on values this test controls, never on the machine's clock or
+ *  overwrites, the fixed values we push moments later. We then select a fixed date (September 7,
+ *  2026) and publish a fixed location (Yonkers, NY) as the answer to a request, so the rendered
+ *  screen depends only on values this test controls, never on the machine's clock or
  *  network/location state.
  *<p/>
  *
@@ -117,7 +118,7 @@ public class ZmanimSnapshotTest {
 
     try ( ActivityScenario<ZmanimActivity> scenario = ActivityScenario.launch( ZmanimActivity.class ) ) {
 
-      scenario.onActivity( activity -> fireFixedDateAndLocation() );
+      scenario.onActivity( this::showFixedDateAndLocation );
 
       scenario.onActivity( activity -> {
 
@@ -143,7 +144,7 @@ public class ZmanimSnapshotTest {
 
     try ( ActivityScenario<ZmanimActivity> scenario = ActivityScenario.launch( ZmanimActivity.class ) ) {
 
-      scenario.onActivity( activity -> fireFixedDateAndLocation() );
+      scenario.onActivity( this::showFixedDateAndLocation );
 
       scenario.onActivity( activity -> {
 
@@ -177,17 +178,16 @@ public class ZmanimSnapshotTest {
 
 
   /**
-   * Fires the fixed date first (so it is in place before the location triggers the actual
-   *  render), then the fixed location, directly on the app's own event bus -- the same bus
-   *  {@code ZmanimActivity} and its presenters are already listening to by the time
-   *  {@code ActivityScenario.launch()} returns.
+   * Selects the fixed date first, through the activity's own ViewModel, then publishes the fixed location to the
+   *  app's location store, which the activity is already watching by the time {@code ActivityScenario.launch()}
+   *  returns.
    *
    * NOTE: this fixes the *calendar* date/location used for zman calculation, but
    *  {@code HebrewDate.isToday()}'s holiday-description branch still compares against the real
    *  system clock rather than this fixed date. That's a narrow, self-healing edge case (it can
    *  only mis-render on the one calendar day where the two disagree) and isn't itself fixed here.
    */
-  private void fireFixedDateAndLocation() {
+  private void showFixedDateAndLocation( ZmanimActivity activity ) {
 
     HebrewDate fixedDate = HebrewCalendar.getForDate( FIXED_YEAR, FIXED_MONTH, FIXED_DAY_OF_MONTH );
 
@@ -200,19 +200,20 @@ public class ZmanimSnapshotTest {
       .at( 0L ) // Fixed & unused by anything this test renders -- just avoiding System.currentTimeMillis().
       .build();
 
-    ZmanimService.ZMANIM_EVENT_BUS.fire( new HebrewDateChangedEvent( fixedDate ) );
-    ZmanimService.ZMANIM_EVENT_BUS.fire( new LocationAcquiredEvent( fixedLocation ) );
+    AppComponent graph = AppGraph.from( activity );
+    new ViewModelProvider( activity, graph.getMainScreenViewModelFactory() ).get( MainScreenViewModel.class )
+      .selectDate( fixedDate );
+
+    LocationStore store = graph.getLocationStore();
+    store.publishFirst( new LocationAnswer.Found( fixedLocation ), store.beginRequest() );
   }
 
 
   /**
-   * {@code ZmanimPresenterImpl} posts the list of zmanim to the UI thread immediately (that part
-   *  is synchronous under Robolectric since we're already running on the "UI" thread), but the
-   *  formatted time for each zman is computed by a real {@code AsyncTask}, whose background work
-   *  runs on an actual JVM thread and whose result is posted back to the paused main looper. So
-   *  we poll: idle the main looper, and check whether the first row actually has a formatted
-   *  time yet, with a generous bound (this is pure string formatting -- it never takes anywhere
-   *  close to this long in practice).
+   * The ViewModel calculates the day's zmanim off the main thread, on a real JVM thread, and its
+   *  result is posted back to the paused main looper. So we poll: idle the main looper, and check
+   *  whether the rows actually have a formatted time yet, with a generous bound (this is pure
+   *  string formatting -- it never takes anywhere close to this long in practice).
    */
   private void waitForZmanimToRender(
     ListView listView
@@ -238,10 +239,8 @@ public class ZmanimSnapshotTest {
 
 
   /**
-   * Checks every currently-visible row, not just the first -- the background AsyncTask formats
-   *  each zman's time individually, and while in practice they all land in the same batch of
-   *  {@code onProgressUpdate} calls, only checking row 0 wouldn't actually prove the rest (e.g.
-   *  the last, off-screen-until-scrolled entries currently on screen) are done too.
+   * Checks every currently-visible row, not just the first, so that a row drawn before the day's
+   *  times arrived cannot pass for a finished screen.
    */
   private boolean allVisibleRowsHaveTimes(
     ListView listView

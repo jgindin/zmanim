@@ -14,12 +14,15 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import me.tatarka.inject.annotations.Inject
 
+/** The dispatcher the day's zmanim are calculated on, off the main thread. */
+typealias CalculationDispatcher = CoroutineDispatcher
+
 /**
  * Lists a day's zmanim at a place, each the one the user chose for its kind, with its time
  * formatted as the user's settings say. The calculation runs on [dispatcher], off the main thread.
  */
 @Inject
-class DayItemsBuilder(context: Context, private val dispatcher: CoroutineDispatcher) {
+class DayItemsBuilder(context: Context, private val dispatcher: CalculationDispatcher) {
 
   private val choices =
     context.getSharedPreferences(ZmanimPrefs.ZMANIM_SELECTION.name, Context.MODE_PRIVATE)

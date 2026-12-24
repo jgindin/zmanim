@@ -4,9 +4,11 @@
 
 package com.gindin.zmanim.android;
 
-import com.gindin.zmanim.android.location.LocationAcquiredEvent;
+import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.location.LocationError;
 import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter;
+import com.gindin.zmanim.android.location.store.LocationAnswer;
+import com.gindin.zmanim.android.location.store.LocationStore;
 import com.gindin.zmanim.android.prefs.PersonalPreferences;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanim.android.service.ZmanimService;
@@ -191,8 +193,9 @@ public class UT_NotificationPermission {
 
       scenario.onActivity( activity -> {
 
-        ZmanimService.ZMANIM_EVENT_BUS.fire(
-          new LocationAcquiredEvent( new LocationError( LocationError.Code.NO_PERMISSIONS ), null ) );
+        LocationStore store = AppGraph.from( context() ).getLocationStore();
+        store.publishFirst(
+          new LocationAnswer.Failed( new LocationError( LocationError.Code.NO_PERMISSIONS ), null ), store.beginRequest() );
         idle();
         assertNotNull( "The location explanation should be up", ShadowDialog.getLatestDialog() );
 
@@ -386,7 +389,8 @@ public class UT_NotificationPermission {
       .at( 0L )
       .build();
 
-    ZmanimService.ZMANIM_EVENT_BUS.fire( new LocationAcquiredEvent( location ) );
+    LocationStore store = AppGraph.from( context() ).getLocationStore();
+    store.publishFirst( new LocationAnswer.Found( location ), store.beginRequest() );
     idle();
   }
 
