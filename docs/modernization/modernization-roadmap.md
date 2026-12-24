@@ -308,7 +308,7 @@ flowchart TD
 ```
 
 - **4a.1: Eliminate EventBus & Introduce `kotlin-inject`:**
-  - *Status (2026-12-24): done in the stacked PRs #162 to #167 and the PR that deletes the bus (`phase4a/phase-4a-implementation.md`, Tasks 3 to 9). The event bus and the MVP types are gone; a kotlin-inject graph built in `ZmanimApplication` holds the location store, the alarm path reads it, and `MainScreenViewModel` draws the main screen's XML views. `TelemetryTracker` has no implementation to inject until 4a.2, and some preferences are still read directly where they are used.*
+  - *Status (2026-12-24): in review, in the stacked PRs #162 to #168 (`phase4a/phase-4a-implementation.md`, Tasks 3 to 9). With them, the event bus and the MVP types are gone; a kotlin-inject graph built in `ZmanimApplication` holds the location store, the alarm path reads it, `MainScreenViewModel` publishes the main screen's state, and the activity draws it into the XML views. `TelemetryTracker` has no implementation to inject until 4a.2, and some preferences are still read directly where they are used.*
   - Completely remove `com.gindin.eventBus.EventBus` (including the mechanical Kotlin port from Phase 1) from the codebase.
   - Implement DI with `kotlin-inject` (KSP, zero reflection, KMP-native). If setup friction becomes a real blocker, fall back to Koin — this is a pre-agreed pivot, not a mid-phase decision to relitigate.
   - Inject repositories, location providers, zmanim calculators, telemetry trackers, and preference stores. Adopt UDF with `ViewModel` and `StateFlow`/`SharedFlow`.

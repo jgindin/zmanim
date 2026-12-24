@@ -25,13 +25,15 @@ Java 21. Gradle itself runs on JetBrains Java 25 (`gradle/gradle-daemon-jvm.prop
 | `:ZmanAndroid` | Android code shared by the apps: the device's fused location source (`FusedLocationSource`, `PlayServicesFusedClient`). | Kotlin Multiplatform with an Android target only, via the AGP KMP library plugin, `explicitApi()` |
 | `:PrayerEngine` | The prayer model (books, prayers, blocks, runs, notes, conditions), its JSON format, `BookJson`, and the day rules (`RuleEvaluator`, `ZmanLibRules`). | Kotlin Multiplatform (`commonMain`; `jvmCommonMain`, shared by `jvm()` and Android, depends on `:ZmanLib` for the day rules), `explicitApi()` |
 | `:ZmanLib` | The domain: Hebrew calendar, holidays, zmanim, locations, notification scheduling. Wraps KosherJava. | Kotlin (JVM/Android), `explicitApi()` |
-| `:Zmanim` | The Zmanim app UI and services. | Java (Kotlin interop is on; a few Kotlin files) |
+| `:Zmanim` | The Zmanim app UI and services. | Java and Kotlin, about half each: the screens, services and older code are Java; the dependency graph, the location store, the main screen's ViewModel and the classes around it are Kotlin (`src/main/kotlin`) |
 | `:ZehutYosef` | The siddur app UI. The `barMitzvah` flavor is the Java screens (`src/main`). The `sidur` flavor adds a Compose reader of the siddur (`src/sidur/kotlin`: `reader/`, `day/`, `settings/`, `bookmarks/`) that reads the book's JSON from assets and resolves it with `:PrayerEngine`; the Java screens stay in it, but the reader is its launcher. | Java (`barMitzvah` and shared `src/main`); Kotlin with Compose (the `sidur` flavor's reader) |
 | `build-logic/` | An included build with the convention plugins and custom Gradle tasks. | Kotlin |
 
-`:ZmanLib`, `:ZmanUtils` and `:ZmanAndroid` are called from the Java apps: **their Java-visible API
-(names, signatures, `@JvmStatic`/`@JvmField`/`const`, nullability, `@Throws`, visibility) must not
-change without fixing every Java caller.** Kotlin file and class names are visible to Java too.
+`:ZmanLib` and `:ZmanAndroid` are called from the apps' Java code: **their Java-visible API (names,
+signatures, `@JvmStatic`/`@JvmField`/`const`, nullability, `@Throws`, visibility) must not change
+without fixing every Java caller.** Kotlin file and class names are visible to Java too. Nothing
+calls `:ZmanUtils`'s `TelemetryTracker` yet (`:Zmanim` and `:ZmanLib` declare the dependency); the
+same rule applies once something does.
 Roadmap phases 4a/4b will convert the apps' Java screens to Kotlin and Compose screen by screen;
 do not convert Java files opportunistically. The `sidur` reader is already Kotlin and Compose and
 is not part of that conversion.

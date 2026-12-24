@@ -246,8 +246,8 @@ error), with the same "cached is fine" versus "force" choice as today. Then it r
 with one rescheduling, on its **first** answer, whoever started it: the periodic check, the user's
 refresh, a change of location settings, or a typed place. The first answer is the named place (or
 the place namer's error), because every fix is named before the store publishes it (6.2). Nothing
-later in the same request reschedules again. An answer that is an error with no usable location
-schedules nothing, as today (`location.isInvalid`). A test pins each of these
+later in the same request reschedules again. An error, or an invalid location
+(`location.isInvalid`), schedules nothing, as today. A test pins each of these
 cases before the bus goes (6.6).
 
 The other `AsyncTask`s (`PrefsBasedZmanCallback` on the alarm path, `CalculatingZmanRowHolder`,
@@ -275,7 +275,13 @@ only combines them:
   pick a date, refresh, edit zman choices). It holds no calculation of its own.
 
 The existing XML views collect the state and draw it, which is the only glue 4a.4 replaces. The
-zman-choice and edit-location actions become ViewModel methods instead of events.
+zman choice becomes a ViewModel method (`chooseZman`, saved by `ZmanChoiceSaver`); opening the
+location settings is `MainScreenNavigator`'s (6.5.1). The rest is glue and adapters, each with one
+job: `MainScreenViewModelFactory` makes the ViewModel from the graph, `MainScreenBinding` hands its
+state to the activity while it is started, `ShownLocation.kt` holds the rule that a failed answer
+keeps the place already shown, and `ServiceLocationRefresher`, `ServiceCurrentAnswerAlerts`,
+`SharedPrefsItemSettingsChanges` and `SharedPrefsZmanChoiceSaver` back the ViewModel's and the
+screen's narrow interfaces with the service and the preferences.
 
 The main screen's state is shaped for 4a.4 and the future items (Section 12): a header (dates,
 place, in-Israel flag), and a list of **day items**, where a zman is one kind of item. Today only
@@ -297,7 +303,7 @@ location-error messages and the permission sequence they lead into) can share a 
 | Class | Its one job |
 |---|---|
 | `LocationErrorMessages` | Maps a `LocationError` (and the last known fix's time) to the message and the action to offer. No views. |
-| `PermissionSequence` | Decides which permission to ask for next (location, notifications, exact alarms; once each, never stacked), using the existing `NotificationPermission` and `ExactAlarmPermission`. |
+| `PermissionSequence` | Decides which permission question to ask after the location one (notifications, then exact alarms; once each), never while another question is on screen, using the existing `NotificationPermission` and `ExactAlarmPermission`. The location question comes from the request's `NO_PERMISSIONS` error. |
 | `ExactAlarmGrantWatcher` | Notices on resume that exact alarms became allowed and asks the scheduler to reschedule. |
 | `MainScreenNavigator` | Opens the places the screen leads to (personal settings, location settings, feedback, the system's exact-alarm page). About, Help and Privacy stay in the activity, as managed dialogs. |
 | `DaySwipeDetector` | Turns a horizontal fling into "next day" or "previous day". |

@@ -38,10 +38,9 @@ kotlin {
     }
     jvmTest.dependencies {
       implementation(libs.junit.jupiter)
-      // No JUnit 4 tests remain in this module (fully migrated to Jupiter) -- the vintage engine is
-      //  deliberately omitted here (unlike :Zmanim/:ZehutYosef, which still have real JUnit 4 test
-      //  files) to avoid pulling junit:junit 4.13.2 (and its hamcrest-core 1.3) onto the test
-      //  runtime classpath for no purpose.
+      // Tests here run on Jupiter, through kotlin-test, with the platform launcher. The vintage
+      //  engine is left out (unlike :Zmanim/:ZehutYosef, which have JUnit 4 tests) so junit:junit
+      //  4.13.2 and hamcrest-core 1.3 stay off the test runtime classpath.
       runtimeOnly(libs.junit.platform.launcher)
     }
   }
