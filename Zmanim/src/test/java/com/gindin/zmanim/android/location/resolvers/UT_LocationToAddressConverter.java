@@ -4,8 +4,13 @@
 
 package com.gindin.zmanim.android.location.resolvers;
 
+import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.location.LocationError;
-import com.gindin.zmanim.android.location.ZmanimServiceRequests;
+import com.gindin.zmanim.android.location.LocationHandovers;
+import com.gindin.zmanim.android.location.ZmanLocationUtil;
+import com.gindin.zmanim.android.location.store.LocationAnswer;
+import com.gindin.zmanim.android.location.store.LocationSnapshot;
+import com.gindin.zmanim.android.location.store.LocationStore;
 import com.gindin.zmanlib.location.ZmanimLocation;
 
 import android.content.Context;
@@ -32,7 +37,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 /**
- * What {@link LocationToAddressConverter} tells the rest of the app after looking up a location, through the app's
+ * What {@link LocationToAddressConverter} answers in the app's location store after looking up a location, through the app's
  *  chain (the cache, the geocoder, the bundled place data) with a Mockito geocoder in place of the system one. The
  *  work goes in the way the app sends it, with {@link LocationToAddressConverter#enqueueWork}.
  */
@@ -62,7 +67,7 @@ public class UT_LocationToAddressConverter {
     geocoder = Mockito.mock( Geocoder.class );
     converter = started();
 
-    ZmanimServiceRequests.drainIntents();
+    LocationHandovers.drainIntents();
   }
 
 
@@ -82,24 +87,29 @@ public class UT_LocationToAddressConverter {
   }
 
 
-  /** Sends the work the way the app does, and lets the converter handle it. */
-  private ZmanimServiceRequests.Request resolve( ZmanimLocation location, LocationToAddressConverter.Actions action ) {
+  /** Sends the location to be named or found the way the app does, and lets the converter handle it. */
+  private void resolvePlace( ZmanimLocation location ) {
 
-    LocationToAddressConverter.enqueueWork( context, location, action );
-    List<Intent> work = ZmanimServiceRequests.startingService( ZmanimServiceRequests.drainIntents(),
+    LocationToAddressConverter.enqueueWork( context, location, LocationToAddressConverter.Actions.RESOLVE_PLACE );
+    List<Intent> work = LocationHandovers.startingService( LocationHandovers.drainIntents(),
       LocationToAddressConverter.class );
     Assert.assertEquals( 1, work.size() );
 
     converter.onHandleWork( work.get( 0 ) );
-
-    List<ZmanimServiceRequests.Request> requests = ZmanimServiceRequests.drain();
-    Assert.assertEquals( 1, requests.size() );
-    return requests.get( 0 );
   }
 
 
-  private ZmanimServiceRequests.Request resolvePlace( ZmanimLocation location ) {
-    return resolve( location, LocationToAddressConverter.Actions.RESOLVE_PLACE );
+  /** The location the converter answers with. */
+  private ZmanimLocation foundFor( ZmanimLocation location ) {
+    resolvePlace( location );
+    return LocationHandovers.found();
+  }
+
+
+  /** The error the converter answers with. */
+  private LocationAnswer.Failed failureFor( ZmanimLocation location ) {
+    resolvePlace( location );
+    return LocationHandovers.failure();
   }
 
 
@@ -149,15 +159,14 @@ public class UT_LocationToAddressConverter {
 
     Mockito.when( geocoder.getFromLocation( 42.65, -73.76, 5 ) ).thenReturn( Collections.singletonList( albany() ) );
 
-    ZmanimServiceRequests.Request request = resolvePlace( nearAlbany() );
+    ZmanimLocation named = foundFor( nearAlbany() );
 
-    Assert.assertEquals( "LOCATION_ACQUIRED", request.action );
-    Assert.assertEquals( "Albany, New York", request.location.getLocationName() );
+    Assert.assertEquals( "Albany, New York", named.getLocationName() );
 
     // The next fix nearby is answered from the cache, without the geocoder.
     Mockito.reset( geocoder );
-    request = resolvePlace( nearAlbany() );
-    Assert.assertEquals( "Albany, New York", request.location.getLocationName() );
+    named = foundFor( nearAlbany() );
+    Assert.assertEquals( "Albany, New York", named.getLocationName() );
     Mockito.verifyNoInteractions( geocoder );
   }
 
@@ -168,7 +177,7 @@ public class UT_LocationToAddressConverter {
 
     Mockito.when( geocoder.getFromLocation( 42.65, -73.76, 5 ) ).thenReturn( Collections.singletonList( albany() ) );
 
-    ZmanimLocation named = resolvePlace( nearAlbany() ).location;
+    ZmanimLocation named = foundFor( nearAlbany() );
 
     Assert.assertEquals( 42.65, named.getLatitude(), 1e-9 );
     Assert.assertEquals( -73.76, named.getLongitude(), 1e-9 );
@@ -182,11 +191,10 @@ public class UT_LocationToAddressConverter {
 
     Mockito.when( geocoder.getFromLocation( 42.65, -73.76, 5 ) ).thenThrow( new IOException( "no network" ) );
 
-    ZmanimServiceRequests.Request request = resolvePlace( nearAlbany() );
+    ZmanimLocation named = foundFor( nearAlbany() );
 
-    Assert.assertEquals( "LOCATION_ACQUIRED", request.action );
-    Assert.assertEquals( "Albany, United States", request.location.getLocationName() );
-    Assert.assertEquals( 42.65, request.location.getLatitude(), 1e-9 );
+    Assert.assertEquals( "Albany, United States", named.getLocationName() );
+    Assert.assertEquals( 42.65, named.getLatitude(), 1e-9 );
   }
 
 
@@ -196,11 +204,10 @@ public class UT_LocationToAddressConverter {
 
     Mockito.when( geocoder.getFromLocation( 35.0, -45.0, 5 ) ).thenThrow( new IOException( "no network" ) );
 
-    ZmanimServiceRequests.Request request = resolvePlace( atSea() );
+    ZmanimLocation named = foundFor( atSea() );
 
-    Assert.assertEquals( "LOCATION_ACQUIRED", request.action );
-    Assert.assertEquals( ZmanimLocation.toLatLongString( 35.0, -45.0 ), request.location.getLocationName() );
-    Assert.assertEquals( 35.0, request.location.getLatitude(), 1e-9 );
+    Assert.assertEquals( ZmanimLocation.toLatLongString( 35.0, -45.0 ), named.getLocationName() );
+    Assert.assertEquals( 35.0, named.getLatitude(), 1e-9 );
   }
 
 
@@ -216,7 +223,7 @@ public class UT_LocationToAddressConverter {
     Mockito.reset( geocoder );
     Mockito.when( geocoder.getFromLocation( 35.0, -45.0, 5 ) ).thenReturn( Collections.singletonList( ocean ) );
 
-    Assert.assertEquals( "North Atlantic Ocean", resolvePlace( atSea() ).location.getLocationName() );
+    Assert.assertEquals( "North Atlantic Ocean", foundFor( atSea() ).getLocationName() );
   }
 
 
@@ -237,13 +244,12 @@ public class UT_LocationToAddressConverter {
 
     Mockito.when( geocoder.getFromLocation( NEGEV_LATITUDE, NEGEV_LONGITUDE, 5 ) ).thenThrow( new IOException( "no network" ) );
 
-    ZmanimServiceRequests.Request request = resolvePlace( inTheNegev() );
+    ZmanimLocation named = foundFor( inTheNegev() );
 
-    Assert.assertEquals( "LOCATION_ACQUIRED", request.action );
-    Assert.assertEquals( "Near Dimona, Israel", request.location.getLocationName() );
-    Assert.assertEquals( NEGEV_LATITUDE, request.location.getLatitude(), 1e-9 );
-    Assert.assertEquals( NEGEV_LONGITUDE, request.location.getLongitude(), 1e-9 );
-    Assert.assertEquals( 30, request.location.getElevation(), 1e-9 );
+    Assert.assertEquals( "Near Dimona, Israel", named.getLocationName() );
+    Assert.assertEquals( NEGEV_LATITUDE, named.getLatitude(), 1e-9 );
+    Assert.assertEquals( NEGEV_LONGITUDE, named.getLongitude(), 1e-9 );
+    Assert.assertEquals( 30, named.getElevation(), 1e-9 );
   }
 
 
@@ -253,10 +259,9 @@ public class UT_LocationToAddressConverter {
 
     Mockito.when( geocoder.getFromLocation( 30.6, 34.8, 5 ) ).thenThrow( new IOException( "no network" ) );
 
-    ZmanimServiceRequests.Request request = resolvePlace( fix( 30.6, 34.8 ) );
+    ZmanimLocation named = foundFor( fix( 30.6, 34.8 ) );
 
-    Assert.assertEquals( "LOCATION_ACQUIRED", request.action );
-    Assert.assertEquals( ZmanimLocation.toLatLongString( 30.6, 34.8 ), request.location.getLocationName() );
+    Assert.assertEquals( ZmanimLocation.toLatLongString( 30.6, 34.8 ), named.getLocationName() );
   }
 
 
@@ -274,22 +279,22 @@ public class UT_LocationToAddressConverter {
     Mockito.when( geocoder.getFromLocation( NEGEV_LATITUDE, NEGEV_LONGITUDE, 5 ) ).thenReturn( Collections.singletonList( sdeBoker ) );
 
     Assert.assertEquals( AddressNames.addressToLocationName( sdeBoker ),
-      resolvePlace( inTheNegev() ).location.getLocationName() );
+      foundFor( inTheNegev() ).getLocationName() );
   }
 
 
+  /** The released app queued already-named locations as RESOLVE_LOCATION work; any still pending is left alone. */
   @Test
-  public void aLocationThatIsAlreadyResolvedIsNotLookedUpAgain() {
+  public void workUnderAnActionFromTheReleasedAppIsIgnored() {
 
     ZmanimLocation resolved = new ZmanimLocation.Builder().from( nearAlbany() ).locationName( "Albany, New York" ).build();
+    Intent work = new Intent( context, LocationToAddressConverter.class );
+    work.setAction( "RESOLVE_LOCATION" );
+    work.putExtra( "LOCATION", ZmanLocationUtil.toBundle( resolved ) );
 
-    LocationToAddressConverter.enqueueWork( context, resolved, LocationToAddressConverter.Actions.RESOLVE_LOCATION );
-    for ( Intent work : ZmanimServiceRequests.startingService( ZmanimServiceRequests.drainIntents(),
-      LocationToAddressConverter.class ) ) {
-      converter.onHandleWork( work );
-    }
+    converter.onHandleWork( work );
 
-    Assert.assertTrue( ZmanimServiceRequests.drain().isEmpty() );
+    Assert.assertNull( LocationHandovers.answer() );
     Mockito.verifyNoInteractions( geocoder );
   }
 
@@ -299,16 +304,15 @@ public class UT_LocationToAddressConverter {
 
     Mockito.when( geocoder.getFromLocationName( "Albany", 5 ) ).thenReturn( Collections.singletonList( albany() ) );
 
-    ZmanimServiceRequests.Request request = resolvePlace( typed( "Albany" ) );
+    ZmanimLocation named = foundFor( typed( "Albany" ) );
 
-    Assert.assertEquals( "LOCATION_ACQUIRED", request.action );
-    Assert.assertEquals( "Albany, New York", request.location.getLocationName() );
-    Assert.assertEquals( "Albany", request.location.originalUserName );
-    Assert.assertEquals( 42.6526, request.location.getLatitude(), 1e-9 );
+    Assert.assertEquals( "Albany, New York", named.getLocationName() );
+    Assert.assertEquals( "Albany", named.originalUserName );
+    Assert.assertEquals( 42.6526, named.getLatitude(), 1e-9 );
 
     Mockito.reset( geocoder );
-    request = resolvePlace( typed( "Albany" ) );
-    Assert.assertEquals( "Albany, New York", request.location.getLocationName() );
+    named = foundFor( typed( "Albany" ) );
+    Assert.assertEquals( "Albany, New York", named.getLocationName() );
     Mockito.verifyNoInteractions( geocoder );
   }
 
@@ -318,11 +322,10 @@ public class UT_LocationToAddressConverter {
 
     Mockito.when( geocoder.getFromLocationName( "Jerusalem", 5 ) ).thenThrow( new IOException( "no network" ) );
 
-    ZmanimServiceRequests.Request request = resolvePlace( typed( "Jerusalem" ) );
+    ZmanimLocation named = foundFor( typed( "Jerusalem" ) );
 
-    Assert.assertEquals( "LOCATION_ACQUIRED", request.action );
-    Assert.assertEquals( "Jerusalem, Israel", request.location.getLocationName() );
-    Assert.assertEquals( NEW_YORK, request.location.getTimeZone() );
+    Assert.assertEquals( "Jerusalem, Israel", named.getLocationName() );
+    Assert.assertEquals( NEW_YORK, named.getTimeZone() );
   }
 
 
@@ -331,12 +334,28 @@ public class UT_LocationToAddressConverter {
 
     Mockito.when( geocoder.getFromLocationName( "Qwxzvv", 5 ) ).thenReturn( Collections.emptyList() );
 
-    ZmanimServiceRequests.Request request = resolvePlace( typed( "Qwxzvv" ) );
+    LocationAnswer.Failed failure = failureFor( typed( "Qwxzvv" ) );
 
-    Assert.assertEquals( "LOCATION_NOT_ACQUIRED", request.action );
-    Assert.assertEquals( LocationError.Code.PLACE_NOT_FOUND, request.error.errorCode );
-    Assert.assertEquals( "Qwxzvv", request.error.message );
-    Assert.assertEquals( "Qwxzvv", request.location.getLocationName() );
+    Assert.assertEquals( LocationError.Code.PLACE_NOT_FOUND, failure.getError().errorCode );
+    Assert.assertEquals( "Qwxzvv", failure.getError().message );
+    Assert.assertEquals( "Qwxzvv", failure.getLastKnown().getLocationName() );
+  }
+
+
+  /** So that whoever waits for the request, such as the alarm path, gets the error instead of waiting in vain. */
+  @Test
+  public void aTypedPlaceNoSourceKnowsIsTheRequestsFirstAnswer() throws IOException {
+
+    Mockito.when( geocoder.getFromLocationName( "Qwxzvv", 5 ) ).thenReturn( Collections.emptyList() );
+    LocationStore store = AppGraph.from( context ).getLocationStore();
+    long request = store.beginRequest();
+
+    resolvePlace( typed( "Qwxzvv" ) );
+
+    LocationSnapshot snapshot = store.getState().getValue();
+    Assert.assertEquals( request, snapshot.getRequest() );
+    Assert.assertTrue( snapshot.getAnswered() );
+    Assert.assertTrue( snapshot.getAnswer() instanceof LocationAnswer.Failed );
   }
 
 
@@ -345,10 +364,10 @@ public class UT_LocationToAddressConverter {
 
     Mockito.when( geocoder.getFromLocationName( "Qwxzvv", 5 ) ).thenThrow( new IOException( "no network" ) );
 
-    ZmanimServiceRequests.Request request = resolvePlace( typed( "Qwxzvv" ) );
+    LocationAnswer.Failed failure = failureFor( typed( "Qwxzvv" ) );
 
-    Assert.assertEquals( LocationError.Code.PLACE_NOT_FOUND, request.error.errorCode );
-    Assert.assertEquals( "Qwxzvv", request.error.message );
+    Assert.assertEquals( LocationError.Code.PLACE_NOT_FOUND, failure.getError().errorCode );
+    Assert.assertEquals( "Qwxzvv", failure.getError().message );
   }
 
 
@@ -364,7 +383,7 @@ public class UT_LocationToAddressConverter {
 
     Mockito.reset( geocoder );
     Mockito.when( geocoder.getFromLocation( 42.65, -73.76, 5 ) ).thenThrow( new IOException( "no network" ) );
-    Assert.assertEquals( "Albany, United States", resolvePlace( nearAlbany() ).location.getLocationName() );
+    Assert.assertEquals( "Albany, United States", foundFor( nearAlbany() ).getLocationName() );
   }
 
 }  // End of UT_LocationToAddressConverter class

@@ -4,7 +4,7 @@
 
 package com.gindin.zmanim.android.location.resolvers;
 
-import com.gindin.zmanim.android.location.ZmanimServiceRequests;
+import com.gindin.zmanim.android.location.LocationHandovers;
 import com.gindin.zmanim.android.upgrade.UpgradeFixtures;
 import com.gindin.zmanlib.location.ZmanimLocation;
 
@@ -24,7 +24,6 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-import java.util.List;
 import java.util.TimeZone;
 
 /**
@@ -56,7 +55,7 @@ public class UT_UpgradeCachedLocations {
 
     converter = Robolectric.setupService( LocationToAddressConverter.class );
     converter.namePlacesWith( PlaceResolution.create( context, Mockito.mock( Geocoder.class ) ) );
-    ZmanimServiceRequests.drainIntents();
+    LocationHandovers.drainIntents();
   }
 
 
@@ -69,15 +68,12 @@ public class UT_UpgradeCachedLocations {
   private ZmanimLocation resolved( ZmanimLocation location ) {
 
     LocationToAddressConverter.enqueueWork( context, location, LocationToAddressConverter.Actions.RESOLVE_PLACE );
-    for ( Intent work : ZmanimServiceRequests.startingService( ZmanimServiceRequests.drainIntents(),
+    for ( Intent work : LocationHandovers.startingService( LocationHandovers.drainIntents(),
       LocationToAddressConverter.class ) ) {
       converter.onHandleWork( work );
     }
 
-    List<ZmanimServiceRequests.Request> requests = ZmanimServiceRequests.drain();
-    Assert.assertEquals( 1, requests.size() );
-    Assert.assertEquals( "LOCATION_ACQUIRED", requests.get( 0 ).action );
-    return requests.get( 0 ).location;
+    return LocationHandovers.found();
   }
 
 

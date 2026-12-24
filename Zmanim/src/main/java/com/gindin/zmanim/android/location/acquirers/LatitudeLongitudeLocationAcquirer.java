@@ -4,8 +4,8 @@
 
 package com.gindin.zmanim.android.location.acquirers;
 
+import com.gindin.zmanim.android.location.CachedLocationUsage;
 import com.gindin.zmanim.android.location.LocationError;
-import com.gindin.zmanim.android.location.RequestLocationUpdateEvent;
 import com.gindin.zmanim.android.prefs.LocationProviders;
 import com.gindin.zmanlib.location.LatitudeLongitudeParser;
 import com.gindin.zmanlib.location.ZmanimLocation;
@@ -22,17 +22,18 @@ public class LatitudeLongitudeLocationAcquirer
 
 
   public LatitudeLongitudeLocationAcquirer(
-    SharedPreferences locationManagementPrefs,
-    Context           context
+    SharedPreferences       locationManagementPrefs,
+    Context                 context,
+    AcquiredLocationRouter  router
   ) {
 
-    super( locationManagementPrefs, context );
+    super( locationManagementPrefs, context, router );
   }
 
 
   @SuppressWarnings( "FeatureEnvy" )
   @Override
-  public void acquire( final RequestLocationUpdateEvent.CachedLocationUsage cachedLocationUsage ) {
+  public void acquire( final CachedLocationUsage cachedLocationUsage ) {
 
     ZmanimLocation.Builder locationBuilder = new ZmanimLocation.Builder().fromProvider( "Zmanim Latitude & Longitude Provider" );
 

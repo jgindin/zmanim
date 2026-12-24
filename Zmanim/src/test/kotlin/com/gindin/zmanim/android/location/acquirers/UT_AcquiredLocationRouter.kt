@@ -1,0 +1,105 @@
+/*
+ * Copyright (c) 2026. Jay R. Gindin
+ */
+
+package com.gindin.zmanim.android.location.acquirers
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.gindin.zmanim.android.location.LocationError
+import com.gindin.zmanim.android.location.LocationHandovers
+import com.gindin.zmanim.android.location.store.LocationAnswer
+import com.gindin.zmanim.android.location.store.LocationSnapshot
+import com.gindin.zmanim.android.location.store.LocationStore
+import com.gindin.zmanlib.location.ZmanimLocation
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Sending to the place namer is read through the started-service intents, recorded below API 26.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [24])
+class UT_AcquiredLocationRouter {
+
+  private val store = LocationStore()
+
+  private val router =
+    AcquiredLocationRouter(ApplicationProvider.getApplicationContext<Application>(), store)
+
+  private val fix =
+    ZmanimLocation.Builder().fromProvider("fused").atLatitude(42.65).atLongitude(-73.76).build()
+
+  @Before
+  fun forgetEarlierWork() {
+    LocationHandovers.drainIntents()
+  }
+
+  @Test
+  fun aNamedLocationIsTheAnswer() {
+    val named = ZmanimLocation.Builder().from(fix).locationName("Albany, New York").build()
+
+    router.acquired(named)
+
+    assertEquals(LocationAnswer.Found(named), store.state.value.answer)
+    assertTrue(LocationHandovers.drainPlaceLookups().isEmpty())
+  }
+
+  @Test
+  fun aLocationWithoutANameIsSentToThePlaceNamer() {
+    router.acquired(fix)
+
+    val lookup = LocationHandovers.drainPlaceLookups().single()
+    assertEquals("RESOLVE_PLACE", lookup.action)
+    assertEquals(42.65, lookup.location.latitude, 1e-9)
+    assertFalse(store.state.value.answered)
+  }
+
+  @Test
+  fun aNamedLocationAlreadyInHandIsTheAnswerToARequestOfItsOwn() {
+    val named = ZmanimLocation.Builder().from(fix).locationName("Albany, New York").build()
+
+    router.known(named)
+
+    assertEquals(LocationSnapshot(LocationAnswer.Found(named), 1, true), store.state.value)
+    assertTrue(LocationHandovers.drainPlaceLookups().isEmpty())
+  }
+
+  @Test
+  fun anUnnamedLocationAlreadyInHandIsSentToBeNamedForARequestOfItsOwn() {
+    router.known(fix)
+
+    assertEquals("RESOLVE_PLACE", LocationHandovers.drainPlaceLookups().single().action)
+    assertEquals(1L, store.state.value.request)
+    assertFalse(store.state.value.answered)
+  }
+
+  /** The answer the waiting request asked for is on its way, and is newer. */
+  @Test
+  fun aLocationAlreadyInHandIsDroppedWhileARequestIsWaiting() {
+    val named = ZmanimLocation.Builder().from(fix).locationName("Albany, New York").build()
+    store.beginRequest()
+    val waiting = store.state.value
+
+    router.known(named)
+    router.known(fix)
+
+    assertEquals(waiting, store.state.value)
+    assertTrue(LocationHandovers.drainPlaceLookups().isEmpty())
+  }
+
+  @Test
+  fun anErrorIsTheAnswer() {
+    val error = LocationError(LocationError.Code.NO_PERMISSIONS)
+
+    router.notAcquired(error, fix)
+
+    assertEquals(LocationAnswer.Failed(error, fix), store.state.value.answer)
+  }
+}

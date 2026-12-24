@@ -5,6 +5,7 @@
 package com.gindin.zmanim.android.service;
 
 import com.gindin.zmanim.android.location.LocationAcquiredEvent;
+import com.gindin.zmanim.android.location.LocationRequester;
 import com.gindin.zmanim.android.prefs.PersonalPreferences;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanlib.calendar.HebrewCalendar;
@@ -150,6 +151,17 @@ abstract class NotificationTestBase {
   /** Starts the real {@link ZmanimService}, which creates the notification channel. */
   protected final void startService() {
     serviceController = Robolectric.buildService( ZmanimService.class ).create();
+  }
+
+
+  /** Starts the real {@link ZmanimService}, which asks {@code requester} for the location. */
+  protected final void startService( LocationRequester requester ) {
+    serviceController = ServiceWithRequester.create( requester );
+  }
+
+
+  protected final ZmanimService service() {
+    return serviceController.get();
   }
 
 

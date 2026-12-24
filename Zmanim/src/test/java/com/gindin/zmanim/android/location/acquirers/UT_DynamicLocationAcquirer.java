@@ -4,10 +4,12 @@
 
 package com.gindin.zmanim.android.location.acquirers;
 
+import com.gindin.zmanim.android.di.AppGraph;
+import com.gindin.zmanim.android.location.CachedLocationUsage;
 import com.gindin.zmanim.android.location.LocationError;
-import com.gindin.zmanim.android.location.RequestLocationUpdateEvent.CachedLocationUsage;
+import com.gindin.zmanim.android.location.LocationHandovers;
 import com.gindin.zmanim.android.location.ZmanLocationUtil;
-import com.gindin.zmanim.android.location.ZmanimServiceRequests;
+import com.gindin.zmanim.android.location.store.LocationAnswer;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanlib.location.ZmanimLocation;
 
@@ -54,11 +56,10 @@ import kotlinx.coroutines.CoroutineScopeKt;
 import kotlinx.coroutines.Dispatchers;
 
 import java.util.Collections;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-import static com.gindin.zmanim.android.location.RequestLocationUpdateEvent.CachedLocationUsage.NEVER;
-import static com.gindin.zmanim.android.location.RequestLocationUpdateEvent.CachedLocationUsage.PREFER;
+import static com.gindin.zmanim.android.location.CachedLocationUsage.NEVER;
+import static com.gindin.zmanim.android.location.CachedLocationUsage.PREFER;
 
 /**
  * What {@link DynamicLocationAcquirer} hands to the rest of the app for each outcome of asking the device for its
@@ -140,7 +141,7 @@ public class UT_DynamicLocationAcquirer {
         return Tasks.forResult( null );
       } );
 
-    ZmanimServiceRequests.drain();
+    LocationHandovers.drainIntents();
   }
 
 
@@ -190,7 +191,8 @@ public class UT_DynamicLocationAcquirer {
    *  Services are available when the request starts.
    */
   public static DynamicLocationAcquirer startingOnThisThread( SharedPreferences prefs, Context context ) {
-    return new DynamicLocationAcquirer( prefs, context, ZmanimLocationSource.create( context ),
+    return new DynamicLocationAcquirer( prefs, context, AppGraph.from( context ).getAcquiredLocationRouter(),
+      ZmanimLocationSource.create( context ),
       CoroutineScopeKt.CoroutineScope( Dispatchers.getUnconfined() ) );
   }
 
@@ -205,11 +207,11 @@ public class UT_DynamicLocationAcquirer {
   }
 
 
-  private static ZmanimServiceRequests.Request onlyRequest() {
+  /** The error the acquirer answered with, having sent nothing to the place namer. */
+  private static LocationAnswer.Failed onlyFailure() {
 
-    List<ZmanimServiceRequests.Request> requests = ZmanimServiceRequests.drain();
-    Assert.assertEquals( 1, requests.size() );
-    return requests.get( 0 );
+    Assert.assertTrue( LocationHandovers.drainPlaceLookups().isEmpty() );
+    return LocationHandovers.failure();
   }
 
 
@@ -228,11 +230,11 @@ public class UT_DynamicLocationAcquirer {
   }
 
 
-  /** The single piece of work sent, which must be the fresh fix, unnamed. */
+  /** The single location sent on, which must be the fresh fix, sent to be named. */
   private static void assertTheFreshFixIsSent() {
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    Assert.assertEquals( "PLACE_ACQUIRED", request.action );
+    LocationHandovers.PlaceLookup request = LocationHandovers.onlyPlaceLookup();
+    Assert.assertEquals( "RESOLVE_PLACE", request.action );
     Assert.assertEquals( 40.71, request.location.getLatitude(), 1e-9 );
   }
 
@@ -245,10 +247,9 @@ public class UT_DynamicLocationAcquirer {
 
     acquire( PREFER );
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    Assert.assertEquals( "LOCATION_NOT_ACQUIRED", request.action );
-    Assert.assertEquals( LocationError.Code.NO_PERMISSIONS, request.error.errorCode );
-    Assert.assertEquals( "Albany, New York", request.location.getLocationName() );
+    LocationAnswer.Failed failure = onlyFailure();
+    Assert.assertEquals( LocationError.Code.NO_PERMISSIONS, failure.getError().errorCode );
+    Assert.assertEquals( "Albany, New York", failure.getLastKnown().getLocationName() );
     Mockito.verifyNoInteractions( fusedClient );
   }
 
@@ -262,8 +263,8 @@ public class UT_DynamicLocationAcquirer {
 
     acquire( PREFER );
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    Assert.assertEquals( "PLACE_ACQUIRED", request.action );
+    LocationHandovers.PlaceLookup request = LocationHandovers.onlyPlaceLookup();
+    Assert.assertEquals( "RESOLVE_PLACE", request.action );
     Assert.assertEquals( 47.62, request.location.getLatitude(), 1e-9 );
 
     acquire( NEVER );
@@ -280,9 +281,9 @@ public class UT_DynamicLocationAcquirer {
 
     acquire( PREFER );
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    Assert.assertEquals( LocationError.Code.NO_PLAY_SERVICES, request.error.errorCode );
-    Assert.assertEquals( "Albany, New York", request.location.getLocationName() );
+    LocationAnswer.Failed failure = onlyFailure();
+    Assert.assertEquals( LocationError.Code.NO_PLAY_SERVICES, failure.getError().errorCode );
+    Assert.assertEquals( "Albany, New York", failure.getLastKnown().getLocationName() );
     Mockito.verifyNoInteractions( fusedClient );
   }
 
@@ -294,9 +295,9 @@ public class UT_DynamicLocationAcquirer {
 
     acquire( PREFER );
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    // It has no name yet, so the service sends it on to be named.
-    Assert.assertEquals( "PLACE_ACQUIRED", request.action );
+    LocationHandovers.PlaceLookup request = LocationHandovers.onlyPlaceLookup();
+    // It has no name yet, so it is sent on to be named.
+    Assert.assertEquals( "RESOLVE_PLACE", request.action );
     Assert.assertEquals( 47.62, request.location.getLatitude(), 1e-9 );
     Assert.assertEquals( "fused", request.location.providerName );
     // The fix's altitude is above the ellipsoid, and the geoid is about 21 m below it in Seattle.
@@ -376,7 +377,8 @@ public class UT_DynamicLocationAcquirer {
     acquirer.awaitCompletion();
 
     Mockito.verify( fusedClient ).removeLocationUpdates( callback.getValue() );
-    Assert.assertTrue( ZmanimServiceRequests.drain().isEmpty() );
+    Assert.assertTrue( LocationHandovers.drainPlaceLookups().isEmpty() );
+    Assert.assertNull( LocationHandovers.answer() );
   }
 
 
@@ -388,11 +390,12 @@ public class UT_DynamicLocationAcquirer {
 
     acquire( NEVER );
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    Assert.assertEquals( LocationError.Code.NO_LOCATION_MANAGER_SERVICE, request.error.errorCode );
-    Assert.assertNotNull( request.error.apiExceptionStatus );
-    Assert.assertEquals( CommonStatusCodes.RESOLUTION_REQUIRED, request.error.apiExceptionStatus.getStatusCode() );
-    Assert.assertEquals( "Albany, New York", request.location.getLocationName() );
+    LocationAnswer.Failed failure = onlyFailure();
+    LocationError error = failure.getError();
+    Assert.assertEquals( LocationError.Code.NO_LOCATION_MANAGER_SERVICE, error.errorCode );
+    Assert.assertNotNull( error.apiExceptionStatus );
+    Assert.assertEquals( CommonStatusCodes.RESOLUTION_REQUIRED, error.apiExceptionStatus.getStatusCode() );
+    Assert.assertEquals( "Albany, New York", failure.getLastKnown().getLocationName() );
     assertNoFreshFixRequested();
   }
 
@@ -404,9 +407,9 @@ public class UT_DynamicLocationAcquirer {
 
     acquire( NEVER );
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    Assert.assertEquals( LocationError.Code.CANNOT_DETERMINE_LOCATION, request.error.errorCode );
-    Assert.assertEquals( "Albany, New York", request.location.getLocationName() );
+    LocationAnswer.Failed failure = onlyFailure();
+    Assert.assertEquals( LocationError.Code.CANNOT_DETERMINE_LOCATION, failure.getError().errorCode );
+    Assert.assertEquals( "Albany, New York", failure.getLastKnown().getLocationName() );
   }
 
 
