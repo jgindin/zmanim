@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. One task is one PR, merged with "Rebase and merge" (`AGENTS.md`) only after the maintainer approves it and CI is green. Each task's last verification step is a hard gate: if it fails, stop and fix it before the next task. Each task gets a **Status** note at its top when it is done, saying what was done and where it differs from these steps.
 
-**Goal:** Replace the Zmanim app's event bus and MVP layer with dependency injection, app-wide stores and ViewModels (4a.1); then rebuild every screen in Compose with Material 3 (4a.4) and add a home-screen widget (4a.6). Telemetry, Play in-app flows and accessibility (4a.2, 4a.3, 4a.5) are planned when their designs are filled in.
+**Goal:** Replace the Zmanim app's event bus and MVP layer with dependency injection, app-wide stores and ViewModels (4a.1); then rebuild every screen in Compose with Material 3 (4a.4) and move the background services onto WorkManager before adding a home-screen widget (4a.6). Telemetry, Play in-app flows and accessibility (4a.2, 4a.3, 4a.5) are planned when their designs are filled in.
 
 **Architecture:**
 - An app-scoped kotlin-inject component (Koin if the spike fails) built in `ZmanimApplication`, reached from Java through `AppGraph.from(context)`.
@@ -11,7 +11,7 @@
 
 **Tech stack:** Kotlin 2.5.0, AGP (upgraded in Task 1), KSP2 and kotlin-inject, coroutines and `StateFlow`, `java.time` (desugared), Robolectric, Roborazzi, Turbine; later Compose Material 3, Glance, Macrobenchmark.
 
-**Spec:** `docs/modernization/phase4a/phase-4a-design.md` (approved 2026-12-24). Read it alongside this plan; decision numbers D1 to D15 and section numbers refer to it.
+**Spec:** `docs/modernization/phase4a/phase-4a-design.md` (approved 2026-12-24). Read it alongside this plan; decision numbers D1 to D16 and section numbers refer to it.
 
 ## Global Constraints
 
@@ -21,7 +21,7 @@
 - **PR size (D14):** reviewable in one sitting; a new class lands with its first caller and its tests, never alone. Shared-file changes (`gradle/libs.versions.toml`, `build-logic/`, `config/detekt/`, `AGENTS.md`, CI) go in commits of their own inside the PR that needs them.
 - **Stock components only (D15):** Compose screens use the components in the design's 7.1.1 table; anything else is raised with the maintainer first.
 - **Do not touch `:ZehutYosef/` or `:PrayerEngine`.** Another session owns them; recheck before deleting anything shared.
-- **Pending intents from the released app:** `ZmanimService.Actions` keeps `FIND_LOCATION` and `SCHEDULE_ALARM`, and `Actions.value()` keeps returning `NONE` for unknown names.
+- **Work the released app left:** while `ZmanimService` exists (until Task 18), `ZmanimService.Actions` keeps `FIND_LOCATION` and `SCHEDULE_ALARM`, and `Actions.value()` keeps returning `NONE` for unknown names. `ZmanimReceiver` and its intent actions stay throughout.
 - **Gates before every commit:** `./gradlew ktfmtCheck detekt`; before every PR: `./gradlew checkNewApi test verifyRoborazziDebug assembleDebug checkR8KeptNames`.
 - **Mutation-check every new test** (break the code once, see it fail, restore with a fresh mtime so Gradle recompiles).
 - **Memory:** one heavy Gradle build at a time, `--max-workers=2`, `./gradlew --stop` afterwards. Run Gradle from this workspace (`/home/jgindin/src/gindin/zmanim/zmanim-4a`); `gradle-lean.sh` changes into the default workspace and must not be used here. One emulator at a time (emulator-5554), never a physical phone.
@@ -205,13 +205,14 @@ These tasks are fixed in order and scope now; their steps, signatures and tests 
 | 16 | Zman choices, feedback, and the civil date picker (`DatePickerDialog`). | Compose tests; goldens. |
 | 17 | About, help and privacy (AboutLibraries Compose M3); MaterialDrawer/Iconics/AppCompat removed if nothing else uses them. | Goldens; R8 kept names. |
 
-## Milestone D: 4a.6 — Home-screen widget (outline; expanded when Milestone C's Task 10 is done)
+## Milestone D: 4a.6 — The background services on WorkManager, then the home-screen widget (outline; expanded when Milestone C's Task 10 is done)
 
 | Task | Delivers | Key tests |
 |---|---|---|
-| 18 | Glance widget: next zman, its time, minute countdown on a non-waking exact alarm while the screen is on; coarse fallback without exact alarms; redraw on time/zone change, day rollover, location store change and zman-choice change. Reads the saved location; never acquires. | Pinned-time tests of what it shows; emulator check with and without exact-alarm access. |
-| 19 | Candle lighting on any day with candles (Shabbat, erev Yom Tov, second night of Yom Tov) until it passes; after the last zman, tomorrow's first, labeled. | Pinned dates for each case, including a second night. |
-| 20 | Per-widget configuration screen (stock components) with **Show seconds** (default off); reconfigure on Android 12+; `Chronometer` through `AndroidRemoteViews` when on; coarse fallback without exact alarms. | Config persists per widget id; emulator check. |
+| 18 | The background services on WorkManager (design 8.1, D16): the work of `ZmanimService` (`FIND_LOCATION`, `SCHEDULE_ALARM`, `SCHEDULE_FROM_CURRENT_LOCATION`) and `LocationToAddressConverter` moves to `CoroutineWorker`s made by a graph-provided `WorkerFactory` that returns null for unknown classes (`ZmanimApplication` implements `Configuration.Provider`; the `androidx.startup` initializer is removed in the manifest); `ZmanimReceiver`, `ExactAlarmPermission`, `ServiceLocationRefresher`, `ServiceCurrentAnswerAlerts` and `AcquiredLocationRouter` enqueue them; the alert work stays serial as unique appending work, with naming outside that chain; the blocking wait becomes a suspending one that answers to cancellation; worker class names in `r8-kept-names.txt`; the `SafeJobIntentService` copies, the services' `AppGraph.from()` calls and `PrefsBasedZmanCallback`'s `AsyncTask` are removed. How work runs promptly and where naming lives are settled when this task is expanded. Catalog commit of its own. | The pipeline and alarm-path scenarios and assertions kept, their harness moved to the workers and mutation-checked; `UT_AlertScheduling` keeps its scenarios, its calls moved to the suspending wait; tests that the alert work never runs concurrently and that stopping a worker cancels its request; emulator: alerts scheduled after boot and after the periodic check, and an upgrade over the released build with work pending. |
+| 19 | Glance widget: next zman, its time, minute countdown on a non-waking exact alarm while the screen is on; coarse fallback without exact alarms; redraw on time/zone change, day rollover, location store change and zman-choice change. Reads the saved location; never acquires. | Pinned-time tests of what it shows; emulator check with and without exact-alarm access. |
+| 20 | Candle lighting on any day with candles (Shabbat, erev Yom Tov, second night of Yom Tov) until it passes; after the last zman, tomorrow's first, labeled. | Pinned dates for each case, including a second night. |
+| 21 | Per-widget configuration screen (stock components) with **Show seconds** (default off); reconfigure on Android 12+; `Chronometer` through `AndroidRemoteViews` when on; coarse fallback without exact alarms. | Config persists per widget id; emulator check. |
 
 ## Milestone E: 4a.2, 4a.3, 4a.5 (TBD)
 
