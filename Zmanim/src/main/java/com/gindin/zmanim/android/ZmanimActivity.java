@@ -14,11 +14,15 @@ import com.gindin.zmanim.android.feedback.FeedbackFragment;
 import com.gindin.zmanim.android.location.LocationError;
 import com.gindin.zmanim.android.location.ZmanLocationUtil;
 import com.gindin.zmanim.android.location.acquirers.PlayServicesFusedClient;
+import com.gindin.zmanim.android.main.LocationErrorMessage;
+import com.gindin.zmanim.android.main.LocationErrorMessages;
 import com.gindin.zmanim.android.main.LocationSignals;
 import com.gindin.zmanim.android.main.MainScreenBinding;
 import com.gindin.zmanim.android.main.MainScreenState;
 import com.gindin.zmanim.android.main.MainScreenStateObserver;
 import com.gindin.zmanim.android.main.MainScreenViewModel;
+import com.gindin.zmanim.android.main.PermissionSequence;
+import com.gindin.zmanim.android.main.PermissionState;
 import com.gindin.zmanim.android.messageDisplay.ApproximateLocationWarning;
 import com.gindin.zmanim.android.messageDisplay.DeterminingLocation;
 import com.gindin.zmanim.android.messageDisplay.MessageDisplayer;
@@ -62,7 +66,6 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.os.StrictMode;
 import android.view.GestureDetector;
 import android.view.Menu;
@@ -70,9 +73,6 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
-
-import java.text.DateFormat;
-import java.util.Date;
 
 /**
  * Entry point to the Android application which displays zmanim.
@@ -93,6 +93,12 @@ public class ZmanimActivity
 
   /** The main screen's state, and the user's actions on it. */
   private MainScreenViewModel                               viewModel;
+
+  /** What to show for each location error. */
+  private LocationErrorMessages                             locationErrorMessages;
+
+  /** Which permission question to ask next. */
+  private PermissionSequence                                permissionSequence;
 
   private DateView                                          dateView;
 
@@ -212,6 +218,9 @@ public class ZmanimActivity
     //  rotated screen keeps the day the user picked, and a new screen gets a new ViewModel, which starts on today.
     viewModel = new ViewModelProvider( this, AppGraph.from( this ).getMainScreenViewModelFactory() )
       .get( MainScreenViewModel.class );
+
+    locationErrorMessages = AppGraph.from( this ).getLocationErrorMessages();
+    permissionSequence = AppGraph.from( this ).getPermissionSequence();
 
     ZmanFormatter zmanFormatter = new ZmanFormatter( () ->
       personalPrefsManager.getBoolean( PersonalPreferences.Prefs.SHOW_SECONDS.name(), false ) );
@@ -406,11 +415,48 @@ public class ZmanimActivity
     }
     else if ( !showApproximateLocationWarningIfNeeded() ) {
       // A location arrived without any error, so nothing about location is waiting on the user. While the
-      //  approximate-location warning is up, these questions wait for a later location, so the user is asked one
-      //  thing at a time.
-      requestNotificationPermissionIfNeeded();
-      requestExactAlarmPermissionIfNeeded();
+      //  approximate-location warning is up, the permission questions wait for a later location, so the user is asked
+      //  one thing at a time.
+      askNextPermission();
     }
+  }
+
+
+  /**
+   * Asks the permission question that {@link PermissionSequence} says comes next, if any: notifications on Android 13
+   *  and later, then exact alarms on Android 12 and later, once each and never two at a time.
+   */
+  private void askNextPermission() {
+
+    // A location can arrive after the activity started going away; showing a dialog then throws BadTokenException.
+    if ( isFinishing() || isDestroyed() ) {
+      return;
+    }
+
+    PermissionState state = new PermissionState(
+      locationPermissionFlowActive,
+      isShowing( notificationPermissionDialog ),
+      isShowing( exactAlarmPermissionDialog )
+    );
+
+    switch ( permissionSequence.next( state ) ) {
+
+      case NOTIFICATIONS:
+        showNotificationPermissionExplanation();
+        break;
+
+      case EXACT_ALARMS:
+        showExactAlarmPermissionExplanation();
+        break;
+
+      case NONE:
+        break;
+    }
+  }
+
+
+  private static boolean isShowing( @Nullable Dialog dialog ) {
+    return ( dialog != null ) && dialog.isShowing();
   }
 
 
@@ -463,29 +509,8 @@ public class ZmanimActivity
   }
 
 
-  /**
-   * On Android 13 and later, explains why the app wants to post notifications and then asks for the permission, once.
-   *  Nothing happens when the permission is not needed, is already granted, the user turned notifications off, or the
-   *  user was asked before.
-   */
-  private void requestNotificationPermissionIfNeeded() {
-
-    // A location can arrive after the activity started going away; showing a dialog then throws BadTokenException.
-    if ( isFinishing() || isDestroyed() ) {
-      return;
-    }
-
-    if ( locationPermissionFlowActive ) {
-      return;
-    }
-
-    if ( ( notificationPermissionDialog != null ) && notificationPermissionDialog.isShowing() ) {
-      return;
-    }
-
-    if ( !NotificationPermission.shouldAsk( this ) ) {
-      return;
-    }
+  /** Explains why the app wants to post notifications and then asks for the permission. */
+  private void showNotificationPermissionExplanation() {
 
     // Not cancelable, so that the only ways out are the two answers, and both are remembered.
     notificationPermissionDialog = new AlertDialog.Builder( this )
@@ -509,37 +534,11 @@ public class ZmanimActivity
 
 
   /**
-   * On Android 12 and later, explains why the alerts need exact alarms and then opens the system page that allows
-   *  them, once. Asked only after the location and notification permission questions are settled, so that the user
-   *  sees one request at a time. Nothing happens when exact alarms are already allowed (granted, or the app is exempt
-   *  from battery optimization), the user turned notifications off, the system blocks them, or the user was asked
-   *  before.
+   * Explains why the alerts need exact alarms and then opens the system page that allows them. The system
+   *  notification prompt needs no check before this: while it is up, notifications are blocked, and
+   *  {@link ExactAlarmPermission#shouldAsk(Context)} waits for them to be allowed.
    */
-  private void requestExactAlarmPermissionIfNeeded() {
-
-    // A location can arrive after the activity started going away; showing a dialog then throws BadTokenException.
-    if ( isFinishing() || isDestroyed() ) {
-      return;
-    }
-
-    // The system notification prompt needs no check of its own: while it is up, notifications are blocked, and
-    //  ExactAlarmPermission.shouldAsk() waits for them to be allowed.
-    if ( locationPermissionFlowActive ) {
-      return;
-    }
-
-    // The notification question comes first (rebuildUI() asks it just before this), and this one follows its answer.
-    if ( ( notificationPermissionDialog != null ) && notificationPermissionDialog.isShowing() ) {
-      return;
-    }
-
-    if ( ( exactAlarmPermissionDialog != null ) && exactAlarmPermissionDialog.isShowing() ) {
-      return;
-    }
-
-    if ( !ExactAlarmPermission.shouldAsk( this ) ) {
-      return;
-    }
+  private void showExactAlarmPermissionExplanation() {
 
     // Not cancelable, so that the only ways out are the two answers, and both are remembered.
     exactAlarmPermissionDialog = new AlertDialog.Builder( this )
@@ -576,122 +575,91 @@ public class ZmanimActivity
     LocationError error
   ) {
 
-    ExplainWhyWeNeedLocationDialog displayer;
+    final LocationErrorMessage message = locationErrorMessages.messageFor( error, lastKnownLocation );
+    switch ( message.getAction() ) {
 
-    // Now...why is it we couldn't determine our location?
-    String errorMessage;
-    switch ( error.errorCode ) {
-
-      case CANNOT_DETERMINE_LOCATION:
-
-        if ( null != lastKnownLocation ) {
-          final String lastTime = DateFormat.getDateTimeInstance( DateFormat.MEDIUM, DateFormat.SHORT )
-            .format( new Date( lastKnownLocation.locationTime ) );
-          errorMessage = getResources().getString( R.string.cannot_update_location, lastTime );
-        }
-        else {
-          errorMessage = getResources().getString( R.string.cannot_determine_location  );
-        }
-
-        // TODO: Need to add click listener that will invoke a dialog allowing the user to:
-        //  1. try obtaining location again; or
-        //  2. manually specify where they are
+      case DISMISS:
+        showErrorMessage( message.getText() );
         break;
 
-      case NO_PERMISSIONS:
+      case REQUEST_LOCATION_PERMISSION:
         // See onRequestPermissionsResult()
-
-        locationPermissionFlowActive = true;
-        displayer = new ExplainWhyWeNeedLocationDialog( this,
-          ( dialog, which ) -> {
-            if ( which == DialogInterface.BUTTON_POSITIVE ) {
-              ActivityCompat.requestPermissions( ZmanimActivity.this,
-                new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION },
-                LocationError.Code.NO_PERMISSIONS.ordinal()
-              );
-            }
-            else {
-              locationPermissionFlowActive = false;
-              editLocationPrefs();
-            }
-          }
-        );
-
-        displayer.show( R.string.why_we_need_location_title, "com/gindin/zmanim/android/why_location.html" );
-
-        errorMessage = null;
+        explainAndRequestLocationPermission();
         break;
 
-
-      case NO_BACKGROUND_PERMISSIONS:
+      case REQUEST_BACKGROUND_PERMISSION:
         if ( NEED_TO_REQUEST_BACKGROUND_LOCATION_PERMISSION ) {
-
-          locationPermissionFlowActive = true;
-          displayer = new ExplainWhyWeNeedLocationDialog( this,
-            ( dialog, which ) -> {
-
-              if ( which == DialogInterface.BUTTON_POSITIVE ) {
-                ActivityCompat.requestPermissions( ZmanimActivity.this,
-                  new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION },
-                  LocationError.Code.NO_BACKGROUND_PERMISSIONS.ordinal()
-                );
-              }
-              else {
-                locationPermissionFlowActive = false;
-                editLocationPrefs();
-              }
-            }
-          );
-
-          displayer.show( R.string.why_we_need_location_background_title, "com/gindin/zmanim/android/why_background_location.html" );
+          explainAndRequestBackgroundLocationPermission();
         }
-
-        errorMessage = null;
         break;
 
-
-      case NO_PROVIDERS:
-      case NO_LOCATION_MANAGER_SERVICE:
+      case RESOLVE_LOCATION_SETTINGS:
         try {
           // Show the dialog by calling startResolutionForResult(), and check the result in onActivityResult().
           error.apiExceptionStatus.startResolutionForResult( this, Activities.REQUEST_CHECK_SETTINGS.ordinal() );
-          errorMessage = null;
         }
         catch ( IntentSender.SendIntentException sendEx ) {
-          errorMessage = sendEx.getMessage();
+          if ( sendEx.getMessage() != null ) {
+            showErrorMessage( sendEx.getMessage() );
+          }
         }
         break;
 
-      case BAD_INPUT:
-        errorMessage = error.message;
-        break;
-
-      case PLACE_NOT_FOUND:
-        errorMessage = TextUtils.isEmpty( error.message )
-          ? getResources().getString( R.string.no_place_entered )
-          : getResources().getString( R.string.place_not_found, error.message );
-        break;
-
-
-      case NO_PLAY_SERVICES:
+      case RESOLVE_WITH_PLAY_SERVICES:
         final int result = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable( this );
         GooglePlayServicesUtil
           .getErrorDialog( result, this, Activities.PLAY_SERVICES_NOT_AVAILABLE.ordinal() )
           .show();
-
-        errorMessage = null;
         break;
 
-      default:
-        // Seems necessary to have a default case, even though we've specified all the cases, so that the
-        //  clickListener gets initialized.
-        errorMessage = getResources().getString( R.string.unable_to_determine_location_error );
+      case NONE:
+        break;
     }
+  }
 
 
-    if ( errorMessage != null ) {
-      showErrorMessage( errorMessage );
-    }
+  private void explainAndRequestLocationPermission() {
+
+    locationPermissionFlowActive = true;
+    ExplainWhyWeNeedLocationDialog displayer = new ExplainWhyWeNeedLocationDialog( this,
+      ( dialog, which ) -> {
+        if ( which == DialogInterface.BUTTON_POSITIVE ) {
+          ActivityCompat.requestPermissions( ZmanimActivity.this,
+            new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION },
+            LocationError.Code.NO_PERMISSIONS.ordinal()
+          );
+        }
+        else {
+          locationPermissionFlowActive = false;
+          editLocationPrefs();
+        }
+      }
+    );
+
+    displayer.show( R.string.why_we_need_location_title, "com/gindin/zmanim/android/why_location.html" );
+  }
+
+
+  private void explainAndRequestBackgroundLocationPermission() {
+
+    locationPermissionFlowActive = true;
+    ExplainWhyWeNeedLocationDialog displayer = new ExplainWhyWeNeedLocationDialog( this,
+      ( dialog, which ) -> {
+
+        if ( which == DialogInterface.BUTTON_POSITIVE ) {
+          ActivityCompat.requestPermissions( ZmanimActivity.this,
+            new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION },
+            LocationError.Code.NO_BACKGROUND_PERMISSIONS.ordinal()
+          );
+        }
+        else {
+          locationPermissionFlowActive = false;
+          editLocationPrefs();
+        }
+      }
+    );
+
+    displayer.show( R.string.why_we_need_location_background_title, "com/gindin/zmanim/android/why_background_location.html" );
   }
 
 
@@ -709,8 +677,9 @@ public class ZmanimActivity
         showErrorMessage( R.string.notification_permission_denied, R.string.action_dismiss, v -> {} );
       }
 
-      // Asked only if the user allowed notifications: blocked ones cannot arrive late.
-      requestExactAlarmPermissionIfNeeded();
+      // The exact-alarm question comes next, and only if the user allowed notifications: blocked ones cannot
+      //  arrive late.
+      askNextPermission();
     }
     else if ( requestCode == LocationError.Code.NO_PERMISSIONS.ordinal() ) {
 
