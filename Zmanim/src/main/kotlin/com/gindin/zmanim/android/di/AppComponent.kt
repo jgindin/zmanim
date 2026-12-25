@@ -93,7 +93,7 @@ abstract class AppComponent(@get:Provides val application: Application) {
 
   @Provides protected fun context(): Context = application
 
-  @Provides protected fun systemClock(): Clock = Clock.systemDefaultZone()
+  @Provides protected open fun systemClock(): Clock = Clock.systemDefaultZone()
 
   @Provides protected fun calculationDispatcher(): CalculationDispatcher = Dispatchers.Default
 

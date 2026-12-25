@@ -133,6 +133,8 @@ dependencies {
 
   implementation(libs.kotlin.inject.runtime)
   ksp(libs.kotlin.inject.compiler)
+  // Generates the test components, which replace some of the app graph's bindings in tests.
+  kspTest(libs.kotlin.inject.compiler)
 
   // Fakes the Play Services location client and the system Geocoder in the location tests.
   testImplementation(libs.mockito.core)
