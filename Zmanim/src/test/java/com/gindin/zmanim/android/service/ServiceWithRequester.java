@@ -12,6 +12,8 @@ import androidx.test.core.app.ApplicationProvider;
 
 import org.robolectric.android.controller.ServiceController;
 
+import kotlin.coroutines.EmptyCoroutineContext;
+
 /**
  * Creates a {@link ZmanimService} whose alarm path asks a location requester of the test's own, so that a test decides
  *  what each request's acquirer does. The alarm path waits on the app's own location store, as it does in the app.
@@ -22,7 +24,7 @@ final class ServiceWithRequester {
 
     LocationStore store = AppGraph.from( ApplicationProvider.getApplicationContext() ).getLocationStore();
     ZmanimService service = new ZmanimService(
-      scheduler -> new AlertScheduling( store, requester, scheduler ) );
+      scheduler -> new AlertScheduling( store, requester, EmptyCoroutineContext.INSTANCE, scheduler ) );
     return ServiceController.of( service, null ).create();
   }
 
