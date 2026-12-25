@@ -16,6 +16,7 @@ import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter
 import com.gindin.zmanim.android.location.store.LocationAnswer
 import com.gindin.zmanim.android.messageDisplay.DeterminingLocation
 import com.gindin.zmanlib.location.ZmanimLocation
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,7 +35,7 @@ import org.robolectric.shadows.ShadowDialog
  * not-found message shows again when the place is still not found.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
+@Config(sdk = [33], application = MainLooperDelayApplication::class)
 class UT_MainScreenResumeAfterPlaceNotFound {
 
   // Launching the main activity runs the app's upgrade steps, which leave this flag set.
@@ -91,8 +92,7 @@ class UT_MainScreenResumeAfterPlaceNotFound {
       scenario.onActivity {
         idle()
         // The dialog waits a moment before showing, so a quick answer does not flash it.
-        Thread.sleep(SHOW_DELAY_MILLIS)
-        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(SHOW_DELAY)
       }
 
       assertEquals(request, store.state.value.request)
@@ -112,7 +112,7 @@ class UT_MainScreenResumeAfterPlaceNotFound {
   private companion object {
     const val PLACE = "Atlantis"
 
-    // Longer than DeterminingLocation's delay of 250 ms.
-    const val SHOW_DELAY_MILLIS = 600L
+    // DeterminingLocation's delay, kept on the main looper, whose time the test moves on.
+    val SHOW_DELAY: Duration = Duration.ofMillis(250)
   }
 }

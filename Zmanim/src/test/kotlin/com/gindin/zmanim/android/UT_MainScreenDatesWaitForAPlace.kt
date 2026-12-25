@@ -26,9 +26,10 @@ import org.robolectric.annotation.Config
 
 /**
  * The main screen leaves the dates off until it has a place, as when location was never allowed.
+ * Its state is built on the main looper, so idling the looper builds it.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
+@Config(sdk = [33], application = MainLooperCalculationsApplication::class)
 class UT_MainScreenDatesWaitForAPlace {
 
   // Launching the main activity runs the app's upgrade steps, which leave this flag set.

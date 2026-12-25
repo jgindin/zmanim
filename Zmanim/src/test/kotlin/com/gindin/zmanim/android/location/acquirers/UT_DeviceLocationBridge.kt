@@ -16,6 +16,7 @@ import com.google.android.gms.common.api.ResolvableApiException
 import com.google.android.gms.common.api.Status
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -201,6 +202,18 @@ class UT_DeviceLocationBridge {
     assertEquals(listOf(SAVED, SAVED), notAcquired.map { it.lastKnown })
   }
 
+  /**
+   * Opens [release] once [asker] is parked, as it is while it waits for the request to end, so the
+   * source answers only after the wait has begun.
+   */
+  private fun releaseOnceWaiting(asker: Thread, release: CountDownLatch) = thread {
+    val giveUpAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(TEST_TIME_LIMIT_SECONDS)
+    while (asker.state !in PARKED && System.nanoTime() < giveUpAt) {
+      Thread.onSpinWait()
+    }
+    release.countDown()
+  }
+
   @Test
   fun waitingReturnsOnlyOnceTheRequestHasEnded() {
     val release = CountDownLatch(1)
@@ -212,11 +225,7 @@ class UT_DeviceLocationBridge {
     }
 
     bridge.start(acceptRecent = false)
-    Thread {
-      Thread.sleep(SLOW_SOURCE_MILLIS)
-      release.countDown()
-    }
-      .start()
+    releaseOnceWaiting(Thread.currentThread(), release)
     bridge.awaitCompletion()
 
     assertEquals(listOf(Report.Acquired(FIX)), reports)
@@ -292,6 +301,6 @@ class UT_DeviceLocationBridge {
     val OTHER_FIX: ZmanimLocation =
       ZmanimLocation.Builder().atLatitude(40.71).atLongitude(-74.0).build()
     const val TEST_TIME_LIMIT_SECONDS = 10L
-    const val SLOW_SOURCE_MILLIS = 200L
+    val PARKED = setOf(Thread.State.WAITING, Thread.State.TIMED_WAITING)
   }
 }
