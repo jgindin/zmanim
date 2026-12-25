@@ -11,7 +11,6 @@ import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Prayer
 import com.gindin.prayerengine.model.Section
-import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.resolve
 import com.gindin.prayerengine.rules.ZmanLibRules
 import com.gindin.zehutyosef.day.DayProvider
@@ -67,18 +66,18 @@ data class ReaderState(
 )
 
 /**
- * Works out what the reader shows: the prayer for [service] (or the one opened with [openPrayer]),
- * resolved by the rules for the Hebrew day. The day is today's unless [chooseDate] picked another.
- * [state] is null until the book is read; today's day is first worked out from the location kept
- * (or the fallback hour) and then again once the location lookup has finished. [location] is asked
- * for the day only while [prefs] allow it; otherwise the day changes at the fallback hour.
+ * Works out what the reader shows: the book's first prayer, or the one opened with [openPrayer],
+ * resolved by the rules for the Hebrew day its own service belongs to (Arvit's is the evening's,
+ * D17). The day is today's unless [chooseDate] picked another. [state] is null until the book is
+ * read; today's day is first worked out from the location kept (or the fallback hour) and then
+ * again once the location lookup has finished. [location] is asked for the day only while [prefs]
+ * allow it; otherwise the day changes at the fallback hour.
  */
 class ReaderViewModel(
   private val repo: BookRepository,
   private val clock: Clock,
   location: suspend () -> ZmanimLocation?,
   private val prefs: ReaderPreferences,
-  private val service: Service = Service.MINCHA,
   private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
   private data class Selection(
@@ -185,7 +184,7 @@ class ReaderViewModel(
   }
 
   /**
-   * Shows the prayer [prayerId] instead of [service]'s own. An id that the book has no section for
+   * Shows the prayer [prayerId], for its own service's day. An id that the book has no section for
    * is ignored, so the current prayer stays.
    */
   fun openPrayer(prayerId: String) {
@@ -222,9 +221,9 @@ class ReaderViewModel(
     val (selected, custom, wordings, style) = inputs
     val book = bookOnce()
     val id = selected.prayerId ?: checkNotNull(firstPrayerId(book.sections)) { "no prayer in book" }
-    val day = (if (lookUp) days else quickDays).dayFor(service, selected.date)
     val raw = withContext(io) { repo.prayer(id) }
-    val prayer = raw.resolve(ZmanLibRules(day.date, service, custom), custom, wordings)
+    val day = (if (lookUp) days else quickDays).dayFor(raw.service, selected.date)
+    val prayer = raw.resolve(ZmanLibRules(day.date, raw.service, custom), custom, wordings)
     return ReaderState(
       day,
       book,

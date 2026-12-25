@@ -4,8 +4,11 @@
 
 package com.gindin.zehutyosef.reader
 
+import com.gindin.prayerengine.model.Block
+import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.Paragraph
 import com.gindin.prayerengine.model.Prayer
+import com.gindin.prayerengine.model.Service
 import com.gindin.zehutyosef.day.DaySource
 import com.gindin.zmanlib.calendar.HebrewCalendar
 import com.gindin.zmanlib.calendar.HebrewMonth
@@ -83,6 +86,13 @@ class UT_ReaderViewModel {
     override fun withZone(zone: ZoneId): Clock = MovingClock(now.withZoneSameInstant(zone))
 
     override fun instant() = now.toInstant()
+  }
+
+  private fun Prayer.blockIds(): Set<String> {
+    fun ids(blocks: List<Block>): List<String> = blocks.flatMap {
+      listOf(it.id) + if (it is Conditional) ids(it.blocks) else emptyList()
+    }
+    return ids(blocks).toSet()
   }
 
   private fun Prayer.hasFastBlock() = blocks.any { it is Paragraph && it.id == "cp1" }
@@ -209,6 +219,48 @@ class UT_ReaderViewModel {
     assertEquals(chosen, vm.state.value!!.day)
     assertEquals(ordinaryTuesday, vm.state.value!!.chosenDate)
     assertEquals("a chosen date is not worked out again", readsBefore, reads)
+  }
+
+  /**
+   * The sample book with a second prayer, `arvit`: the sample prayer again, said at Arvit, with a
+   * section that points at it.
+   */
+  private val withArvit = BookRepository { path ->
+    when (path) {
+      "book/arvit.json" ->
+        sampleBookText("book/mincha.json")
+          .replace("\"id\": \"mincha\"", "\"id\": \"arvit\"")
+          .replace("\"service\": \"MINCHA\"", "\"service\": \"ARVIT\"")
+      "book/book.json" ->
+        sampleBookText(path)
+          .replace(
+            "\"children\": [",
+            "\"children\": [ { \"id\": \"s-arvit\", \"title\": \"Arvit\", \"prayerId\": \"arvit\" },",
+          )
+      else -> sampleBookText(path)
+    }
+  }
+
+  @Test
+  fun aPrayerIsResolvedForItsOwnService() = runTest {
+    val vm = viewModel(repo = withArvit)
+    // 7 Kislev 5787, a Tuesday with Tachanun (8 December is in Hanukkah, which has none).
+    vm.chooseDate(LocalDate.of(2026, 11, 17))
+    vm.openPrayer("mincha")
+    val mincha = vm.state.value!!
+    assertEquals(Service.MINCHA, mincha.day.service)
+
+    vm.openPrayer("arvit")
+
+    val arvit = vm.state.value!!
+    assertEquals("arvit", arvit.prayer.id)
+    assertEquals(Service.ARVIT, arvit.day.service)
+    // Arvit is said at the start of the next Hebrew day.
+    assertEquals(mincha.day.date.tomorrow(), arvit.day.date)
+    // Its rules are Arvit's: that Mincha has Tachanun, so the passage for days
+    //  without it ("cp0") is gone, and no Arvit has Tachanun.
+    assertFalse("cp0" in mincha.prayer.blockIds())
+    assertTrue("cp0" in arvit.prayer.blockIds())
   }
 
   @Test
