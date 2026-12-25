@@ -31,6 +31,8 @@ import com.gindin.zmanim.android.main.ServiceLocationRefresher
 import com.gindin.zmanim.android.main.SharedPrefsItemSettingsChanges
 import com.gindin.zmanim.android.main.SharedPrefsZmanChoiceSaver
 import com.gindin.zmanim.android.main.ZmanChoiceSaver
+import com.gindin.zmanim.android.messageDisplay.ShowDelay
+import com.gindin.zmanim.android.messageDisplay.TimerShowDelay
 import com.gindin.zmanim.android.prefs.ElevationSettingApplier
 import com.gindin.zmanim.android.prefs.ElevationSwitch
 import com.gindin.zmanim.android.prefs.ZmanimPrefs
@@ -91,11 +93,16 @@ abstract class AppComponent(@get:Provides val application: Application) {
   /** Brings the app up to date from the location a resumed main screen kept. */
   abstract val resumeLocationRefresh: ResumeLocationRefresh
 
+  /** How the "determining location" dialog waits before it shows. */
+  abstract val showDelay: ShowDelay
+
   @Provides protected fun context(): Context = application
 
   @Provides protected open fun systemClock(): Clock = Clock.systemDefaultZone()
 
   @Provides protected fun calculationDispatcher(): CalculationDispatcher = Dispatchers.Default
+
+  @Provides protected open fun showDelay(): ShowDelay = TimerShowDelay()
 
   @AppScope
   @Provides

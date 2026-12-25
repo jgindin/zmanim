@@ -39,10 +39,17 @@ public class ZmanimApplication
   public void onCreate() {
     super.onCreate();
 
-    component = AppComponentKt.createAppComponent( this );
+    component = createComponent();
 
     // Before any receiver, service or screen computes zmanim, which the process may have been started for.
     component.getElevationSettingApplier().start();
+  }
+
+
+  /** Builds the app's dependency graph; a test's application can build a test component in its place. */
+  @NonNull
+  protected AppComponent createComponent() {
+    return AppComponentKt.createAppComponent( this );
   }
 
 

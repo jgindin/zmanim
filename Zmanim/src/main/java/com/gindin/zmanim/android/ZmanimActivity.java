@@ -229,7 +229,7 @@ public class ZmanimActivity
     setContentView( R.layout.main );
     EdgeToEdgeUtil.padForActionBarOverlay( this, findViewById( R.id.main_layout ) );
 
-    determiningLocationDialog = new DeterminingLocation( this );
+    determiningLocationDialog = new DeterminingLocation( this, AppGraph.from( this ).getShowDelay() );
 
     // The ViewModel comes from the provider, which keeps it across a rotation and clears it with the activity. So a
     //  rotated screen keeps the day the user picked, and a new screen gets a new ViewModel, which starts on today.
