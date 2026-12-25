@@ -21,17 +21,19 @@ Java 21. Gradle itself runs on JetBrains Java 25 (`gradle/gradle-daemon-jvm.prop
 
 | Module | What | Language |
 |---|---|---|
-| `:ZmanUtils` | Event bus, MVP base types, `TelemetryTracker`. | Kotlin Multiplatform (`commonMain`, `jvmCommonMain`, `androidMain` via the AGP KMP library plugin) |
+| `:ZmanUtils` | `TelemetryTracker` only. | Kotlin Multiplatform (`commonMain`, with JVM and Android targets via the AGP KMP library plugin), `explicitApi()` |
 | `:ZmanAndroid` | Android code shared by the apps: the device's fused location source (`FusedLocationSource`, `PlayServicesFusedClient`). | Kotlin Multiplatform with an Android target only, via the AGP KMP library plugin, `explicitApi()` |
 | `:PrayerEngine` | The prayer model (books, prayers, blocks, runs, notes, conditions), its JSON format, `BookJson`, and the day rules (`RuleEvaluator`, `ZmanLibRules`). | Kotlin Multiplatform (`commonMain`; `jvmCommonMain`, shared by `jvm()` and Android, depends on `:ZmanLib` for the day rules), `explicitApi()` |
 | `:ZmanLib` | The domain: Hebrew calendar, holidays, zmanim, locations, notification scheduling. Wraps KosherJava. | Kotlin (JVM/Android), `explicitApi()` |
-| `:Zmanim` | The Zmanim app UI and services. | Java (Kotlin interop is on; a few Kotlin files) |
+| `:Zmanim` | The Zmanim app UI and services. | Java and Kotlin, about half each: the screens, services and older code are Java; the dependency graph, the location store, the main screen's ViewModel and the classes around it are Kotlin (`src/main/kotlin`) |
 | `:ZehutYosef` | The siddur app UI. The `barMitzvah` flavor is the Java screens (`src/main`). The `sidur` flavor adds a Compose reader of the siddur (`src/sidur/kotlin`: `reader/`, `day/`, `settings/`, `bookmarks/`) that reads the book's JSON from assets and resolves it with `:PrayerEngine`; the Java screens stay in it, but the reader is its launcher. | Java (`barMitzvah` and shared `src/main`); Kotlin with Compose (the `sidur` flavor's reader) |
 | `build-logic/` | An included build with the convention plugins and custom Gradle tasks. | Kotlin |
 
-`:ZmanLib`, `:ZmanUtils` and `:ZmanAndroid` are called from the Java apps: **their Java-visible API
-(names, signatures, `@JvmStatic`/`@JvmField`/`const`, nullability, `@Throws`, visibility) must not
-change without fixing every Java caller.** Kotlin file and class names are visible to Java too.
+`:ZmanLib` and `:ZmanAndroid` are called from the apps' Java code: **their Java-visible API (names,
+signatures, `@JvmStatic`/`@JvmField`/`const`, nullability, `@Throws`, visibility) must not change
+without fixing every Java caller.** Kotlin file and class names are visible to Java too. Nothing
+calls `:ZmanUtils`'s `TelemetryTracker` yet (`:Zmanim` and `:ZmanLib` declare the dependency); the
+same rule applies once something does.
 Roadmap phases 4a/4b will convert the apps' Java screens to Kotlin and Compose screen by screen;
 do not convert Java files opportunistically. The `sidur` reader is already Kotlin and Compose and
 is not part of that conversion.
@@ -44,7 +46,6 @@ Always use the Gradle wrapper from the repository root (`./gradlew`). Versions l
 ```bash
 ./gradlew test assembleDebug verifyRoborazziDebug   # unit tests + screenshot verification + debug build
 ./gradlew :ZmanLib:test                              # just the domain tests
-./gradlew :ZmanUtils:jvmTest                         # just ZmanUtils' tests (`test` also works)
 ./gradlew :Zmanim:testDebugUnitTest                  # Zmanim's JVM tests (Robolectric)
 ./gradlew :Zmanim:installDebug                       # install on the connected device/emulator
 ./gradlew :ZehutYosef:installBarMitzvahDebug         # (or installSidurDebug)
@@ -111,7 +112,6 @@ The build needs a `local.properties` with `sdk.dir=` (not committed). The Gradle
 | Layer | Where | How to run |
 |---|---|---|
 | Domain tests (JUnit 5), incl. a golden table of every zman's time | `ZmanLib/src/test` (`golden/`, `upgrade/`) | `:ZmanLib:test` |
-| ZmanUtils tests (kotlin-test) | `ZmanUtils/src/jvmTest` | `:ZmanUtils:jvmTest` |
 | ZmanAndroid host tests (JUnit 4 via the vintage engine, Robolectric, Mockito) | `ZmanAndroid/src/androidHostTest` | `:ZmanAndroid:test` |
 | PrayerEngine tests (kotlin-test) | `PrayerEngine/src/commonTest`, `PrayerEngine/src/jvmTest` (the day rules) | `:PrayerEngine:jvmTest` |
 | Robolectric tests (JUnit 4 via the vintage engine), incl. notification pipeline, permission logic, saved-state upgrade tests | `Zmanim/src/test`, `ZehutYosef/src/test`, and for the `sidur` reader `ZehutYosef/src/testSidur` (Compose tests under Robolectric) | `test` |
@@ -307,6 +307,9 @@ instrumented tests against a physical phone that has the real app installed.
   Phase 3 (the siddur: `:PrayerEngine`, the converter, the `sidur` reader), with decisions D1 to
   D27 in the design's section 9. `reader-chrome-design.md` and `reader-chrome-implementation.md`
   next to them cover the reader's top bar, drawer and bookmarks.
+- `docs/modernization/phase4a/phase-4a-design.md` and `phase-4a-implementation.md`: the same for
+  Phase 4a (dependency injection, the location store and ViewModels, then Compose screens and a
+  widget), with decisions D1 to D16 in the design's section 13.
 
 ## Quick answers
 

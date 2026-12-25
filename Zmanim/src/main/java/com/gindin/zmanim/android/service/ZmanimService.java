@@ -4,7 +4,6 @@
 
 package com.gindin.zmanim.android.service;
 
-import com.gindin.eventBus.EventBus;
 import com.gindin.util.LogUtils;
 import kotlin.Pair;
 import kotlin.Unit;
@@ -92,8 +91,6 @@ public class ZmanimService
     FORCE_SCHEDULE
   }
 
-
-  public static final EventBus                              ZMANIM_EVENT_BUS = new EventBus();
 
   private static final int                                  JOB_ID = 5170;
 

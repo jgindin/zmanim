@@ -2,9 +2,6 @@
  * Copyright (c) 2026. Jay R. Gindin
  */
 
-import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
-import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
-
 plugins {
   id("zmanim.kotlin-multiplatform-conventions")
   alias(libs.plugins.android.kotlin.multiplatform.library)
@@ -25,22 +22,10 @@ kotlin {
     // Only NewApi: this module's code ships in both apps, so a call above minSdk crashes them on
     //  old devices, and its JVM tests cannot notice because the desktop JVM has every java.* API.
     //  The apps' vital lint does not look into their dependencies, so this module checks its own
-    //  code (jvmCommonMain included). Desugaring is declared, as the apps that ship this code
-    //  declare it, so that lint accepts the Java 8+ APIs it backports, such as java.time.
+    //  code. Desugaring is declared, as the apps that ship this code declare it, so that lint
+    //  accepts the Java 8+ APIs it backports, such as java.time.
     lint { checkOnly += "NewApi" }
     enableCoreLibraryDesugaring = true
-  }
-
-  // The event bus is keyed by java.lang.Class, which common code cannot reference, so it lives in a
-  //  source set shared by the two JVM-based targets (the plain JVM one and Android).
-  @OptIn(ExperimentalKotlinGradlePluginApi::class)
-  applyDefaultHierarchyTemplate {
-    common {
-      group("jvmCommon") {
-        withJvm()
-        withCompilations { it.platformType == KotlinPlatformType.androidJvm }
-      }
-    }
   }
 
   sourceSets {
@@ -53,10 +38,9 @@ kotlin {
     }
     jvmTest.dependencies {
       implementation(libs.junit.jupiter)
-      // No JUnit 4 tests remain in this module (fully migrated to Jupiter) -- the vintage engine is
-      //  deliberately omitted here (unlike :Zmanim/:ZehutYosef, which still have real JUnit 4 test
-      //  files) to avoid pulling junit:junit 4.13.2 (and its hamcrest-core 1.3) onto the test
-      //  runtime classpath for no purpose.
+      // Tests here run on Jupiter, through kotlin-test, with the platform launcher. The vintage
+      //  engine is left out (unlike :Zmanim/:ZehutYosef, which have JUnit 4 tests) so junit:junit
+      //  4.13.2 and hamcrest-core 1.3 stay off the test runtime classpath.
       runtimeOnly(libs.junit.platform.launcher)
     }
   }
