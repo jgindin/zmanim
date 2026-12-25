@@ -224,7 +224,7 @@ class ReaderViewModel(
     val id = selected.prayerId ?: checkNotNull(firstPrayerId(book.sections)) { "no prayer in book" }
     val day = (if (lookUp) days else quickDays).dayFor(service, selected.date)
     val raw = withContext(io) { repo.prayer(id) }
-    val prayer = raw.resolve(ZmanLibRules(day.date, service), custom, wordings)
+    val prayer = raw.resolve(ZmanLibRules(day.date, service, custom), custom, wordings)
     return ReaderState(
       day,
       book,

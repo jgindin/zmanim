@@ -458,6 +458,54 @@
       },
       {
         "type": "Conditional",
+        "id": "c-9",
+        "condition": {
+          "rules": ["BAREKHI_NAFSHI"]
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp9",
+            "segments": [
+              {
+                "id": "cp9-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "בֹּרֶז נִפְלַת גוֹמֶר"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-10",
+        "condition": {
+          "rules": ["OMER"]
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp10",
+            "segments": [
+              {
+                "id": "cp10-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "סַפְרִית עוֹמֶת דַּלְגָה"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
         "id": "c-rhodesli",
         "condition": {
           "custom": "RHODESLI"

@@ -4,6 +4,7 @@
 
 package com.gindin.zehutyosef.day
 
+import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.rules.ZmanLibRules
@@ -58,7 +59,7 @@ class UT_DayProvider {
 
     assertEquals(friday, day.date)
     assertEquals(DaySource.LOCATION, day.source)
-    assertTrue(ZmanLibRules(day.date, Service.MINCHA).holds(Rule.EREV_SHABBAT))
+    assertTrue(ZmanLibRules(day.date, Service.MINCHA, Custom.RHODESLI).holds(Rule.EREV_SHABBAT))
   }
 
   @Test

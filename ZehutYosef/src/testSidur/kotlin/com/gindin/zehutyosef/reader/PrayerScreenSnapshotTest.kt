@@ -91,7 +91,11 @@ class PrayerScreenSnapshotTest {
     val raw = prayer
     val resolved =
       raw.resolve(
-        ZmanLibRules(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8), Service.MINCHA),
+        ZmanLibRules(
+          HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8),
+          Service.MINCHA,
+          Custom.RHODESLI,
+        ),
         Custom.RHODESLI,
       )
     compose.setContent {
@@ -117,7 +121,8 @@ class PrayerScreenSnapshotTest {
     path: String,
   ) {
     val day = LiturgicalDay(date, Service.MINCHA, DaySource.CHOSEN_DATE)
-    val resolved = prayer.resolve(ZmanLibRules(date, Service.MINCHA), Custom.RHODESLI)
+    val resolved =
+      prayer.resolve(ZmanLibRules(date, Service.MINCHA, Custom.RHODESLI), Custom.RHODESLI)
     val prefs = context.getSharedPreferences("snapshot-bookmarks", Context.MODE_PRIVATE)
     compose.setContent {
       ReaderScreen(
@@ -143,7 +148,8 @@ class PrayerScreenSnapshotTest {
     compose.setContent {
       ReaderScreen(
         book = sampleBook().book(),
-        prayer = prayer.resolve(ZmanLibRules(date, Service.MINCHA), Custom.RHODESLI),
+        prayer =
+          prayer.resolve(ZmanLibRules(date, Service.MINCHA, Custom.RHODESLI), Custom.RHODESLI),
         style = ReaderStyle(theme = theme),
         bookmarks = store,
         onOpenPrayer = { _, _ -> },

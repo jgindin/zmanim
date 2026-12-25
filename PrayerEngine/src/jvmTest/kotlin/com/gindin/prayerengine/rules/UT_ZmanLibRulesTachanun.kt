@@ -4,6 +4,7 @@
 
 package com.gindin.prayerengine.rules
 
+import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Service
 import com.gindin.zmanlib.calendar.HebrewCalendar
@@ -20,7 +21,7 @@ import kotlin.test.assertTrue
  */
 class UT_ZmanLibRulesTachanun {
   private fun tachanun(date: HebrewDate, service: Service) =
-    ZmanLibRules(date, service).holds(Rule.TACHANUN)
+    ZmanLibRules(date, service, Custom.RHODESLI).holds(Rule.TACHANUN)
 
   @Test
   fun onShabbat() {
