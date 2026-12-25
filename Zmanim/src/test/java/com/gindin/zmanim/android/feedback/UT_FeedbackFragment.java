@@ -88,7 +88,9 @@ public class UT_FeedbackFragment {
   }
 
 
-  /** Launching the main activity over a fresh install leaves this process-wide flag set; see UT_NotificationPermission. */
+  /**
+   * The app's upgrade steps from a version up to 338 leave this process-wide flag set; see UT_NotificationPermission.
+   */
   @After
   public void clearProcessWideUpgradeFlag() {
     LocationToAddressConverter.wipeCacheOnStart = false;

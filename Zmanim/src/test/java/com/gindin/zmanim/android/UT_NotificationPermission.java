@@ -74,8 +74,8 @@ public class UT_NotificationPermission {
 
 
   /**
-   * Launching the main activity over a fresh install runs the app's upgrade steps, which leave this process-wide flag
-   *  set. Clear it so that tests running later in the same JVM that start the converter see a loaded cache.
+   * The app's upgrade steps from a version up to 338 leave this process-wide flag set. Clear it so that tests running
+   *  later in the same JVM that start the converter see a loaded cache.
    */
   @After
   public void clearProcessWideUpgradeFlag() {

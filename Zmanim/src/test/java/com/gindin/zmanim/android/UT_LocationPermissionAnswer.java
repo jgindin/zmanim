@@ -58,7 +58,10 @@ public class UT_LocationPermissionAnswer {
   }
 
 
-  /** Launching the main activity runs the app's upgrade steps, which leave this process-wide flag set. */
+  /**
+   * An earlier test in this JVM that ran the upgrade steps from a version up to 338 can leave this process-wide flag
+   *  set.
+   */
   @After
   public void restoreProcessWideState() {
     LocationToAddressConverter.wipeCacheOnStart = false;
