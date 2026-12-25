@@ -95,6 +95,9 @@ The build needs a `local.properties` with `sdk.dir=` (not committed). The Gradle
   each with a reason). **There is no baseline: fix findings, don't suppress them.** A narrow
   `@Suppress` with a reason comment is acceptable only where the rule conflicts with the
   Java-visible API or the Gradle/AGP API shape.
+- Constructors, Java and Kotlin, list the parameters that are not kept in fields first, then the
+  ones that are (in Kotlin, the `val`/`var` parameters), so a reader sees at a glance which
+  arguments the class keeps.
 - Comments explain *why the code is the way it is*, in the present tense. Do not write comments that
   refer to how the code used to be ("previously", "originally", "was moved from") or to plan/task
   numbers; they rot.
