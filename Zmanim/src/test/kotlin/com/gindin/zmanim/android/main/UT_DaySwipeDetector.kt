@@ -62,6 +62,14 @@ class UT_DaySwipeDetector {
     assertEquals(emptyList<String>(), swipes)
   }
 
+  // The platform passes no first event when it lost the start of the gesture, so there is no
+  //  distance to measure.
+  @Test
+  fun aFlingWithNoFirstEventIsNeither() {
+    assertFalse(detector.onFling(null, event(MotionEvent.ACTION_UP, 200f), -1000f, 0f))
+    assertEquals(emptyList<String>(), swipes)
+  }
+
   private fun fling(fromX: Float, toX: Float, xVelocity: Float, yVelocity: Float): Boolean =
     detector.onFling(
       event(MotionEvent.ACTION_DOWN, fromX),

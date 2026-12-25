@@ -100,7 +100,7 @@ abstract class AppComponent(@get:Provides val application: Application) {
 
   @Provides protected open fun systemClock(): Clock = Clock.systemDefaultZone()
 
-  @Provides protected fun calculationDispatcher(): CalculationDispatcher = Dispatchers.Default
+  @Provides protected open fun calculationDispatcher(): CalculationDispatcher = Dispatchers.Default
 
   @Provides protected open fun showDelay(): ShowDelay = TimerShowDelay()
 
