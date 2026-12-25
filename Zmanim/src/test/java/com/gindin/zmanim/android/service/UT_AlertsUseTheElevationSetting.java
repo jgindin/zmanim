@@ -10,6 +10,7 @@ import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanlib.calendar.HebrewCalendar;
 import com.gindin.zmanlib.location.ZmanimLocation;
 import com.gindin.zmanlib.zman.Zmanim;
+import com.gindin.zmanlib.zman.ZmanimCalculator;
 import com.gindin.zmanlib.zman.ZmanimFactory;
 
 import android.content.Context;
@@ -123,11 +124,15 @@ public class UT_AlertsUseTheElevationSetting extends NotificationTestBase {
   }
 
 
-  /** The GR'A's Shema at the high place, worked out with elevation used or not; it sets the calculations' switch to
-   *  match. */
+  /**
+   * The GR'A's Shema at the high place, worked out with elevation used or not by a calculator of its own, so that the
+   *  app's switch for the calculations stays as the app set it.
+   */
   private static long shemaMillis( boolean withElevation ) {
-    ZmanimFactory.useElevation( withElevation );
-    return ZmanimFactory.get( HIGH_ALBANY, HebrewCalendar.getForDate( YEAR, MONTH, DAY ), Zmanim.Type.SofZmanShema )
+
+    ZmanimCalculator calculator = new ZmanimCalculator( HIGH_ALBANY, HebrewCalendar.getForDate( YEAR, MONTH, DAY ) );
+    calculator.setUseElevation( withElevation );
+    return Zmanim.Type.SofZmanShema.get( calculator )
       .getByName( GRA )
       .getTime()
       .getTimeInMillis();
