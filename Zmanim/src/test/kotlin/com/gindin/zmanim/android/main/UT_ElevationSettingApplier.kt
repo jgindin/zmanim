@@ -33,28 +33,56 @@ class UT_ElevationSettingApplier {
 
   @Test
   fun withNoSettingElevationIsLeftOut() {
-    applier.apply()
+    applier.start()
 
     assertEquals(listOf(false), applied)
   }
 
   @Test
-  fun theSettingTurnsElevationOn() {
+  fun startingAppliesTheSettingAsItIsThen() {
     prefs.edit().putBoolean("USE_ELEVATION", true).commit()
 
-    applier.apply()
+    applier.start()
 
     assertEquals(listOf(true), applied)
   }
 
   @Test
-  fun eachApplyReadsTheSettingAsItIsThen() {
-    prefs.edit().putBoolean("USE_ELEVATION", true).commit()
-    applier.apply()
+  fun eachChangeToTheSettingIsApplied() {
+    applier.start()
 
+    prefs.edit().putBoolean("USE_ELEVATION", true).commit()
     prefs.edit().putBoolean("USE_ELEVATION", false).commit()
-    applier.apply()
+
+    assertEquals(listOf(false, true, false), applied)
+  }
+
+  @Test
+  fun removingTheSettingLeavesElevationOut() {
+    prefs.edit().putBoolean("USE_ELEVATION", true).commit()
+    applier.start()
+
+    prefs.edit().remove("USE_ELEVATION").commit()
 
     assertEquals(listOf(true, false), applied)
+  }
+
+  @Test
+  fun clearingTheSettingsLeavesElevationOut() {
+    prefs.edit().putBoolean("USE_ELEVATION", true).commit()
+    applier.start()
+
+    prefs.edit().clear().commit()
+
+    assertEquals(listOf(true, false), applied)
+  }
+
+  @Test
+  fun otherLocationSettingsDoNotReapplyIt() {
+    applier.start()
+
+    prefs.edit().putString("PLACE_ELEVATION", "800").commit()
+
+    assertEquals(listOf(false), applied)
   }
 }

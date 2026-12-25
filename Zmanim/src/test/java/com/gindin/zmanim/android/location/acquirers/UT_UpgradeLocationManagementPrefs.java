@@ -10,7 +10,7 @@ import com.gindin.zmanim.android.location.LocationRequester;
 import com.gindin.zmanim.android.location.store.LocationStore;
 import com.gindin.zmanim.android.prefs.LocationProviders;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
-import com.gindin.zmanim.android.upgrade.UpgradeFixtures;
+import com.gindin.zmanim.android.upgrade.UpgradedApplication;
 import com.gindin.zmanlib.location.LatitudeLongitudeParser;
 
 import android.content.Context;
@@ -26,7 +26,6 @@ import org.mockito.Mockito;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -37,7 +36,7 @@ import java.util.TimeZone;
  *  or place the user entered, and override the time zone.
  */
 @RunWith( RobolectricTestRunner.class )
-@Config( sdk = 33 )
+@Config( sdk = 33, application = UpgradedApplication.class )
 public class UT_UpgradeLocationManagementPrefs {
 
   private Context                                           context;
@@ -46,10 +45,9 @@ public class UT_UpgradeLocationManagementPrefs {
 
 
   @Before
-  public void installPrefsWrittenByReleasedApp() throws IOException {
+  public void readThePrefsWrittenByReleasedApp() {
 
     context = ApplicationProvider.getApplicationContext();
-    UpgradeFixtures.install( context );
 
     prefs = context.getSharedPreferences( ZmanimPrefs.LOCATION_MANAGEMENT.name(), Context.MODE_PRIVATE );
   }

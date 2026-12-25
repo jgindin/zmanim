@@ -95,7 +95,6 @@ abstract class NotificationTestBase {
 
     // The notified-zmanim bookkeeping is process-wide, and so outlives the Robolectric application of a test.
     clearNotifiedZmanim();
-    ZmanimFactory.useElevation( false );
 
     // The shadow alarm manager refuses exact alarms unless told otherwise, as the system does for an app that has
     //  not been granted the permission.
