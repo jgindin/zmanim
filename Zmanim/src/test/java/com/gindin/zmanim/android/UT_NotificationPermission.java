@@ -70,6 +70,9 @@ public class UT_NotificationPermission {
   @Before
   public void allowExactAlarms() {
     ShadowAlarmManager.setCanScheduleExactAlarms( true );
+
+    // The first run's welcome would hold the location work, and so this question.
+    InstalledApp.upToDate( ApplicationProvider.getApplicationContext() );
   }
 
 

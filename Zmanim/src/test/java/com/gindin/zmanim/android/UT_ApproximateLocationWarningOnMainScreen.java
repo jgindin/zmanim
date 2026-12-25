@@ -71,6 +71,9 @@ public class UT_ApproximateLocationWarningOnMainScreen {
 
     ExactAlarmPermission.markAsked( context );
     useTheDevicesLocation( true );
+
+    // The first run's welcome would hold the location work, and so the warning.
+    InstalledApp.upToDate( context );
     ShadowAlertDialog.reset();
   }
 

@@ -244,9 +244,13 @@ policy updates the public one too.
   time change, location update) runs `ZmanNotificationScheduler`, which sets one alarm per upcoming
   zman. Whether to *show* (notifications enabled, Shabbat/Yom Tov rules) is decided when the alarm
   fires, not when it is scheduled. Exact vs inexact depends on `canScheduleExactAlarms()`.
-- **Permissions** (Android 13+/12+): the app asks, once each, for location, then notifications
+- **Permissions** (Android 13+/12+): on a fresh install the welcome (`FirstRunWelcome`) comes
+  first, and the location work waits until it is dismissed, also across a rotation or process
+  death. Then the app asks, once each, for location, then notifications
   (`NotificationPermission`), then exact alarms (`ExactAlarmPermission`), never stacked, with a
-  recovery row in Preferences. Android does not prompt for notifications on its own.
+  recovery row in Preferences. Android does not prompt for notifications on its own. Main-screen
+  Robolectric tests that are not about the first run start with `InstalledApp.upToDate`, so that
+  no welcome holds the location work.
 - **Dialogs on activities**: never `show()` a dialog on an activity that is finishing or destroyed
   (`BadTokenException`; see `DeterminingLocation` and the permission helpers).
 

@@ -39,7 +39,8 @@ class AppUpgrader {
   public static void handle(
     ZmanimActivity              zmanimActivity,
     PersonalPrefsManager        personalPrefsManager,
-    ZmanimSelectionPrefsManager zmanimSelectionPrefsManager
+    ZmanimSelectionPrefsManager zmanimSelectionPrefsManager,
+    Runnable                    welcome
   ) {
 
     // Compare our version to the the last known version and see if anything needs to be upgraded.
@@ -75,8 +76,14 @@ class AppUpgrader {
         int droppedZmanim = zmanimSelectionPrefsManager.removeDroppedZmanim();
         int renamedZmanim = zmanimSelectionPrefsManager.renameZmanim();
 
-        showUpgradeNotes( zmanimActivity, personalPrefsUpgradeId, zmanPrefsUpgradeId, locationFixes, privacyPolicy,
-          feedbackEmailPolicy, droppedZmanim, renamedZmanim );
+        // Someone installing for the first time has nothing to compare with, so they are welcomed instead.
+        if ( lastKnownCodeVersion == PreviousVersion.NOT_INSTALLED_BEFORE ) {
+          welcome.run();
+        }
+        else {
+          showUpgradeNotes( zmanimActivity, personalPrefsUpgradeId, zmanPrefsUpgradeId, locationFixes, privacyPolicy,
+            feedbackEmailPolicy, droppedZmanim, renamedZmanim );
+        }
 
       }
       catch ( Throwable e ) {

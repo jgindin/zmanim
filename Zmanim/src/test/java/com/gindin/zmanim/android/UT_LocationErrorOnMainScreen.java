@@ -48,6 +48,9 @@ public class UT_LocationErrorOnMainScreen {
   @Before
   public void resetProcessWideState() {
     LocationToAddressConverter.wipeCacheOnStart = false;
+
+    // The first run's welcome would hold the screen's answers to the location.
+    InstalledApp.upToDate( context );
   }
 
 
