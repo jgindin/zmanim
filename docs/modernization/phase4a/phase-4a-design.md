@@ -222,18 +222,25 @@ and `RequestLocationUpdateEvent` carry today.
   the service calls the location manager instead of firing an event. The request sets the store's
   "in progress" state, which is what the main screen's "determining location" dialog reacts to.
 - **Readers.** The main screen's ViewModels, the alarm path, and later the widget.
-- **One answer per request.** A location without a name (every fix, a typed place, entered
+- **Named answers only.** A location without a name (every fix, a typed place, entered
   coordinates) is sent to the place namer first, as today, and the store publishes only what comes
   back: the named place, or the namer's error with the unnamed location. Readers therefore never
   see a raw fix. Each lookup carries the number of the request it answers, so a lookup for a
-  replaced request does not answer the newer one.
+  replaced request does not answer the newer one. A request usually has one answer. A resumed
+  screen's kept place that is still to be named is looked up again without a new request, and that
+  lookup's answer replaces the current request's.
 - **Saving.** Where a location is saved to disk today (`ZmanLocationUtil.save`) does not change.
 
 ### 6.3 The selected-date store
 
 The day the main screen shows, as a `StateFlow<HebrewDate>`, replacing `HebrewDateChangedEvent`.
 Swipes and the date picker set it. Proposed: it is owned by the main screen's ViewModel, not
-app-wide, because nothing outside the main screen reads it. The widget always shows today.
+app-wide, because nothing outside the main screen reads it. A new screen opens on today. A day the
+user picked, by choosing it or swiping, stays through a rotation and when the screen comes back,
+because the ViewModel outlives the activity. A day the user did not pick follows today: each time
+the screen comes back, including after a rotation, it is read again from the clock in the current
+time zone, so a screen left open past midnight or through a zone change shows the new today. The
+widget always shows today.
 
 ### 6.4 The alarm path
 
@@ -307,7 +314,7 @@ location-error messages and the permission sequence they lead into) can share a 
 | `ExactAlarmGrantWatcher` | Notices on resume that exact alarms became allowed and asks the scheduler to reschedule. |
 | `MainScreenNavigator` | Opens the places the screen leads to (personal settings, location settings, feedback, the system's exact-alarm page). About, Help and Privacy stay in the activity, as managed dialogs. |
 | `DaySwipeDetector` | Turns a horizontal fling into "next day" or "previous day". |
-| `LocationSignalObserver` | Tells the screen when each location request starts and what its answer is, once each, for the "determining location" dialog and the error messages. |
+| `LocationSignalObserver` | Tells the screen when each location request starts, once, and each new answer to it, for the "determining location" dialog and the error messages. |
 | `LocationFallback` | Switches the location settings away from the device's location when the app cannot use it (the last fix as coordinates, else a default place). |
 | `ElevationSettingApplier` | Applies the saved elevation setting to the zmanim calculations on resume. |
 | `ResumeLocationRefresh` | On resume, hands the location the screen kept to the store and asks for alerts to be scheduled from the store's answer. |
