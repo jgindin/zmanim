@@ -176,6 +176,41 @@ class UT_LocationStore {
     assertEquals(LocationAnswer.Found(seattle), answer.await())
   }
 
+  /** The on-device tests forget the store between tests, so no test sees another's location. */
+  @Test
+  fun forgettingDropsTheAnswerAndLeavesNoRequestWaiting() {
+    store.beginRequest()
+    store.publishFirst(LocationAnswer.Found(albany))
+    store.beginRequest()
+
+    store.forget()
+
+    assertNull(store.state.value.answer)
+    assertFalse(store.state.value.waiting)
+  }
+
+  /**
+   * Work an earlier test left running still holds its request numbers. After the store is
+   * forgotten, its late answer must not answer the next test's request, and its wait must end.
+   */
+  @Test
+  fun forgettingEndsEveryEarlierRequestForGood() = runTest {
+    val earlier = store.beginRequest()
+    val earlierWait = async { store.awaitFirstAnswer(earlier, TIMEOUT) }
+    runCurrent()
+
+    store.forget()
+
+    assertNull(earlierWait.await())
+    assertEquals(0L, testScheduler.currentTime)
+
+    val next = store.beginRequest()
+    assertTrue(next > earlier)
+    store.publishFirst(LocationAnswer.Found(albany), earlier)
+    assertTrue(store.state.value.waiting)
+    assertNull(store.state.value.answer)
+  }
+
   private fun place(name: String, latitude: Double): ZmanimLocation =
     ZmanimLocation.Builder().locationName(name).atLatitude(latitude).atLongitude(-73.76).build()
 
