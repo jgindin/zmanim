@@ -53,7 +53,9 @@ public class ZmanimSelectionPrefsManager
     int   lastKnownCodeVersion
   ) {
 
-    if ( -1 == lastKnownCodeVersion ) {
+    // Versions from before the app recorded its version code leave none, as a fresh install does. On a fresh install
+    //  the old preferences are empty, so this copies nothing.
+    if ( PreviousVersion.NOT_INSTALLED_BEFORE == lastKnownCodeVersion ) {
 
       // We used to store the zmanim selection under the shared prefs key "ZmanimSelection", but now we have an enum
       //  and it's the com.gindin.zmanim.android.prefs.ZmanimPrefs.ZMANIM_SELECTION.
@@ -78,7 +80,7 @@ public class ZmanimSelectionPrefsManager
       }
     }
 
-    if ( lastKnownCodeVersion <= 92 ) {
+    if ( PreviousVersion.upgradingFromAtMost( lastKnownCodeVersion, 92 ) ) {
 
       // We added a separate Zman for when Shabbat ends. So, copy that over to the new ShabbatEnd zman.
       final String oldTzait = prefs.getString( Zmanim.Type.TzaitHacochavim.displayName, "" );
@@ -89,7 +91,7 @@ public class ZmanimSelectionPrefsManager
       editor.apply();
     }
 
-    if ( lastKnownCodeVersion <= 229 ) {
+    if ( PreviousVersion.upgradingFromAtMost( lastKnownCodeVersion, 229 ) ) {
 
       SharedPreferences.Editor editor = null;
 

@@ -228,7 +228,13 @@ The design's 6.6 says "tests move first". Under D14 each test instead moves in t
 - `ElevationSettingApplier`: on resume, reads `USE_ELEVATION` and applies it to the calculations, through a narrow `ElevationSwitch` over `ZmanimFactory.useElevation`.
 - `ResumeLocationRefresh`: the unforced resume refresh, which hands the activity's kept location to the router and then asks, through `CurrentAnswerAlerts` (`ServiceCurrentAnswerAlerts`), for the alerts to be scheduled from the store's answer.
 
-The activity keeps choosing between the forced and the unforced refresh. Found while doing it, and left as they are: the alarm path never applies `USE_ELEVATION` (only the main screen's resume does), and the `AppUpgrader` step for versions up to 338 removes the `USE_ELEVATION` key, which is the key the settings screen writes.
+The activity keeps choosing between the forced and the unforced refresh. Two bugs found while doing it are fixed in a follow-up PR on top of the 4a.1 stack:
+- `ElevationSettingApplier` now applies `USE_ELEVATION` when the process starts and on every change, so the alarm path uses it too. The main screen's resume no longer applies it, and the class moved to the settings package.
+- On a fresh install, `AppUpgrader` skips the steps that migrate older saved data (`PreviousVersion`). The 338 step therefore no longer removes the key the settings screen writes.
+
+The same PR also makes two related changes:
+- `ZmanimFactory`'s elevation state is now safe across threads, since the setting can now change while the alarm path computes zmanim.
+- A fresh install gets a short welcome instead of the upgrade notes (`FirstRunWelcome`). It stays up across a rotation or process death, and the location question, and the permission questions after it, wait until it is dismissed.
 
 ### Task 9: Delete the event bus and the MVP types
 

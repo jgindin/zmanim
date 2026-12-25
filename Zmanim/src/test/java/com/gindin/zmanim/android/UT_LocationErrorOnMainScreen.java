@@ -42,12 +42,15 @@ public class UT_LocationErrorOnMainScreen {
 
 
   /**
-   * Launching the main activity runs the app's upgrade steps, which leave this process-wide flag set; an earlier test
-   *  can leave it set too.
+   * An earlier test in this JVM that ran the upgrade steps from a version up to 338 can leave this process-wide flag
+   *  set.
    */
   @Before
   public void resetProcessWideState() {
     LocationToAddressConverter.wipeCacheOnStart = false;
+
+    // The first run's welcome would hold the screen's answers to the location.
+    InstalledApp.upToDate( context );
   }
 
 

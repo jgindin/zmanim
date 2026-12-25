@@ -6,7 +6,7 @@ package com.gindin.zmanim.android.service;
 
 import com.gindin.zmanim.android.prefs.PersonalPreferences;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
-import com.gindin.zmanim.android.upgrade.UpgradeFixtures;
+import com.gindin.zmanim.android.upgrade.UpgradedApplication;
 import com.gindin.zmanlib.calendar.HebrewCalendar;
 import com.gindin.zmanlib.calendar.HebrewDate;
 import com.gindin.zmanlib.location.ZmanimLocation;
@@ -27,7 +27,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-import java.io.IOException;
 import java.util.Calendar;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -42,7 +41,7 @@ import java.util.TimeZone;
  *  display consult.
  */
 @RunWith( RobolectricTestRunner.class )
-@Config( sdk = 33 )
+@Config( sdk = 33, application = UpgradedApplication.class )
 public class UT_UpgradePrefsBasedZmanCallback {
 
   /**
@@ -110,14 +109,13 @@ public class UT_UpgradePrefsBasedZmanCallback {
 
 
   @Before
-  public void startOverStateWrittenByReleasedApp() throws IOException {
+  public void startOverStateWrittenByReleasedApp() {
 
     // Calendars are created for the default locale; make sure they are Gregorian.
     savedLocale = Locale.getDefault();
     Locale.setDefault( Locale.US );
 
     context = ApplicationProvider.getApplicationContext();
-    UpgradeFixtures.install( context );
 
     callback = new PrefsBasedZmanCallback( context ) {
       @Override

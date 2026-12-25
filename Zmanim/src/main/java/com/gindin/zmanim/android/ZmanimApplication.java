@@ -40,6 +40,9 @@ public class ZmanimApplication
     super.onCreate();
 
     component = AppComponentKt.createAppComponent( this );
+
+    // Before any receiver, service or screen computes zmanim, which the process may have been started for.
+    component.getElevationSettingApplier().start();
   }
 
 

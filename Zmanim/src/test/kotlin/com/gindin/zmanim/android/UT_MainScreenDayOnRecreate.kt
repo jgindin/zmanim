@@ -41,7 +41,7 @@ class UT_MainScreenDayOnRecreate {
     TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Pago_Pago"))
   }
 
-  // Launching the main activity runs the app's upgrade steps, which leave this flag set.
+  // The upgrade steps from a version up to 338 leave this process-wide flag set.
   @After
   fun restoreProcessWideState() {
     LocationToAddressConverter.wipeCacheOnStart = false

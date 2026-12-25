@@ -6,7 +6,7 @@ package com.gindin.zmanim.android.location.resolvers;
 
 import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.location.LocationHandovers;
-import com.gindin.zmanim.android.upgrade.UpgradeFixtures;
+import com.gindin.zmanim.android.upgrade.UpgradedApplication;
 import com.gindin.zmanlib.location.ZmanimLocation;
 
 import android.content.Context;
@@ -33,7 +33,7 @@ import java.util.TimeZone;
  *  place data, and the tests tell the two apart by name or elevation.
  */
 @RunWith( RobolectricTestRunner.class )
-@Config( sdk = 24 )
+@Config( sdk = 24, application = UpgradedApplication.class )
 @SuppressWarnings( "MagicNumber" )
 public class UT_UpgradeCachedLocations {
 
@@ -46,12 +46,10 @@ public class UT_UpgradeCachedLocations {
   public void startConverterOverFilesWrittenByReleasedApp() throws Exception {
 
     context = ApplicationProvider.getApplicationContext();
-    UpgradeFixtures.install( context );
     PlaceResolution.forgetShared();
 
-    // The flag is process-wide and is left set by any earlier test in this JVM that ran the app's upgrade steps over
-    //  a fresh install (launching the main activity does); starting the service with it set would wipe the cache
-    //  instead of loading the fixture.
+    // The flag is process-wide and is left set by any earlier test in this JVM that ran the app's upgrade steps from a
+    //  version up to 338; starting the service with it set would wipe the cache instead of loading the fixture.
     LocationToAddressConverter.wipeCacheOnStart = false;
 
     converter = Robolectric.setupService( LocationToAddressConverter.class );
