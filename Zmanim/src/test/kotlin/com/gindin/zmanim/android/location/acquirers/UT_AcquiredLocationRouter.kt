@@ -153,6 +153,25 @@ class UT_AcquiredLocationRouter {
     assertEquals(2, LocationHandovers.drainPlaceLookups().size)
   }
 
+  /**
+   * After the process was killed, the store has begun no request, and the place the screen kept is
+   * named as the answer to request 0, which then is answered and not waiting.
+   */
+  @Test
+  fun aLocationStillToBeNamedKeptFromAnEarlierProcessIsNamedForRequestZero() {
+    val typed =
+      ZmanimLocation.Builder().locationName("Nowhereville").userName("Nowhereville").build()
+
+    router.known(typed)
+    val lookup = LocationHandovers.drainPlaceLookups().single()
+    val answer = LocationAnswer.Failed(notFound(), typed)
+    store.publishFirst(answer, lookup.request)
+
+    assertEquals(0L, lookup.request)
+    assertEquals(LocationSnapshot(answer, request = 0, answered = true), store.state.value)
+    assertFalse(store.state.value.waiting)
+  }
+
   // A typed place the place namer did not find: the current request's answer, and what the screen
   //  keeps.
   private fun typedPlaceNotFound(): ZmanimLocation {
