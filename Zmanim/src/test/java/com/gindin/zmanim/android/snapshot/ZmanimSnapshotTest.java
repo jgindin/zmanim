@@ -12,6 +12,7 @@ import com.gindin.zmanim.android.ExactAlarmPermission;
 import com.gindin.zmanim.android.NotificationPermission;
 import com.gindin.zmanim.android.R;
 import com.gindin.zmanim.android.InstalledApp;
+import com.gindin.zmanim.android.MainLooperCalculationsApplication;
 import com.gindin.zmanim.android.ZmanimActivity;
 import com.gindin.zmanim.android.di.AppComponent;
 import com.gindin.zmanim.android.di.AppGraph;
@@ -39,6 +40,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.After;
+import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -74,10 +76,11 @@ import java.util.TimeZone;
  *
  * {@code qualifiers = "w411dp-h869dp"} sizes the simulated device to a modern phone (Robolectric's
  *  un-configured default is a much smaller/shorter screen); without it, {@code capturePreferencesScreen()}
- *  would cut off before showing any of the per-zman notification sliders this test captures.
+ *  would cut off before showing any of the per-zman notification sliders this test captures. The app is one whose
+ *  graph calculates the day's zmanim on the main looper, so the screens are drawn once the looper is idle.
  */
 @RunWith( RobolectricTestRunner.class )
-@Config( sdk = 33, qualifiers = "w411dp-h869dp" )
+@Config( sdk = 33, qualifiers = "w411dp-h869dp", application = MainLooperCalculationsApplication.class )
 public class ZmanimSnapshotTest {
 
   /** Yonkers, NY -- an arbitrary, fixed test location, matching the reference screenshot. */
@@ -214,31 +217,16 @@ public class ZmanimSnapshotTest {
 
 
   /**
-   * The ViewModel calculates the day's zmanim off the main thread, on a real JVM thread, and its
-   *  result is posted back to the paused main looper. So we poll: idle the main looper, and check
-   *  whether the rows actually have a formatted time yet, with a generous bound (this is pure
-   *  string formatting -- it never takes anywhere close to this long in practice).
+   * The ViewModel calculates the day's zmanim on the main looper in this test's app, so idling the looper draws
+   *  them; the rows are checked so that a screen drawn before the times arrived is never captured.
    */
   private void waitForZmanimToRender(
     ListView listView
   ) {
 
-    for ( int attempt = 0; attempt < 200; attempt++ ) {
-
-      Shadows.shadowOf( Looper.getMainLooper() ).idle();
-
-      if ( ( listView.getChildCount() > 0 ) && allVisibleRowsHaveTimes( listView ) ) {
-        return;
-      }
-
-      try {
-        Thread.sleep( 20 );
-      }
-      catch ( InterruptedException interrupted ) {
-        Thread.currentThread().interrupt();
-        return;
-      }
-    }
+    Shadows.shadowOf( Looper.getMainLooper() ).idle();
+    Assert.assertTrue( "The zmanim are drawn", listView.getChildCount() > 0 );
+    Assert.assertTrue( "Every visible row has its time", allVisibleRowsHaveTimes( listView ) );
   }
 
 

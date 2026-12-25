@@ -28,10 +28,11 @@ import org.robolectric.annotation.Config
  * The main screen keeps a day the user picked when it is rotated or comes back, and moves a day the
  * user did not pick to the new today. The app's clock reads the default time zone each time it is
  * asked, so the tests move today by changing that zone: Kiritimati is 25 hours ahead of Pago Pago,
- * so its date is always a later one.
+ * so its date is always a later one. The screen's state is built on the main looper, so idling the
+ * looper builds it.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
+@Config(sdk = [33], application = MainLooperCalculationsApplication::class)
 class UT_MainScreenDayOnRecreate {
 
   private val zoneBefore = TimeZone.getDefault()

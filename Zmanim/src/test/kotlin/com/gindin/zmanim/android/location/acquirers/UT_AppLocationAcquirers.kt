@@ -5,6 +5,7 @@
 package com.gindin.zmanim.android.location.acquirers
 
 import android.app.Application
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.gindin.zmanim.android.di.AppGraph
 import com.gindin.zmanim.android.location.AcquirerType
@@ -25,7 +26,7 @@ class UT_AppLocationAcquirers {
   private val acquirers =
     AppLocationAcquirers(
       application,
-      application.getSharedPreferences(ZmanimPrefs.LOCATION_MANAGEMENT.name, 0),
+      application.getSharedPreferences(ZmanimPrefs.LOCATION_MANAGEMENT.name, Context.MODE_PRIVATE),
       AppGraph.from(application).acquiredLocationRouter,
     )
 

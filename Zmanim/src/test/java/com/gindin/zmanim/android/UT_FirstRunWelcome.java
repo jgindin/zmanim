@@ -37,6 +37,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -53,6 +54,9 @@ import static org.junit.Assert.assertTrue;
 @RunWith( RobolectricTestRunner.class )
 @Config( sdk = 33 )
 public class UT_FirstRunWelcome {
+
+  /** The "determining location" dialog's delay. */
+  private static final Duration                             DETERMINING_LOCATION_DELAY = Duration.ofMillis( 250 );
 
   private final Context                                     context = ApplicationProvider.getApplicationContext();
 
@@ -118,7 +122,9 @@ public class UT_FirstRunWelcome {
   }
 
 
+  /** The dialog's delay is kept on the main looper, whose time the test moves on. */
   @Test
+  @Config( application = MainLooperDelayApplication.class )
   public void noDeterminingLocationDialogStacksOnTheWelcome() {
 
     try ( ActivityScenario<ZmanimActivity> scenario = ActivityScenario.launch( ZmanimActivity.class ) ) {
@@ -129,8 +135,7 @@ public class UT_FirstRunWelcome {
         idle();
 
         // The dialog waits a moment before showing, so that a quick answer does not flash it.
-        sleepPastTheDeterminingLocationDelay();
-        idle();
+        Shadows.shadowOf( Looper.getMainLooper() ).idleFor( DETERMINING_LOCATION_DELAY );
 
         assertEquals( List.of( context.getString( R.string.welcome_title ) ), titlesOfShowingDialogs() );
       } );
@@ -383,19 +388,6 @@ public class UT_FirstRunWelcome {
       }
     }
     return false;
-  }
-
-
-  /** Longer than {@link com.gindin.zmanim.android.messageDisplay.DeterminingLocation}'s delay of 250 ms. */
-  private static void sleepPastTheDeterminingLocationDelay() {
-
-    try {
-      Thread.sleep( 600 );
-    }
-    catch ( InterruptedException e ) {
-      Thread.currentThread().interrupt();
-      throw new AssertionError( e );
-    }
   }
 
 

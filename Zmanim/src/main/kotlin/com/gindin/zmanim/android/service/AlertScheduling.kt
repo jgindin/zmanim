@@ -9,6 +9,8 @@ import com.gindin.zmanim.android.location.LocationRequester
 import com.gindin.zmanim.android.location.store.LocationAnswer
 import com.gindin.zmanim.android.location.store.LocationStore
 import com.gindin.zmanlib.location.ZmanimLocation
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
@@ -22,6 +24,12 @@ import me.tatarka.inject.annotations.Inject
 val ALARM_ANSWER_TIMEOUT: Duration = 60.seconds
 
 /**
+ * Where the alarm path's wait for an answer runs, timeout included. The app's is the blocked worker
+ * thread itself; a test's can keep the time.
+ */
+typealias AnswerWaitContext = CoroutineContext
+
+/**
  * Turns the app's answer to "where are we?" into a run of [scheduler]. Only a location that was
  * found and is valid is scheduled from: an error, or the invalid location the app has before the
  * user has answered the permission prompt, schedules nothing.
@@ -30,6 +38,7 @@ val ALARM_ANSWER_TIMEOUT: Duration = 60.seconds
 class AlertScheduling(
   private val store: LocationStore,
   private val requester: LocationRequester,
+  private val waitContext: AnswerWaitContext = EmptyCoroutineContext,
   @Assisted private val scheduler: (ZmanimLocation) -> Unit,
 ) {
 
@@ -50,7 +59,7 @@ class AlertScheduling(
     val request = requester.request(cached)
     ownRequest = request
     requester.awaitAcquisition()
-    scheduleFrom(runBlocking { store.awaitFirstAnswer(request, timeout) })
+    scheduleFrom(runBlocking(waitContext) { store.awaitFirstAnswer(request, timeout) })
   }
 
   /** Schedules from the answer the app already has, without looking for the location again. */

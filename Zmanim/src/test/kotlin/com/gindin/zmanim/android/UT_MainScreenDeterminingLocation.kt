@@ -12,6 +12,7 @@ import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter
 import com.gindin.zmanim.android.location.store.LocationAnswer
 import com.gindin.zmanim.android.main.MainScreenFixtures.yonkers
 import com.gindin.zmanim.android.messageDisplay.DeterminingLocation
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,9 +24,12 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 
-/** The main screen says it is determining the location while a request waits for its answer. */
+/**
+ * The main screen says it is determining the location while a request waits for its answer. The
+ * dialog's delay is kept on the main looper, so the test moves its time on.
+ */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
+@Config(sdk = [33], application = MainLooperDelayApplication::class)
 class UT_MainScreenDeterminingLocation {
 
   // Launching the main activity runs the app's upgrade steps, which leave this flag set.
@@ -54,8 +58,8 @@ class UT_MainScreenDeterminingLocation {
         idle()
 
         // The dialog waits a moment before showing, so a quick answer does not flash it.
-        Thread.sleep(SHOW_DELAY_MILLIS)
-        idle()
+        assertFalse(determiningLocation()?.isShowing == true)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(SHOW_DELAY_MILLIS))
         assertTrue(determiningLocation()?.isShowing == true)
 
         store.publishFirst(LocationAnswer.Found(yonkers), request)
@@ -66,7 +70,7 @@ class UT_MainScreenDeterminingLocation {
   }
 
   private companion object {
-    // Longer than DeterminingLocation's delay of 250 ms.
-    const val SHOW_DELAY_MILLIS = 600L
+    // DeterminingLocation's delay.
+    const val SHOW_DELAY_MILLIS = 250L
   }
 }
