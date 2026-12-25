@@ -95,6 +95,9 @@ The build needs a `local.properties` with `sdk.dir=` (not committed). The Gradle
   each with a reason). **There is no baseline: fix findings, don't suppress them.** A narrow
   `@Suppress` with a reason comment is acceptable only where the rule conflicts with the
   Java-visible API or the Gradle/AGP API shape.
+- Constructors, Java and Kotlin, list the parameters that are not kept in fields first, then the
+  ones that are (in Kotlin, the `val`/`var` parameters), so a reader sees at a glance which
+  arguments the class keeps.
 - Comments explain *why the code is the way it is*, in the present tense. Do not write comments that
   refer to how the code used to be ("previously", "originally", "was moved from") or to plan/task
   numbers; they rot.
@@ -251,8 +254,10 @@ policy updates the public one too.
   Kotlin with coroutines; `:Zmanim` adapts Android and Play services to them. `LocationRequester`
   starts a request with the acquirer the user chose, and the answer goes to the app-wide
   `LocationStore` (a `StateFlow`, in the kotlin-inject graph that `ZmanimApplication` builds; Java
-  reaches it through `AppGraph.from(context)`). Until the screens read the store, a temporary
-  `LocationStoreBusBridge` forwards it to the event bus they listen to.
+  reaches it through `AppGraph.from(context)`). The main screen reads it: `MainScreenViewModel`
+  (made through `MainScreenViewModelFactory`) for the place and the day's zmanim, and
+  `LocationSignalObserver` for each request's start and answer (the "determining location" dialog
+  and the error messages).
   - **The device's location:** `FusedLocationSource` (a `LocationSource` whose answers are a
     `Flow<LocationState>`) takes a fix under 30 minutes old or asks for a fresh high-accuracy one
     for up to 30 seconds. It lives in `:ZmanAndroid`, in the package

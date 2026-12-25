@@ -4,9 +4,11 @@
 
 package com.gindin.zmanim.android;
 
-import com.gindin.zmanim.android.location.LocationAcquiredEvent;
+import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.location.LocationError;
 import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter;
+import com.gindin.zmanim.android.location.store.LocationAnswer;
+import com.gindin.zmanim.android.location.store.LocationStore;
 import com.gindin.zmanim.android.messageDisplay.ApproximateLocationWarning;
 import com.gindin.zmanim.android.prefs.LocationProviders;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
@@ -106,7 +108,8 @@ public class UT_ApproximateLocationWarningOnMainScreen {
       .atLongitude( -73.8988 )
       .inTimeZone( TimeZone.getTimeZone( "America/New_York" ) )
       .build();
-    ZmanimService.ZMANIM_EVENT_BUS.fire( new LocationAcquiredEvent( location ) );
+    LocationStore store = AppGraph.from( ApplicationProvider.getApplicationContext() ).getLocationStore();
+    store.publishFirst( new LocationAnswer.Found( location ), store.beginRequest() );
     idle();
   }
 
