@@ -6,6 +6,7 @@ package com.gindin.zmanim.android;
 
 import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter;
 import com.gindin.zmanim.android.prefs.PersonalPrefsManager;
+import com.gindin.zmanim.android.prefs.PreviousVersion;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanim.android.prefs.ZmanimSelectionPrefsManager;
 import com.gindin.zmanlib.notification.NotificationDefaults;
@@ -110,7 +111,7 @@ public class UT_AppUpgraderSteps {
   @Test
   public void theOldestPersonalStepDoesNotRunOnAFreshInstall() {
 
-    new PersonalPrefsManager( activity ).onHandleUpgrade( BuildConfig.VERSION_CODE, -1 );
+    new PersonalPrefsManager( activity ).onHandleUpgrade( BuildConfig.VERSION_CODE, PreviousVersion.NOT_INSTALLED_BEFORE );
 
     Assert.assertFalse( preferences( ZmanimPrefs.PERSONAL ).contains( USE_ELEVATION ) );
   }
