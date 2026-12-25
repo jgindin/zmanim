@@ -8,12 +8,10 @@ import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter;
 import com.gindin.zmanim.android.prefs.PersonalPrefsManager;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanim.android.prefs.ZmanimSelectionPrefsManager;
-import com.gindin.zmanim.android.upgrade.UpgradeFixtures;
+import com.gindin.zmanim.android.upgrade.UpgradedApplication;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-
-import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -25,7 +23,6 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
@@ -35,7 +32,7 @@ import java.util.Map;
  *  preferences as they were and record the new version.
  */
 @RunWith( RobolectricTestRunner.class )
-@Config( sdk = 33 )
+@Config( sdk = 33, application = UpgradedApplication.class )
 public class UT_UpgradeAppUpgrader {
 
   private ZmanimActivity                                    activity;
@@ -44,10 +41,7 @@ public class UT_UpgradeAppUpgrader {
 
 
   @Before
-  public void installPrefsWrittenByReleasedApp() throws IOException {
-
-    Context context = ApplicationProvider.getApplicationContext();
-    UpgradeFixtures.install( context );
+  public void buildTheMainScreen() {
 
     activity = Robolectric.buildActivity( ZmanimActivity.class ).get();
 

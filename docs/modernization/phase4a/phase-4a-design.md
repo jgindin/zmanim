@@ -316,7 +316,7 @@ location-error messages and the permission sequence they lead into) can share a 
 | `DaySwipeDetector` | Turns a horizontal fling into "next day" or "previous day". |
 | `LocationSignalObserver` | Tells the screen when each location request starts, once, and each new answer to it, for the "determining location" dialog and the error messages. |
 | `LocationFallback` | Switches the location settings away from the device's location when the app cannot use it (the last fix as coordinates, else a default place). |
-| `ElevationSettingApplier` | Applies the saved elevation setting to the zmanim calculations on resume. |
+| `ElevationSettingApplier` | Applies the saved elevation setting to the zmanim calculations when the process starts, and again each time the setting changes. The app starts it, not the screen, so the alarm path uses the setting too. |
 | `ResumeLocationRefresh` | On resume, hands the location the screen kept to the store and asks for alerts to be scheduled from the store's answer. |
 
 `ApproximateLocationWarning` already is such a class and stays. What is left in the activity is

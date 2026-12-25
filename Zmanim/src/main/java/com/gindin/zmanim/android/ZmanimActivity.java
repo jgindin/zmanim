@@ -14,7 +14,6 @@ import com.gindin.zmanim.android.location.LocationError;
 import com.gindin.zmanim.android.location.ZmanLocationUtil;
 import com.gindin.zmanim.android.location.acquirers.PlayServicesFusedClient;
 import com.gindin.zmanim.android.main.DaySwipeDetector;
-import com.gindin.zmanim.android.main.ElevationSettingApplier;
 import com.gindin.zmanim.android.main.ExactAlarmGrantWatcher;
 import com.gindin.zmanim.android.main.LocationErrorMessage;
 import com.gindin.zmanim.android.main.LocationErrorMessages;
@@ -107,9 +106,6 @@ public class ZmanimActivity
 
   /** Switches the location settings away from the device's location when the app cannot use it. */
   private LocationFallback                                  locationFallback;
-
-  /** Applies the user's elevation setting to the zmanim calculations on each resume. */
-  private ElevationSettingApplier                           elevationSettingApplier;
 
   /** Brings the app up to date, on resume, from the location this screen kept. */
   private ResumeLocationRefresh                             resumeLocationRefresh;
@@ -229,7 +225,6 @@ public class ZmanimActivity
     locationErrorMessages = AppGraph.from( this ).getLocationErrorMessages();
     permissionSequence = AppGraph.from( this ).getPermissionSequence();
     locationFallback = AppGraph.from( this ).getLocationFallback();
-    elevationSettingApplier = AppGraph.from( this ).getElevationSettingApplier();
     resumeLocationRefresh = AppGraph.from( this ).getResumeLocationRefresh();
 
     navigator = new MainScreenNavigator( this );
@@ -281,8 +276,6 @@ public class ZmanimActivity
 
     // After midnight or a change of time zone, a day the user did not pick moves to the new today.
     viewModel.followToday();
-
-    elevationSettingApplier.apply();
 
     exactAlarmGrantWatcher.onResume();
 
