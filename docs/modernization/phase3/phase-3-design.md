@@ -319,6 +319,7 @@ The maintainer will provide the siddur's English. In the book, it is on the faci
 | D25 | "(לִבְרָכָה)" in the second blessing is the congregation's response during the repetition, shown as printed and marked as a response. | 6.2. |
 | D26 | Text whose only job the app already does is not shown: labels that only name a passage's condition, and instructions that only say where to go on a day the rules decide. A statement about one kind of day is shown only on that kind of day (December 2026). | 6.3. |
 | D27 | Bookmarks are on headings, saved and removed by a toggle beside each heading; a long press on a paragraph does not save one. The drawer's Bookmarks view lists them (`reader-chrome-design.md`, December 2026). | 6.4, 6.5. |
+| D28 | The drawer opens with a Today section: Shacharit, Mincha and Arvit as the shown day calls for them, in whichever book holds each. Each prayer keeps its place, and Back returns to the place before. All prayers lists the books, each with its printed table of contents (`reader-chrome-design.md`, December 2026). | 6.4, 6.5. |
 
 ## 10. Open items for the builder
 

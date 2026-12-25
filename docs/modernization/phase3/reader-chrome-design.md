@@ -1,7 +1,9 @@
 # The reader's top bar, drawer and bookmarks (design)
 
 A short design, agreed with the maintainer on 2026-12-12, for the controls around the text in the
-`sidur` reader. Decision D27 in `phase-3-design.md` records the change to bookmarks.
+`sidur` reader. Decision D27 in `phase-3-design.md` records the change to bookmarks. The Today
+section and the way back to a place ("Today, and getting back") were agreed on 2026-12-25, and
+D28 records them.
 
 ## Why
 
@@ -52,15 +54,40 @@ permanent id, falling back to the nearest section as before.
 **Drawer.** Three views, which slide in from the side; ‹ or Back returns to the one before, and
 closing the drawer returns it to the first.
 
-- First view: a "Bookmarks" row with how many there are, an "All prayers" row, then the shown
-  prayer's name as a small caption and its headings, in compact rows.
+- First view: the Today section (below), a "Bookmarks" row with how many there are, an "All
+  prayers" row, then the shown prayer's name as a small caption and its headings, in compact rows.
 - Bookmarks: each row is the heading and, under it in small text, the prayer it is in. Tapping a row
   goes there; tapping the filled icon at its end removes it. With none, the view says to tap the
   bookmark icon by a heading.
-- All prayers: the book's sections, one level per view; a section with children opens the next
-  level. One that is a whole prayer opens it and goes back to the first view, which lists its
-  headings; one that is a place in a prayer goes there and closes the drawer.
+- All prayers: the books (the siddur, then the books for the fast days, the festivals and Yom
+  Kippur, as each is converted). A book opens its own table of contents, in the printed order and
+  with the printed titles, one level per view; a section with children opens the next level. One
+  that is a whole prayer opens it and goes back to the first view, which lists its headings; one
+  that is a place in a prayer goes there and closes the drawer.
 - A "Settings" row with its icon is pinned to the bottom of every view.
+
+## Today, and getting back
+
+With more than one book, the reader opens on the prayer the day calls for: on a fast day that is
+the fast-day book's service, not the weekday one. Looking at something else for a minute must not
+lose that place.
+
+- **The Today section** heads the drawer's first view: Shacharit, Mincha and Arvit, each resolved
+  to the prayer the shown day calls for, in whichever book holds it. The one for the time of day is
+  marked. Arvit belongs to the evening's date from sunset (D17), so on the evening before Tisha
+  B'Av it is Tisha B'Av's Arvit. While another date is shown, the section's heading is that date
+  and it lists that day's prayers. A service that is not converted yet is not listed (D12).
+- **Each prayer keeps its place.** Opening a prayer from the Today section, from All prayers or
+  from Back returns to where it was last read, not to its top; a bookmark or a heading goes to the
+  place it names.
+- **Back returns to the place before.** After going to another prayer, from All prayers or a
+  bookmark, the system Back gesture returns to the prayer before it at the place it was read.
+  Back from the first place the reader showed leaves the app, as it does with no history. While
+  the drawer or a sheet is open, Back acts there first: a sheet closes, and the drawer goes back a
+  view, then closes.
+
+The Today section is built once weekday Arvit is converted: with one service it would list only
+Mincha.
 
 ## Approaches considered
 
@@ -68,6 +95,10 @@ closing the drawer returns it to the first.
   contents (finding one means scrolling the whole contents), a separate screen (one tap more and a
   screen to manage), or a view inside the drawer (chosen: one tap from the drawer, and the same
   pattern serves the book's sections).
+- How to get back to the day's prayer: Back alone (it reaches only the places visited, in
+  order), a "return" button in the top bar (one more control by the text), or a Today section in
+  the drawer with Back as well (chosen: the drawer is where prayers are chosen, and it also serves
+  someone who has not left the day's prayer yet).
 - How the drawer changes views: Compose's `AnimatedContent` with a slide (chosen), or Navigation 3,
   which is for whole screens and would be heavy for panels inside one drawer.
 - Icons: vector drawables of the Material icons (chosen), or the `material-icons-extended` library,
