@@ -102,6 +102,46 @@ class UT_LocationSignalObserver {
     assertEquals(listOf("started", "found Yonkers, NY", "started", "found Yonkers, NY"), signals)
   }
 
+  // As when a resumed screen's kept place is named again: a new answer to the request already
+  //  answered is told, with no second start.
+  @Test
+  fun aSecondDifferentAnswerToTheSameRequestIsTold() {
+    observeWhileStarted()
+    val albany = place("Albany, New York", 42.65)
+    val seattle = place("Seattle, Washington", 47.61)
+
+    val request = store.beginRequest()
+    store.publishFirst(LocationAnswer.Found(albany), request)
+    idle()
+    store.publishFirst(LocationAnswer.Found(seattle), request)
+    idle()
+
+    assertEquals(
+      listOf("started", "found Albany, New York", "found Seattle, Washington"),
+      signals,
+    )
+  }
+
+  // A typed place not found again: each lookup's error is its own, so the message comes back.
+  @Test
+  fun aSecondFailureToTheSameRequestIsTold() {
+    observeWhileStarted()
+
+    val request = store.beginRequest()
+    repeat(2) {
+      store.publishFirst(
+        LocationAnswer.Failed(LocationError(LocationError.Code.PLACE_NOT_FOUND, "Atlantis"), null),
+        request,
+      )
+      idle()
+    }
+
+    assertEquals(
+      listOf("started", "failed PLACE_NOT_FOUND null", "failed PLACE_NOT_FOUND null"),
+      signals,
+    )
+  }
+
   // As after a rotation: a new screen is not told again of an answer that came before it.
   @Test
   fun anAnswerFromBeforeTheObserverIsNotTold() {
@@ -130,4 +170,7 @@ class UT_LocationSignalObserver {
 
     assertEquals(listOf("started", "found Yonkers, NY"), signals)
   }
+
+  private fun place(name: String, latitude: Double): ZmanimLocation =
+    ZmanimLocation.Builder().locationName(name).atLatitude(latitude).atLongitude(-73.76).build()
 }
