@@ -33,6 +33,15 @@ public enum class Rule {
   BAREKHENU_SUMMER,
   MORID_HATAL,
   EREV_SHABBAT,
+
+  /**
+   * A night of Rosh Chodesh on which Arvit opens with Barekhi Nafshi: every night of it for the
+   * Rhodesli custom, only the first night of a two-day Rosh Chodesh for the Turkish.
+   */
+  BAREKHI_NAFSHI,
+
+  /** A day of the Omer: 16 Nissan through 5 Sivan. */
+  OMER,
 }
 
 /** Who is speaking, for conditions that depend on the role. */

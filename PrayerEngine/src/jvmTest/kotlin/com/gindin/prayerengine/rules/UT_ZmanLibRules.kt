@@ -4,6 +4,7 @@
 
 package com.gindin.prayerengine.rules
 
+import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Service
 import com.gindin.zmanlib.calendar.HebrewCalendar
@@ -15,7 +16,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class UT_ZmanLibRules {
-  private fun rules(date: HebrewDate, service: Service) = ZmanLibRules(date, service)
+  private fun rules(date: HebrewDate, service: Service) =
+    ZmanLibRules(date, service, Custom.RHODESLI)
 
   @Test
   fun may_30_2015() {

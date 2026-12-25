@@ -81,7 +81,11 @@ class SettingsScreenTest {
     repo
       .prayer("mincha")
       .resolve(
-        ZmanLibRules(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8), Service.MINCHA),
+        ZmanLibRules(
+          HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8),
+          Service.MINCHA,
+          Custom.RHODESLI,
+        ),
         settings.custom.value,
         settings.wordings.value,
       )
@@ -155,7 +159,11 @@ class SettingsScreenTest {
       val wordings = settings.wordings.collectAsState().value
       val prayer =
         raw.resolve(
-          ZmanLibRules(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8), Service.MINCHA),
+          ZmanLibRules(
+            HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8),
+            Service.MINCHA,
+            Custom.RHODESLI,
+          ),
           Custom.RHODESLI,
           wordings,
         )

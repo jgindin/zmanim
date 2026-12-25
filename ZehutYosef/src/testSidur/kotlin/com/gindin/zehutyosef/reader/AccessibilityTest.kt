@@ -66,7 +66,11 @@ class AccessibilityTest {
   // The sample's choice shows its wording marker only once the prayer is resolved.
   private val resolved by lazy {
     raw.resolve(
-      ZmanLibRules(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8), Service.MINCHA),
+      ZmanLibRules(
+        HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8),
+        Service.MINCHA,
+        Custom.RHODESLI,
+      ),
       Custom.RHODESLI,
     )
   }
