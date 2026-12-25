@@ -4,11 +4,15 @@
 
 package com.gindin.zmanim.android.service;
 
-import com.gindin.zmanim.android.location.ZmanimLocationManager;
-import com.gindin.zmanim.android.location.ZmanimServiceRequests;
-import com.gindin.zmanim.android.location.acquirers.LocationAcquirer;
+import com.gindin.zmanim.android.di.AppGraph;
+import com.gindin.zmanim.android.location.LocationHandovers;
+import com.gindin.zmanim.android.location.LocationRequester;
+import com.gindin.zmanim.android.location.acquirers.DynamicLocationAcquirer;
 import com.gindin.zmanim.android.location.acquirers.UT_DynamicLocationAcquirer;
+import com.gindin.zmanim.android.location.store.LocationAnswer;
+import com.gindin.zmanim.android.location.store.LocationStore;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
+import com.gindin.zmanlib.location.ZmanimLocation;
 
 import android.Manifest;
 import android.app.Application;
@@ -39,22 +43,23 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
 
-import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The work that needs the location while the app is in the background: the periodic alarm check from
  *  {@link ZmanimReceiver}, which accepts a recent fix, and booting or a change of the clock, which ask for a fresh one.
  *  Each must get the location under an approximate-only grant, and the service's work must not end before the fix has
- *  been handed over, or the system may stop the process first.
+ *  been named, or the system may stop the process first. The place namer runs in its own service, which a stand-in
+ *  replaces here: it takes the fix sent to be named and answers with it, a little later.
  */
 @RunWith( RobolectricTestRunner.class )
 @Config( sdk = 24 )
@@ -63,6 +68,9 @@ public class UT_BackgroundLocation {
 
   /** How long the fresh fix takes to arrive; longer than the service would take if it did not wait. */
   private static final long                                 FRESH_FIX_DELAY_MS = 300;
+
+  /** How long the stand-in place namer takes to answer; longer than the service would take if it did not wait. */
+  private static final long                                 NAMING_DELAY_MS = 300;
 
   private Application                                       context;
 
@@ -73,6 +81,8 @@ public class UT_BackgroundLocation {
   private FusedLocationProviderClient                       fusedClient;
 
   private ServiceController<ZmanimService>                  service;
+
+  private LocationStore                                     store;
 
 
   @Before
@@ -100,30 +110,21 @@ public class UT_BackgroundLocation {
     Shadows.shadowOf( context ).grantPermissions( Manifest.permission.ACCESS_COARSE_LOCATION );
     Shadows.shadowOf( context ).denyPermissions( Manifest.permission.ACCESS_FINE_LOCATION );
 
-    service = Robolectric.buildService( ZmanimService.class ).create();
-    useAnAcquirerThatStartsOnThisThread();
-    ZmanimServiceRequests.drain();
+    store = AppGraph.from( context ).getLocationStore();
+    service = ServiceWithRequester.create( aRequesterWhoseAcquirerStartsOnThisThread() );
+    LocationHandovers.drainIntents();
   }
 
 
   /**
-   * Mockito replaces the static Play Services entry points on the test's thread only, so the service's location
-   *  manager is given a device acquirer that starts each request on the thread that asks.
+   * Mockito replaces the static Play Services entry points on the test's thread only, so the service is given a location
+   *  requester whose device acquirer starts each request on the thread that asks.
    */
-  private void useAnAcquirerThatStartsOnThisThread() throws Exception {
-
-    Field managerField = ZmanimService.class.getDeclaredField( "locationManager" );
-    managerField.setAccessible( true );
-    ZmanimLocationManager manager = (ZmanimLocationManager)managerField.get( service.get() );
-
-    Field acquirersField = ZmanimLocationManager.class.getDeclaredField( "typeToAcquirerMap" );
-    acquirersField.setAccessible( true );
-    @SuppressWarnings( "unchecked" )
-    Map<ZmanimLocationManager.Type, LocationAcquirer> acquirers =
-      (Map<ZmanimLocationManager.Type, LocationAcquirer>)acquirersField.get( manager );
+  private LocationRequester aRequesterWhoseAcquirerStartsOnThisThread() {
 
     SharedPreferences prefs = context.getSharedPreferences( ZmanimPrefs.LOCATION_MANAGEMENT.name(), Context.MODE_PRIVATE );
-    acquirers.put( ZmanimLocationManager.Type.FROM_DEVICE, UT_DynamicLocationAcquirer.startingOnThisThread( prefs, context ) );
+    DynamicLocationAcquirer device = UT_DynamicLocationAcquirer.startingOnThisThread( prefs, context );
+    return new LocationRequester( prefs, store, type -> device );
   }
 
 
@@ -145,34 +146,84 @@ public class UT_BackgroundLocation {
   }
 
 
-  /** Runs the service's work for an alarm check, as {@link ZmanimReceiver} asks for it. */
-  private List<ZmanimServiceRequests.Request> checkAlarms( boolean force ) {
+  /** The fixes sent to the stand-in place namer, and whether it had answered when the service's work ended. */
+  private static final class Naming {
+
+    final List<LocationHandovers.PlaceLookup>               sent = Collections.synchronizedList( new ArrayList<>() );
+
+    final AtomicBoolean                                     answeredBeforeTheWorkEnded = new AtomicBoolean();
+  }
+
+
+  /**
+   * Runs the service's work for an alarm check, as {@link ZmanimReceiver} asks for it, with a stand-in for the place
+   *  namer that answers each fix sent to it with the fix, named.
+   */
+  private Naming checkAlarms( boolean force ) throws InterruptedException {
 
     Intent work = new Intent( context, ZmanimService.class );
     work.setAction( ZmanimService.Actions.SCHEDULE_ALARM.name() );
     work.putExtra( "FORCE_SCHEDULE", force );
 
+    Naming naming = new Naming();
+    AtomicBoolean workEnded = new AtomicBoolean();
+    Thread placeNamer = new Thread( () -> nameTheFirstFixSent( naming, workEnded ) );
+    placeNamer.start();
+
     service.get().onHandleWork( work );
-    return ZmanimServiceRequests.drain();
+    workEnded.set( true );
+
+    placeNamer.join( TimeUnit.SECONDS.toMillis( 10 ) );
+    return naming;
+  }
+
+
+  private void nameTheFirstFixSent( Naming naming, AtomicBoolean workEnded ) {
+
+    long giveUpAt = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis( 10 );
+    while ( naming.sent.isEmpty() && ( System.currentTimeMillis() < giveUpAt ) ) {
+      naming.sent.addAll( LocationHandovers.drainPlaceLookups() );
+      pause( 10 );
+    }
+    if ( naming.sent.isEmpty() ) {
+      return;
+    }
+
+    pause( NAMING_DELAY_MS );
+    ZmanimLocation named = new ZmanimLocation.Builder().from( naming.sent.get( 0 ).location ).locationName( "Albany, New York" ).build();
+    naming.answeredBeforeTheWorkEnded.set( !workEnded.get() );
+    store.publishFirst( new LocationAnswer.Found( named ) );
+  }
+
+
+  private static void pause( long millis ) {
+    try {
+      Thread.sleep( millis );
+    }
+    catch ( InterruptedException e ) {
+      Thread.currentThread().interrupt();
+    }
   }
 
 
   @Test
-  public void thePeriodicCheckGetsARecentFix() {
+  public void thePeriodicCheckGetsARecentFix() throws InterruptedException {
 
     Mockito.when( fusedClient.getLastLocation() ).thenReturn( Tasks.forResult( fixAt( 42.65, 60_000 ) ) );
 
-    ZmanimServiceRequests.Request request = checkAlarms( false ).get( 0 );
+    Naming naming = checkAlarms( false );
 
-    Assert.assertEquals( "PLACE_ACQUIRED", request.action );
-    Assert.assertEquals( 42.65, request.location.getLatitude(), 1e-9 );
+    Assert.assertEquals( 1, naming.sent.size() );
+    Assert.assertEquals( "RESOLVE_PLACE", naming.sent.get( 0 ).action );
+    Assert.assertEquals( 42.65, naming.sent.get( 0 ).location.getLatitude(), 1e-9 );
+    Assert.assertTrue( "The work waits for the place to be named", naming.answeredBeforeTheWorkEnded.get() );
     Mockito.verify( fusedClient, Mockito.never() ).requestLocationUpdates( Mockito.any( LocationRequest.class ),
       Mockito.any( LocationCallback.class ), Mockito.any( Looper.class ) );
   }
 
 
   @Test
-  public void bootOrAClockChangeWaitsForAFreshFix() {
+  public void bootOrAClockChangeWaitsForAFreshFix() throws InterruptedException {
 
     Mockito.when( fusedClient.requestLocationUpdates( Mockito.any( LocationRequest.class ),
         Mockito.any( LocationCallback.class ), Mockito.any( Looper.class ) ) )
@@ -190,11 +241,12 @@ public class UT_BackgroundLocation {
         return Tasks.forResult( null );
       } );
 
-    List<ZmanimServiceRequests.Request> requests = checkAlarms( true );
+    Naming naming = checkAlarms( true );
 
-    Assert.assertEquals( 1, requests.size() );
-    Assert.assertEquals( "PLACE_ACQUIRED", requests.get( 0 ).action );
-    Assert.assertEquals( 42.66, requests.get( 0 ).location.getLatitude(), 1e-9 );
+    Assert.assertEquals( 1, naming.sent.size() );
+    Assert.assertEquals( "RESOLVE_PLACE", naming.sent.get( 0 ).action );
+    Assert.assertEquals( 42.66, naming.sent.get( 0 ).location.getLatitude(), 1e-9 );
+    Assert.assertTrue( "The work waits for the place to be named", naming.answeredBeforeTheWorkEnded.get() );
     Mockito.verify( fusedClient, Mockito.never() ).getLastLocation();
   }
 

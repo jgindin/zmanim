@@ -9,7 +9,9 @@ import com.gindin.eventBus.EventCacheControl;
 import com.gindin.eventBus.EventHandler;
 
 /**
- * Fired to request that the location be re-acquired, using whatever acquirer has already been configured.
+ * Fired by {@link com.gindin.zmanim.android.location.store.LocationStoreBusBridge} when a location request begins, so
+ *  that the main screen shows that it is determining the location and no screen catches up on an answer to an earlier
+ *  request. Temporary, like the bridge: it goes when the main screen reads the location store itself.
  */
 public class RequestLocationUpdateEvent
   extends Event<RequestLocationUpdateEvent.Handler> {
@@ -23,35 +25,6 @@ public class RequestLocationUpdateEvent
     public Class<RequestLocationUpdateEvent> getAssociatedType() {
       return RequestLocationUpdateEvent.class;
     }
-  }
-
-
-  public enum CachedLocationUsage {
-
-    /**
-     * We prefer to use the cached location ASAP, and then continue to try and determine the actual location.
-     */
-    PREFER,
-
-    /**
-     * Do not use a cached location.
-     */
-    NEVER
-  }
-
-
-  /**
-   * Indicate that if a cached location is available, we should use it immediately, but then continue to obtain
-   *  the user's location, based on their preferences. (Unless, of course the needsActualLocation flag is set, in
-   *  which case that takes precedence.)
-   */
-  public final CachedLocationUsage                          cachedLocationUsage;
-
-
-
-  public RequestLocationUpdateEvent( final CachedLocationUsage cachedLocationUsage ) {
-
-    this.cachedLocationUsage = cachedLocationUsage;
   }
 
 

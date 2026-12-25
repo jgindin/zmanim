@@ -9,8 +9,14 @@ import com.gindin.util.LogUtils;
 import kotlin.Pair;
 import com.gindin.zmanim.android.BuildConfig;
 import com.gindin.zmanim.android.ZmanimActivity;
-import com.gindin.zmanim.android.location.*;
-import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter;
+import com.gindin.zmanim.android.di.AppComponent;
+import com.gindin.zmanim.android.di.AppGraph;
+import com.gindin.zmanim.android.location.CachedLocationUsage;
+import com.gindin.zmanim.android.location.LocationAcquiredEvent;
+import com.gindin.zmanim.android.location.LocationError;
+import com.gindin.zmanim.android.location.LocationRequester;
+import com.gindin.zmanim.android.location.store.LocationAnswer;
+import com.gindin.zmanim.android.location.store.LocationStore;
 import com.gindin.zmanim.android.prefs.PersonalPreferences;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanlib.ZmanCallback;
@@ -26,6 +32,7 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.app.SafeJobIntentService;
 
 import java.util.Calendar;
@@ -54,13 +61,8 @@ public class ZmanimService
     /** Ask the service to schedule the next alarm. May optionally have a boolean extra to force the alarm scheduling. */
     SCHEDULE_ALARM,
 
-    /** A location request has (finally) come through. */
-    LOCATION_ACQUIRED,
-
-    /** An error occurred when trying to get the location. */
-    LOCATION_NOT_ACQUIRED,
-
-    PLACE_ACQUIRED,
+    /** Schedule the alarms from the location the app already has, without looking for it again. */
+    SCHEDULE_FROM_CURRENT_LOCATION,
 
     /** Dummy in case somehow something unexpected is handed into the value() method. */
     NONE;
@@ -89,13 +91,7 @@ public class ZmanimService
   private enum ActionParams {
 
     /** Can be specified with the SCHEDULE_ALARM action to indicate the alarm should be scheduled no matter what. */
-    FORCE_SCHEDULE,
-
-    /** Can be specified with LOCATION_ACQUIRED */
-    LOCATION,
-
-    /** Can be specified with the LOCATION_NOT_ACQUIRED */
-    ERROR
+    FORCE_SCHEDULE
   }
 
 
@@ -105,14 +101,39 @@ public class ZmanimService
 
   private EventBus                                          eventBus = ZMANIM_EVENT_BUS;
 
-  // TODO: Inject this
+  /** Asks for the location in place of the app graph's requester; null for the graph's. */
   @Nullable
-  private ZmanimLocationManager                             locationManager;
+  private final LocationRequester                           givenRequester;
+
+  @Nullable
+  private LocationRequester                                 locationRequester;
+
+  @Nullable
+  private LocationStore                                     locationStore;
+
+  /** The request this service started; the requester is the whole app's, so it stops only this one. */
+  private volatile long                                     ownRequest;
 
   @Nullable
   private LocationAcquiredEvent.Handler                     locationAcquiredHandler;
 
   private ZmanNotificationScheduler                         zmanNotificationScheduler;
+
+
+  /** The service as Android makes it, which takes the location requester from the app's graph. */
+  public ZmanimService() {
+    this( null );
+  }
+
+
+  /**
+   * @param givenRequester asks for the location in place of the app graph's requester, so that a test decides what
+   *  each request's acquirer does.
+   */
+  @VisibleForTesting
+  ZmanimService( @Nullable LocationRequester givenRequester ) {
+    this.givenRequester = givenRequester;
+  }
 
 
   public static void enqueueWork(
@@ -132,54 +153,16 @@ public class ZmanimService
   }
 
 
-  public static void enqueueWork(
-    Context         context,
-    ZmanimLocation  location
-  ) {
-
-    Intent zmanimService = new Intent( context, ZmanimService.class );
-
-    if ( location.isResolved() ) {
-      zmanimService.setAction( Actions.LOCATION_ACQUIRED.name() );
-    }
-    else {
-      zmanimService.setAction( Actions.PLACE_ACQUIRED.name() );
-    }
-
-    zmanimService.putExtra( ActionParams.LOCATION.name(), ZmanLocationUtil.toBundle( location ) );
-
-    enqueueWork( context, ZmanimService.class, JOB_ID, zmanimService );
-  }
-
-
-  public static void enqueueWork(
-    Context                   context,
-    LocationError             error,
-    @Nullable ZmanimLocation  lastKnownLocation
-  ) {
-
-    Intent zmanimService = new Intent( context, ZmanimService.class );
-    zmanimService.setAction( Actions.LOCATION_NOT_ACQUIRED.name() );
-    zmanimService.putExtra( ActionParams.ERROR.name(), error.toBundle() );
-
-    if ( lastKnownLocation != null ) {
-      zmanimService.putExtra( ActionParams.LOCATION.name(), ZmanLocationUtil.toBundle( lastKnownLocation ) );
-    }
-
-    enqueueWork( context, ZmanimService.class, JOB_ID, zmanimService );
-  }
-
-
-
   public void onCreate() {
     super.onCreate();
 
     final Thread.UncaughtExceptionHandler exceptionHandler = Thread.getDefaultUncaughtExceptionHandler();
     Thread.setDefaultUncaughtExceptionHandler( exceptionHandler );
 
-    if ( locationManager == null ) {
-      final SharedPreferences locationManagementPrefs = getSharedPreferences( ZmanimPrefs.LOCATION_MANAGEMENT.name(), Context.MODE_PRIVATE );
-      locationManager = new ZmanimLocationManager( this, eventBus, locationManagementPrefs );
+    if ( locationRequester == null ) {
+      AppComponent graph = AppGraph.from( this );
+      locationRequester = ( givenRequester != null ) ? givenRequester : graph.getLocationRequester();
+      locationStore = graph.getLocationStore();
     }
 
     if ( zmanNotificationScheduler == null ) {
@@ -226,9 +209,9 @@ public class ZmanimService
   public void onDestroy() {
 
     // Might be null if we get stopped before we're fully started...
-    if ( null != locationManager ) {
-      locationManager.onStop();
-      locationManager = null;
+    if ( null != locationRequester ) {
+      locationRequester.cancel( ownRequest );
+      locationRequester = null;
     }
 
     if ( locationAcquiredHandler != null ) {
@@ -246,32 +229,17 @@ public class ZmanimService
 
     boolean force = intent.getBooleanExtra( ZmanimService.ActionParams.FORCE_SCHEDULE.name(), false );
 
-    ZmanimLocation location;
-
     switch ( Actions.value( intent.getAction() ) ) {
       case FIND_LOCATION:
         findCurrentLocation( force );
         break;
 
-      case LOCATION_ACQUIRED:
-        location = ZmanLocationUtil.fromBundle( intent.getBundleExtra( ActionParams.LOCATION.name() ) );
-        eventBus.fire( new LocationAcquiredEvent( location ) );
-        LocationToAddressConverter.enqueueWork( this, location, LocationToAddressConverter.Actions.RESOLVE_LOCATION );
-        break;
-
-      case LOCATION_NOT_ACQUIRED:
-        location = ZmanLocationUtil.fromBundle( intent.getBundleExtra( ActionParams.LOCATION.name() ) );
-        final LocationError locationError = LocationError.fromBundle( intent.getBundleExtra( ActionParams.ERROR.name() ) );
-        eventBus.fire( new LocationAcquiredEvent( locationError, location ) );
-        break;
-
-      case PLACE_ACQUIRED:
-        location = ZmanLocationUtil.fromBundle( intent.getBundleExtra( ActionParams.LOCATION.name() ) );
-        LocationToAddressConverter.enqueueWork( this, location, LocationToAddressConverter.Actions.RESOLVE_PLACE );
-        break;
-
       case SCHEDULE_ALARM:
         findCurrentLocation( force );
+        break;
+
+      case SCHEDULE_FROM_CURRENT_LOCATION:
+        scheduleFromCurrentLocation();
         break;
     }
 
@@ -281,20 +249,36 @@ public class ZmanimService
   private void findCurrentLocation( boolean force ) {
 
     // We have to figure out where we are in order to see when the next alarm is.
-    final RequestLocationUpdateEvent.CachedLocationUsage cachedLocationUsage;
-    if ( force ) {
-      cachedLocationUsage = RequestLocationUpdateEvent.CachedLocationUsage.NEVER;
-    }
-    else {
-      cachedLocationUsage = RequestLocationUpdateEvent.CachedLocationUsage.PREFER;
+    final CachedLocationUsage cachedLocationUsage = force ? CachedLocationUsage.NEVER : CachedLocationUsage.PREFER;
+
+    if ( ( locationRequester == null ) || ( locationStore == null ) ) {
+      return;
     }
 
-    eventBus.fire( new RequestLocationUpdateEvent( cachedLocationUsage ) );
+    long request = locationRequester.request( cachedLocationUsage );
+    ownRequest = request;
 
-    // The work is not done until the location has been handed over: the system may stop the app's process once this
-    //  returns, and, in the background, before a fix arrives.
-    if ( locationManager != null ) {
-      locationManager.awaitAcquisition();
+    // The work is not done until the request has its answer, which the event bus hands to the alarm handler: the
+    //  system may stop the app's process once this returns, and, in the background, before a fix arrives or is named.
+    // The handler runs on the main thread, from the store's bridge to the bus. It runs before this service is
+    //  destroyed only because the bridge's delivery is queued on the main thread before the service's teardown.
+    locationRequester.awaitAcquisition();
+    FirstAnswerWait.block( locationStore, request );
+  }
+
+
+  private void scheduleFromCurrentLocation() {
+
+    if ( locationStore == null ) {
+      return;
+    }
+
+    LocationAnswer answer = locationStore.getState().getValue().getAnswer();
+    if ( answer instanceof LocationAnswer.Found ) {
+      ZmanimLocation location = ( (LocationAnswer.Found)answer ).getLocation();
+      if ( !location.isInvalid ) {
+        scheduleAlarms( location );
+      }
     }
   }
 
@@ -321,6 +305,12 @@ public class ZmanimService
       }
     }
 
+
+    scheduleAlarms( location );
+  }
+
+
+  private void scheduleAlarms( final ZmanimLocation location ) {
 
     Calendar now = Calendar.getInstance();
     now.setTimeZone( location.getTimeZone() );

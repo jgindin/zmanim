@@ -5,9 +5,11 @@
 package com.gindin.zmanim.android.location.resolvers;
 
 import com.gindin.zmanim.android.R;
+import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.location.LocationError;
 import com.gindin.zmanim.android.location.ZmanLocationUtil;
-import com.gindin.zmanim.android.service.ZmanimService;
+import com.gindin.zmanim.android.location.store.LocationAnswer;
+import com.gindin.zmanim.android.location.store.LocationStore;
 import com.gindin.zmanlib.location.ZmanimLocation;
 
 import android.content.Context;
@@ -19,7 +21,8 @@ import androidx.core.app.SafeJobIntentService;
 
 /**
  * Names a location, or finds the place the user typed, through {@link PlaceResolution}'s chain: the cache, the
- *  system geocoder, then the place data bundled with the app.
+ *  system geocoder, then the place data bundled with the app. What it finds, or that it found nothing, is the location
+ *  request's answer in the {@link LocationStore}.
  */
 public class LocationToAddressConverter
   extends SafeJobIntentService {
@@ -27,8 +30,6 @@ public class LocationToAddressConverter
   /** Actions which this service can handle. */
   public enum Actions {
     RESOLVE_PLACE,
-
-    RESOLVE_LOCATION,
 
     /** Dummy in case somehow something unexpected is handed into the value() method. */
     NONE;
@@ -67,6 +68,8 @@ public class LocationToAddressConverter
 
   private PlaceNamer                                        namer;
 
+  private LocationStore                                     store;
+
 
 
   public static void enqueueWork(
@@ -87,6 +90,7 @@ public class LocationToAddressConverter
   public void onCreate() {
     super.onCreate();
 
+    store = AppGraph.from( this ).getLocationStore();
     namePlacesWith( PlaceResolution.create( this ) );
     if ( wipeCacheOnStart ) {
       wipeCacheOnStart = false;
@@ -105,39 +109,21 @@ public class LocationToAddressConverter
   @Override
   protected void onHandleWork( @NonNull Intent intent ) {
 
+    // Work the released app queued under an action this version no longer has (it only ever named locations that
+    //  already had a name) is left alone.
+    if ( Actions.value( intent.getAction() ) != Actions.RESOLVE_PLACE ) {
+      return;
+    }
+
     ZmanimLocation location = ZmanLocationUtil.fromBundle( intent.getBundleExtra( ActionParams.LOCATION.name() ) );
-    ZmanimLocation resolved = null;
-    LocationError notResolved = new LocationError( LocationError.Code.CANNOT_DETERMINE_LOCATION );
+    ZmanimLocation resolved = resolve( location );
 
-    switch ( Actions.value( intent.getAction() ) ) {
-      case RESOLVE_LOCATION:
-        if ( location.isResolved() ) {
-          // Nothing what-so-ever to do!
-          return;
-        }
-        else if ( !location.isInvalid ) {
-          resolved = resolve( location );
-        }
-        break;
-
-      case RESOLVE_PLACE:
-        resolved = resolve( location );
-        notResolved = new LocationError( LocationError.Code.PLACE_NOT_FOUND, location.originalUserName );
-        break;
-
-      default:
-        resolved = null;
-    }
-
-    if ( resolved == null ) {
-      resolved = new ZmanimLocation.Builder().invalidLocation();
-    }
-
-    if ( resolved.isInvalid || !resolved.isResolved() ) {
-      ZmanimService.enqueueWork( this, notResolved, location );
+    if ( ( resolved == null ) || resolved.isInvalid || !resolved.isResolved() ) {
+      LocationError notFound = new LocationError( LocationError.Code.PLACE_NOT_FOUND, location.originalUserName );
+      store.publishFirst( new LocationAnswer.Failed( notFound, location ) );
     }
     else {
-      ZmanimService.enqueueWork( this, resolved );
+      store.publishFirst( new LocationAnswer.Found( resolved ) );
     }
 
   }

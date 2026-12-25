@@ -4,6 +4,7 @@
 
 package com.gindin.zmanim.android.location.acquirers;
 
+import com.gindin.zmanim.android.location.CachedLocationUsage;
 import com.gindin.zmanim.android.location.LocationError;
 import com.gindin.zmanim.android.location.ZmanLocationUtil;
 import com.gindin.zmanlib.location.LocationSource;
@@ -20,11 +21,9 @@ import kotlinx.coroutines.CoroutineScopeKt;
 import kotlinx.coroutines.Dispatchers;
 import kotlinx.coroutines.SupervisorKt;
 
-import static com.gindin.zmanim.android.location.RequestLocationUpdateEvent.CachedLocationUsage;
-
 /**
  * The device's location, from Play services' fused location provider through {@link FusedLocationSource}.
- *  {@link DeviceLocationBridge} hands each answer to the {@code ZmanimService}: a fix to be named, or the
+ *  {@link DeviceLocationBridge} hands each answer to the {@link AcquiredLocationRouter}: a fix to be named, or the
  *  {@link LocationError} code the screens show when there is none.
  */
 public class DynamicLocationAcquirer
@@ -34,24 +33,26 @@ public class DynamicLocationAcquirer
 
 
   public DynamicLocationAcquirer(
-    SharedPreferences     locationManagementPrefs,
-    @NonNull Context      context
+    SharedPreferences       locationManagementPrefs,
+    @NonNull Context        context,
+    AcquiredLocationRouter  router
   ) {
 
-    this( locationManagementPrefs, context, ZmanimLocationSource.create( context ),
+    this( locationManagementPrefs, context, router, ZmanimLocationSource.create( context ),
       CoroutineScopeKt.CoroutineScope( SupervisorKt.SupervisorJob( null ).plus( Dispatchers.getDefault() ) ) );
   }
 
 
   @VisibleForTesting
   DynamicLocationAcquirer(
-    SharedPreferences     locationManagementPrefs,
-    @NonNull Context      context,
-    LocationSource        source,
-    CoroutineScope        scope
+    SharedPreferences       locationManagementPrefs,
+    @NonNull Context        context,
+    AcquiredLocationRouter  router,
+    LocationSource          source,
+    CoroutineScope          scope
   ) {
 
-    super( locationManagementPrefs, context );
+    super( locationManagementPrefs, context, router );
 
     DeviceLocationSink sink = new DeviceLocationSink() {
       @Override

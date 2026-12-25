@@ -9,6 +9,7 @@ import com.gindin.mvp.Presenter;
 import com.gindin.util.EdgeToEdgeUtil;
 import com.gindin.util.LogUtils;
 import com.gindin.zmanim.android.datePicker.HebrewDateChangedEvent;
+import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.display.daily.header.DateDisplayModule;
 import com.gindin.zmanim.android.display.daily.header.EditLocationPrefsEvent;
 import com.gindin.zmanim.android.display.daily.header.LocationDisplayModule;
@@ -949,7 +950,8 @@ public class ZmanimActivity
       ZmanimService.enqueueWork( this, ZmanimService.Actions.FIND_LOCATION, true );
     }
     else {
-      ZmanimService.enqueueWork( this, lastKnownLocation );
+      AppGraph.from( this ).getAcquiredLocationRouter().known( lastKnownLocation );
+      ZmanimService.enqueueWork( this, ZmanimService.Actions.SCHEDULE_FROM_CURRENT_LOCATION, false );
     }
   }
 
