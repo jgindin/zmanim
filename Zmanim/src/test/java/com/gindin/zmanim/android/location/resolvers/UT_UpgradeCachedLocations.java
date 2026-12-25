@@ -4,6 +4,7 @@
 
 package com.gindin.zmanim.android.location.resolvers;
 
+import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.location.LocationHandovers;
 import com.gindin.zmanim.android.upgrade.UpgradeFixtures;
 import com.gindin.zmanlib.location.ZmanimLocation;
@@ -67,7 +68,8 @@ public class UT_UpgradeCachedLocations {
 
   private ZmanimLocation resolved( ZmanimLocation location ) {
 
-    LocationToAddressConverter.enqueueWork( context, location, LocationToAddressConverter.Actions.RESOLVE_PLACE );
+    long current = AppGraph.from( context ).getLocationStore().getState().getValue().getRequest();
+    LocationToAddressConverter.enqueueWork( context, location, LocationToAddressConverter.Actions.RESOLVE_PLACE, current );
     for ( Intent work : LocationHandovers.startingService( LocationHandovers.drainIntents(),
       LocationToAddressConverter.class ) ) {
       converter.onHandleWork( work );

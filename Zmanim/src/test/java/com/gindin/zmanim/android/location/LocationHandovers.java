@@ -35,6 +35,9 @@ public final class LocationHandovers {
   /** The name of {@code LocationToAddressConverter.ActionParams.LOCATION}, which is private. */
   private static final String                               LOCATION = "LOCATION";
 
+  /** The name of {@code LocationToAddressConverter.ActionParams.REQUEST}, which is private. */
+  private static final String                               REQUEST = "REQUEST";
+
 
   /** One location sent to the place namer. */
   public static final class PlaceLookup {
@@ -43,8 +46,13 @@ public final class LocationHandovers {
 
     public final ZmanimLocation                             location;
 
+    /** The request the lookup answers, or null when the work names none. */
+    @Nullable
+    public final Long                                       request;
+
     PlaceLookup( Intent intent ) {
       action = intent.getAction();
+      request = intent.hasExtra( REQUEST ) ? intent.getLongExtra( REQUEST, 0 ) : null;
 
       Bundle locationBundle = intent.getBundleExtra( LOCATION );
       location = ZmanLocationUtil.fromBundle( locationBundle );
