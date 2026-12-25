@@ -4,7 +4,10 @@
 
 package com.gindin.zmanim.android;
 
+import com.gindin.zmanim.android.di.AppGraph;
+import com.gindin.zmanim.android.location.resolvers.PlaceResolution;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
+import com.gindin.zmanlib.notification.NotifiedZmanim;
 
 import android.Manifest;
 import android.content.Context;
@@ -42,8 +45,20 @@ import javax.xml.parsers.DocumentBuilderFactory;
  *  are applied to the live object.
  *<p/>
  *
- * Plain files, such as the location cache, are read from disk each time the app needs them, so they are copied
- *  byte for byte.
+ * Plain files, such as the location cache, are copied byte for byte.
+ *<p/>
+ *
+ * Some of the app's state lives in memory for the whole process, which outlives each test, so {@link #reset()} drops
+ *  it as well as the files:
+ *<ul>
+ *  <li>the location cache, which the app reads once per process; otherwise the next write would put the deleted
+ *    entries back;</li>
+ *  <li>the {@code LocationStore}'s answer and the request waiting for one; otherwise the next test's screen would
+ *    start from the location an earlier test found. Its request count goes on, so that late work carrying an
+ *    earlier test's request number cannot answer or cancel the next test's request;</li>
+ *  <li>the records of zmanim already notified, which {@link NotifiedZmanim#manager} keeps after reading their files;
+ *    otherwise the next test would see an earlier test's notifications as already given, and could save them back.</li>
+ *</ul>
  *<p/>
  *
  * Because {@link #reset()} deletes every preference file and data file the app owns, these helpers refuse to touch a
@@ -162,7 +177,11 @@ final class AppState {
   }
 
 
-  /** Removes every file and preference the app has written. Does nothing on a device that is not safe to wipe. */
+  /**
+   * Removes every file and preference the app has written, and the state the app keeps in memory for the whole
+   *  process (see the class comment), so the next test starts as a freshly started app would. Does nothing on a device
+   *  that is not safe to wipe.
+   */
   static void reset() throws IOException {
 
     if ( !isSafeToWipe() ) {
@@ -183,6 +202,10 @@ final class AppState {
         }
       }
     }
+
+    PlaceResolution.forgetShared();
+    AppGraph.from( context ).getLocationStore().forget();
+    NotifiedZmanim.manager.forget();
   }
 
 
