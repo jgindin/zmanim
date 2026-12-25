@@ -4,6 +4,7 @@
 
 package com.gindin.zmanim.android;
 
+import com.gindin.zmanim.android.location.resolvers.PlaceResolution;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 
 import android.Manifest;
@@ -42,8 +43,9 @@ import javax.xml.parsers.DocumentBuilderFactory;
  *  are applied to the live object.
  *<p/>
  *
- * Plain files, such as the location cache, are read from disk each time the app needs them, so they are copied
- *  byte for byte.
+ * Plain files, such as the location cache, are copied byte for byte. The app reads the location cache once per
+ *  process and keeps it in memory, so {@link #reset()} also drops that in-memory copy; otherwise the next write would
+ *  put the deleted entries back.
  *<p/>
  *
  * Because {@link #reset()} deletes every preference file and data file the app owns, these helpers refuse to touch a
@@ -162,7 +164,11 @@ final class AppState {
   }
 
 
-  /** Removes every file and preference the app has written. Does nothing on a device that is not safe to wipe. */
+  /**
+   * Removes every file and preference the app has written, and the copy of the geocode cache that the app keeps in
+   *  memory for the whole process. Without that, the next test's lookup would store its place next to the entries an
+   *  earlier test loaded, and write them all back to the file. Does nothing on a device that is not safe to wipe.
+   */
   static void reset() throws IOException {
 
     if ( !isSafeToWipe() ) {
@@ -183,6 +189,8 @@ final class AppState {
         }
       }
     }
+
+    PlaceResolution.forgetShared();
   }
 
 
