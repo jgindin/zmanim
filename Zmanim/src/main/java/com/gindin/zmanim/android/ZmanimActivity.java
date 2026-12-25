@@ -15,6 +15,7 @@ import com.gindin.zmanim.android.location.ZmanLocationUtil;
 import com.gindin.zmanim.android.location.acquirers.PlayServicesFusedClient;
 import com.gindin.zmanim.android.main.DaySwipeDetector;
 import com.gindin.zmanim.android.main.ExactAlarmGrantWatcher;
+import com.gindin.zmanim.android.main.FirstRunWelcome;
 import com.gindin.zmanim.android.main.LocationErrorMessage;
 import com.gindin.zmanim.android.main.LocationErrorMessages;
 import com.gindin.zmanim.android.main.LocationFallback;
@@ -81,6 +82,9 @@ public class ZmanimActivity
 
   private static final String                               LOCATION_BUNDLE_KEY = "last known location";
 
+  /** Whether the first-run welcome was up when the screen went away, so that a new screen shows it again. */
+  private static final String                               WELCOME_SHOWING_KEY = "first run welcome showing";
+
   private static final boolean                              NEED_TO_REQUEST_BACKGROUND_LOCATION_PERMISSION = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
 
   /**
@@ -106,6 +110,9 @@ public class ZmanimActivity
 
   /** Switches the location settings away from the device's location when the app cannot use it. */
   private LocationFallback                                  locationFallback;
+
+  /** Greets the user on the first run after a fresh install; the location work waits while it is up. */
+  private FirstRunWelcome                                   firstRunWelcome;
 
   /** Brings the app up to date, on resume, from the location this screen kept. */
   private ResumeLocationRefresh                             resumeLocationRefresh;
@@ -210,7 +217,14 @@ public class ZmanimActivity
 
     personalPrefsManager = new PersonalPrefsManager( this );
 
-    AppUpgrader.handle( this, personalPrefsManager, new ZmanimSelectionPrefsManager( this ) );
+    firstRunWelcome = new FirstRunWelcome( this, this::onWelcomeDismissed );
+    AppUpgrader.handle( this, personalPrefsManager, new ZmanimSelectionPrefsManager( this ), firstRunWelcome::show );
+
+    // The first run recorded the version already, so a screen made again after a rotation or after the process died
+    //  learns from the saved state that the welcome was still waiting for the user.
+    if ( ( savedInstanceState != null ) && savedInstanceState.getBoolean( WELCOME_SHOWING_KEY ) ) {
+      firstRunWelcome.show();
+    }
 
     setContentView( R.layout.main );
     EdgeToEdgeUtil.padForActionBarOverlay( this, findViewById( R.id.main_layout ) );
@@ -279,6 +293,19 @@ public class ZmanimActivity
 
     exactAlarmGrantWatcher.onResume();
 
+    if ( !firstRunWelcome.isShowing() ) {
+      refresh( ( lastKnownLocation == null ) || lastKnownLocation.isInvalid );
+    }
+  }
+
+
+  /** Starts the location work that waited for the welcome, and with it the location and permission questions. */
+  private void onWelcomeDismissed() {
+
+    if ( isFinishing() || isDestroyed() ) {
+      return;
+    }
+
     refresh( ( lastKnownLocation == null ) || lastKnownLocation.isInvalid );
   }
 
@@ -299,6 +326,7 @@ public class ZmanimActivity
   protected void onDestroy() {
 
     determiningLocationDialog.dismiss();
+    firstRunWelcome.dismissWithScreen();
     if ( notificationPermissionDialog != null ) {
       notificationPermissionDialog.dismiss();
     }
@@ -316,6 +344,7 @@ public class ZmanimActivity
 
     final Bundle bundle = ZmanLocationUtil.toBundle( lastKnownLocation );
     outState.putBundle( LOCATION_BUNDLE_KEY, bundle );
+    outState.putBoolean( WELCOME_SHOWING_KEY, firstRunWelcome.isShowing() );
   }
 
 
@@ -391,6 +420,11 @@ public class ZmanimActivity
 
     // Make sure to clean up!
     determiningLocationDialog.dismiss();
+
+    // An answer to a request the screen did not start; dismissing the welcome starts one, and its answer asks.
+    if ( firstRunWelcome.isShowing() ) {
+      return;
+    }
 
     if ( null != error ) {
       handleLocationError( error );
@@ -872,6 +906,9 @@ public class ZmanimActivity
 
     @Override
     public void requestStarted() {
+      if ( firstRunWelcome.isShowing() ) {
+        return;
+      }
       determiningLocationDialog.show();
     }
 

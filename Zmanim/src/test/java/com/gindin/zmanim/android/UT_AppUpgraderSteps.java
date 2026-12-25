@@ -39,6 +39,8 @@ public class UT_AppUpgraderSteps {
 
   private ZmanimActivity                                    activity;
 
+  private int                                               welcomes;
+
 
   @Before
   public void buildTheMainScreen() {
@@ -65,6 +67,24 @@ public class UT_AppUpgraderSteps {
 
     Assert.assertTrue( preferences( ZmanimPrefs.LOCATION_MANAGEMENT ).getBoolean( USE_ELEVATION, false ) );
     Assert.assertFalse( LocationToAddressConverter.wipeCacheOnStart );
+  }
+
+
+  @Test
+  public void aFreshInstallIsWelcomed() {
+
+    installAfresh();
+
+    Assert.assertEquals( 1, welcomes );
+  }
+
+
+  @Test
+  public void anUpgradeIsNotWelcomed() {
+
+    upgradeFrom( 377 );
+
+    Assert.assertEquals( 0, welcomes );
   }
 
 
@@ -203,7 +223,8 @@ public class UT_AppUpgraderSteps {
 
 
   private void handle() {
-    AppUpgrader.handle( activity, new PersonalPrefsManager( activity ), new ZmanimSelectionPrefsManager( activity ) );
+    AppUpgrader.handle( activity, new PersonalPrefsManager( activity ), new ZmanimSelectionPrefsManager( activity ),
+      () -> welcomes++ );
   }
 
 

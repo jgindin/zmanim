@@ -76,7 +76,8 @@ public class UT_UpgradeAppUpgrader {
 
     Assert.assertEquals( 409, preferences( ZmanimPrefs.VERSION ).getInt( "lastKnownCodeVersion", -1 ) );
 
-    AppUpgrader.handle( activity, new PersonalPrefsManager( activity ), new ZmanimSelectionPrefsManager( activity ) );
+    AppUpgrader.handle( activity, new PersonalPrefsManager( activity ), new ZmanimSelectionPrefsManager( activity ),
+      () -> Assert.fail( "an upgrade is not welcomed" ) );
 
     assertPreferencesUnchanged();
     Assert.assertEquals( BuildConfig.VERSION_CODE, preferences( ZmanimPrefs.VERSION ).getInt( "lastKnownCodeVersion", -1 ) );

@@ -11,6 +11,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions;
 import com.gindin.zmanim.android.ExactAlarmPermission;
 import com.gindin.zmanim.android.NotificationPermission;
 import com.gindin.zmanim.android.R;
+import com.gindin.zmanim.android.InstalledApp;
 import com.gindin.zmanim.android.ZmanimActivity;
 import com.gindin.zmanim.android.di.AppComponent;
 import com.gindin.zmanim.android.di.AppGraph;
@@ -100,6 +101,9 @@ public class ZmanimSnapshotTest {
     NotificationPermission.markAsked( ApplicationProvider.<Context>getApplicationContext() );
     ExactAlarmPermission.markAsked( ApplicationProvider.<Context>getApplicationContext() );
     ShadowAlarmManager.setCanScheduleExactAlarms( true );
+
+    // Nor is the first run's welcome part of these screens.
+    InstalledApp.upToDate( ApplicationProvider.<Context>getApplicationContext() );
   }
 
 

@@ -81,6 +81,9 @@ public class UT_ExactAlarmPermission {
   @Before
   public void startWithExactAlarmsDenied() throws Exception {
 
+    // The first run's welcome would hold the location work, and so these questions.
+    InstalledApp.upToDate( ApplicationProvider.getApplicationContext() );
+
     // A fresh install on Android 14 and later, which is what the shadow alarm manager reports by default too.
     ShadowAlarmManager.setCanScheduleExactAlarms( false );
 
