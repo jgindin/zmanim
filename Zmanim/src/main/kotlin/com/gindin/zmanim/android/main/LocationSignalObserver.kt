@@ -16,9 +16,10 @@ import me.tatarka.inject.annotations.Inject
 
 /**
  * Turns the [LocationStore]'s snapshots into [LocationSignals] for one screen: each request's start
- * and its answer, once each, counted from the snapshot the store holds when this is made. So a
- * screen made again, as after a rotation, is not told again of an answer it did not ask for, and an
- * answer that comes while the screen is stopped is told when it starts again.
+ * once, and each new answer to it, counted from the snapshot the store holds when this is made. A
+ * request can have a second answer, as when a resumed screen's kept place is named again. A screen
+ * made again, as after a rotation, is not told again of an answer it did not ask for, and an answer
+ * that comes while the screen is stopped is told when it starts again.
  */
 @Inject
 class LocationSignalObserver(private val store: LocationStore) {
