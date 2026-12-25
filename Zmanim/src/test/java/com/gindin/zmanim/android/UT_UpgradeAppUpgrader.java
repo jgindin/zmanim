@@ -13,6 +13,8 @@ import com.gindin.zmanim.android.upgrade.UpgradedApplication;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import androidx.test.core.app.ApplicationProvider;
+
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Assume;
@@ -49,9 +51,11 @@ public class UT_UpgradeAppUpgrader {
     //  leaves it set. Start from the state of a process that has not upgraded.
     LocationToAddressConverter.wipeCacheOnStart = false;
 
+    // As the released app left them, before the app started: anything the app writes as it starts counts as a change.
+    UpgradedApplication application = ApplicationProvider.getApplicationContext();
     before = new HashMap<>();
     for ( ZmanimPrefs prefs : new ZmanimPrefs[] { ZmanimPrefs.PERSONAL, ZmanimPrefs.ZMANIM_SELECTION, ZmanimPrefs.LOCATION_MANAGEMENT } ) {
-      before.put( prefs.name(), new HashMap<>( preferences( prefs ).getAll() ) );
+      before.put( prefs.name(), application.preferencesBeforeStart( prefs ) );
     }
   }
 
