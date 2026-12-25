@@ -53,7 +53,7 @@ class UT_MainScreenResume {
       .commit()
   }
 
-  // Launching the main activity can leave this flag set; it is process-wide.
+  // The upgrade steps from a version up to 338 leave this process-wide flag set.
   @After
   fun restoreProcessWideState() {
     LocationToAddressConverter.wipeCacheOnStart = false

@@ -45,8 +45,8 @@ public class UT_UpgradeAppUpgrader {
 
     activity = Robolectric.buildActivity( ZmanimActivity.class ).get();
 
-    // The flag is process-wide, so an earlier test in this JVM that ran the upgrade steps over a fresh install (as
-    //  launching the main activity does) leaves it set. Start from the state of a process that has not upgraded.
+    // The flag is process-wide, so an earlier test in this JVM that ran the upgrade steps from a version up to 338
+    //  leaves it set. Start from the state of a process that has not upgraded.
     LocationToAddressConverter.wipeCacheOnStart = false;
 
     before = new HashMap<>();
