@@ -25,7 +25,7 @@ import java.util.function.Consumer;
 /**
  * Draws a day's zmanim, and lets the user choose another zman of a kind by tapping its row.
  */
-public class ZmanimViewImpl {
+public class ZmanimView {
 
   private final ListView                                    listView;
 
@@ -39,7 +39,7 @@ public class ZmanimViewImpl {
   private ZmanimLocation                                    shownLocation;
 
 
-  public ZmanimViewImpl(
+  public ZmanimView(
     FragmentActivity      owner,
     final Consumer<Zman>  onZmanChosen,
     final ZmanimSelector  zmanimSelector
@@ -203,4 +203,4 @@ public class ZmanimViewImpl {
     }
   }
 
-} // End of ZmanimViewImpl class
+} // End of ZmanimView class

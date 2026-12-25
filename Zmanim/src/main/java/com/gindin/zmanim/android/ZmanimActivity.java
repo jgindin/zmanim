@@ -7,9 +7,9 @@ package com.gindin.zmanim.android;
 import com.gindin.util.EdgeToEdgeUtil;
 import com.gindin.util.LogUtils;
 import com.gindin.zmanim.android.di.AppGraph;
-import com.gindin.zmanim.android.display.daily.header.DateViewImpl;
-import com.gindin.zmanim.android.display.daily.header.LocationViewImpl;
-import com.gindin.zmanim.android.display.daily.main.ZmanimViewImpl;
+import com.gindin.zmanim.android.display.daily.header.DateView;
+import com.gindin.zmanim.android.display.daily.header.LocationView;
+import com.gindin.zmanim.android.display.daily.main.ZmanimView;
 import com.gindin.zmanim.android.feedback.FeedbackFragment;
 import com.gindin.zmanim.android.location.LocationError;
 import com.gindin.zmanim.android.location.ZmanLocationUtil;
@@ -94,11 +94,11 @@ public class ZmanimActivity
   /** The main screen's state, and the user's actions on it. */
   private MainScreenViewModel                               viewModel;
 
-  private DateViewImpl                                      dateView;
+  private DateView                                          dateView;
 
-  private LocationViewImpl                                  locationView;
+  private LocationView                                      locationView;
 
-  private ZmanimViewImpl                                    zmanimView;
+  private ZmanimView                                        zmanimView;
 
   /** We want to detect swiping. */
   private GestureDetector                                   gestureDetector;
@@ -215,9 +215,9 @@ public class ZmanimActivity
     ZmanFormatter zmanFormatter = new ZmanFormatter( () ->
       personalPrefsManager.getBoolean( PersonalPreferences.Prefs.SHOW_SECONDS.name(), false ) );
 
-    dateView = new DateViewImpl( viewModel::selectDate, this );
-    locationView = new LocationViewImpl( this::editLocationPrefs, this );
-    zmanimView = new ZmanimViewImpl( this, viewModel::chooseZman, new ZmanimSelector( this, zmanFormatter ) );
+    dateView = new DateView( viewModel::selectDate, this );
+    locationView = new LocationView( this::editLocationPrefs, this );
+    zmanimView = new ZmanimView( this, viewModel::chooseZman, new ZmanimSelector( this, zmanFormatter ) );
 
     setupViewListeners();
 
