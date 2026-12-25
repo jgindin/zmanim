@@ -1,8 +1,8 @@
 # Phase 4a: Zmanim — Modern Architecture, Compose UI, Widget, Telemetry and Play Experience
 
 **Date:** 2026-12-24
-**Status:** Approved by the maintainer on 2026-12-24. Decisions D1 to D15 were made with the maintainer on
-2026-12-23 and 2026-12-24 (Section 13). Where the text says "proposed", it is the author's call,
+**Status:** Approved by the maintainer on 2026-12-24. Decisions D1 to D16 were made with the maintainer from
+2026-12-23 to 2026-12-25 (Section 13). Where the text says "proposed", it is the author's call,
 with the reason given; the maintainer can overturn any of them. Parts marked **TBD** are left open
 on purpose, to be designed when their turn comes (D1).
 **Scope:** `:Zmanim`, `:ZmanUtils` (the event bus and MVP types are deleted from it), a new
@@ -40,7 +40,7 @@ pass.
 | Event bus | `com.gindin.eventBus.EventBus` in `:ZmanUtils` (Kotlin port from Phase 1). One static instance, `ZmanimService.ZMANIM_EVENT_BUS`, shared by the service and the activity, which works only because they share a process. It carries four events: `LocationAcquiredEvent` (cached, so a late subscriber gets the last one with "catch-up"), `RequestLocationUpdateEvent` (starts an acquisition; the activity also shows the "determining location" dialog on it), `HebrewDateChangedEvent`, and `EditLocationPrefsEvent`. | The cached-event-with-catch-up behavior is exactly a `StateFlow`'s. The bus holds back every other event while one is dispatched, which is why `ZmanimLocationManager.awaitAcquisition()` is called after the request, not in its handler. |
 | Location path | The acquirers (`DynamicLocationAcquirer` through `DeviceLocationBridge`, `StaticLocationAcquirer`, `LatitudeLongitudeLocationAcquirer`), `ZmanimLocationAcquiredService` (a legacy Play-services broadcast) and `LocationToAddressConverter` (place naming, a `JobIntentService`) all report by enqueuing work on `ZmanimService` with the location in a `Bundle`. The service fires `LocationAcquiredEvent` on the bus. A raw fix is fired first and the named place again after the converter runs. | Every hop is an intent plus a `Bundle` round trip inside one process. A store the acquirers write to directly removes the hops. |
 | Alarm path | `ZmanimReceiver` and `ExactAlarmPermission` enqueue `SCHEDULE_ALARM`; the main screen's refresh enqueues `FIND_LOCATION`, which does the same work. The service builds its own `ZmanimLocationManager` in `onCreate` (and cancels its acquisition in `onDestroy`), fires a request, and blocks in `awaitAcquisition()`. Each service instance also installs a one-shot `LocationAcquiredHandler` in `onCreate`, which runs `ZmanNotificationScheduler` with the **first** location the bus carries while that instance lives, whatever work brought it (an alarm tick, the user's refresh, an acquirer's report, a named place), then unsubscribes. A new request cancels any acquisition still running. | In practice every acquisition ends with one rescheduling of the alerts, on its first answer. The alarm path needs "the next location answer, then done", and must keep the service alive until it has it. |
-| Services | `ZmanimService` and `LocationToAddressConverter` are `JobIntentService`s, through a local `SafeJobIntentService` copy. `JobIntentService` is deprecated. | Listed as separate work (Section 5.1); this phase keeps them, with a smaller role. |
+| Services | `ZmanimService` and `LocationToAddressConverter` are `JobIntentService`s, through a local `SafeJobIntentService` copy. `JobIntentService` is deprecated. | Moved to WorkManager before the widget (8.1, D16). |
 | MVP | Three presenter/view/module triples on the main screen: date header (`DatePresenterImpl`), location header (`LocationPresenterImpl`), zman list (`ZmanimPresenterImpl`, which formats times on an `AsyncTask`; `AsyncTask` is also used by `PrefsBasedZmanCallback` on the alarm path, `CalculatingZmanRowHolder` and `LocationProviderPreferences`). Base types in `:ZmanUtils` (`Presenter`, `View`, `MvpModule`, `AbstractPresenter`) and `:Zmanim` (`AbstractMvpModule`, `AbstractView`). | Replaced by ViewModels publishing screen state. |
 | Main screen | `ZmanimActivity`, 1,040 lines of Java: the three MVP parts, swipe for the next or previous day, the overflow menu (refresh, location settings, personal settings, feedback, privacy, about, help), the permission sequence (location, then notifications, then exact alarms), the "determining location" dialog, Play-services error resolution, and the approximate-location warning. | The largest single conversion. |
 | Other screens | `LocationProviderPreferences` (a `PreferenceActivity`, with `LongitudeLatitudePreference`), `PersonalPreferences` (Xpece `XpPreferenceFragment`), the zman-choice dialog (`ZmanimSelector`), `FeedbackFragment` (a `DialogFragment`), the secular date picker (a platform `DatePickerDialog` in `DateViewImpl`), and the about, help and privacy HTML. No Hebrew date picker exists. | All move to Compose in 4a.4. |
@@ -76,6 +76,8 @@ pass.
 - The next zman with a minute countdown and its time, plus candle lighting on any day with candles
   (D6, D7), with an option to show seconds, off by default (D13).
 - The "what's next" calculation shared with the main screen through `:core-ui`.
+- First, the background services move off the deprecated `JobIntentService` onto WorkManager
+  (D16).
 
 **4a.2, 4a.3, 4a.5 — TBD in detail** (Sections 10 and 11): telemetry with an opt-out and the privacy
 and Data Safety updates before it ships; Play in-app updates and reviews; an accessibility audit
@@ -116,14 +118,12 @@ and a high-contrast option.
    beyond the AGP upgrade.
 3. **4a.1**, in small PRs (Section 6).
 4. **4a.4**, screen by screen, main screen first (Section 7).
-5. **4a.6**, the widget (Section 8).
+5. **4a.6**, the widget (Section 8), after moving the background services onto WorkManager
+   (8.1, D16), since Glance brings WorkManager into the app anyway.
 6. **4a.2**, **4a.3**, **4a.5** (Sections 10, 11), each designed in more detail when it starts.
 
 ### 5.1 Listed, not part of this phase
 
-- Moving `ZmanimService` and `LocationToAddressConverter` off the deprecated `JobIntentService`
-  (to WorkManager or a coroutine-based service). After 4a.1 their role is small; the move is its own
-  change.
 - The Play Console location declaration due 2027-01-27 (Phase 2, D7) is unaffected by this phase
   and is not waiting on it.
 
@@ -248,14 +248,14 @@ cases before the bus goes (6.6).
 
 The other `AsyncTask`s (`PrefsBasedZmanCallback` on the alarm path, `CalculatingZmanRowHolder`,
 `LocationProviderPreferences`) stay in 4a.1; each goes with its screen's rewrite in 4a.4, and the
-alarm path's with the `JobIntentService` move (5.1).
+alarm path's with the move onto WorkManager (8.1).
 The service still blocks until the answer is in, so the system does not stop the process while
 the device looks for a fix. The `LOCATION_ACQUIRED`, `LOCATION_NOT_ACQUIRED` and `PLACE_ACQUIRED`
 actions exist only to carry a location to the bus; they go away. `PLACE_ACQUIRED`'s work (start
 naming a typed place) moves to the location manager. **Proposed:** keep the `Actions` enum's
-remaining names (`FIND_LOCATION`, `SCHEDULE_ALARM`) as they are, since pending intents from the
-released app may still carry them after an upgrade, and keep `Actions.value()` tolerating unknown
-names.
+remaining names (`FIND_LOCATION`, `SCHEDULE_ALARM`) as they are while the service exists (until
+8.1 replaces it), since work the released app left queued may still carry them after an
+upgrade, and keep `Actions.value()` tolerating unknown names.
 
 ### 6.5 ViewModels in place of presenters
 
@@ -501,6 +501,71 @@ How it stays current:
 
 **TBD:** sizes and layouts, a lock-screen variant, and whether tapping it opens the app on today.
 
+### 8.1 Before the widget: the background services on WorkManager (D16)
+
+`ZmanimService` and `LocationToAddressConverter` are `JobIntentService`s, through the local
+`SafeJobIntentService` and `SafeJobServiceEngineImpl` copies that work around its crashes.
+`JobIntentService` is deprecated. They move to WorkManager in their own task, after 4a.4 and before
+the widget: Glance runs its updates on WorkManager, so the app takes the dependency then anyway,
+and the widget's own work is then built on the same setup.
+
+What moves:
+
+- **`ZmanimService`'s three kinds of work:** `FIND_LOCATION` and `SCHEDULE_ALARM` (acquire a
+  location, wait for the store's first answer, then schedule alerts, 6.4) and
+  `SCHEDULE_FROM_CURRENT_LOCATION` (schedule alerts from the answer a resumed screen already has).
+  Today `ZmanimReceiver`, `ExactAlarmPermission`, `ServiceLocationRefresher` and
+  `ServiceCurrentAnswerAlerts` enqueue it; they enqueue the worker instead.
+- **`LocationToAddressConverter`'s naming of a fix,** which `AcquiredLocationRouter` enqueues
+  today. The fix travels in a `Bundle`, which WorkManager's `Data` cannot hold, so the worker gets
+  plain values or the naming becomes a step of the acquisition's own work (TBD below).
+- **The alarm path's `AsyncTask`** in `PrefsBasedZmanCallback`, in the same task.
+
+How:
+
+- **Workers built by the graph.** Each becomes a `CoroutineWorker` with its collaborators in its
+  constructor, made by a `WorkerFactory` that the graph provides. The factory returns null for a
+  class it does not know, so WorkManager still makes Glance's own worker. `ZmanimApplication`
+  implements `Configuration.Provider` and hands WorkManager that factory, and the manifest removes
+  WorkManager's `androidx.startup` initializer. The services' `AppGraph.from()` calls go away with
+  them. WorkManager stores worker class names in its database, so they go in `r8-kept-names.txt`
+  (Section 14).
+- **One at a time, as now.** A `JobIntentService` runs its own queue one item at a time; WorkManager
+  runs requests side by side unless told otherwise. The alert work stays serial, as unique work
+  that appends (`APPEND_OR_REPLACE`), so a periodic check, a refresh and a resumed screen's
+  scheduling never run `ZmanNotificationScheduler` and the notified-zmanim records at the same time.
+  Naming must not sit in that same chain: the acquisition waits for the named place, and a naming
+  worker queued behind it would hold the wait until its 60-second timeout.
+- **Same behavior.** The alarm path still waits for the store's first answer before it schedules,
+  with the same "cached is fine" versus "force" choice, and the rules for when alerts are
+  rescheduled (6.4) do not change. `ZmanimService.onDestroy` cancels the service's own request;
+  the worker does the same when WorkManager stops it, so the blocking wait has to become a
+  suspending one that answers to cancellation.
+- **Tests.** The scenarios and assertions of the notification pipeline and alarm-path tests stay;
+  their harness moves from driving the service (`NotificationTestBase`, `ServiceWithRequester`,
+  `UT_ZmanimService`, `UT_ServiceCancelsOnlyItsOwnRequest`, `UT_ScheduleFromCurrentLocation`) and
+  the `AsyncTask` (`UT_NotificationDisplay`) to driving the workers, and each moved test is
+  mutation-checked. Among them: `UT_LocationToAddressConverter`, `UT_ServiceLocationRefresher` and
+  `UT_ServiceCurrentAnswerAlerts` move with the work they check, and `UT_AlertScheduling`, the
+  wait's own test, keeps its scenarios with its calls moved to the suspending wait.
+- **What stays for the released app.** `ZmanimReceiver` and its intent actions stay, so the
+  alarms and broadcasts the released app set up still arrive. No pending intent targets
+  `ZmanimService` itself; its `Actions` names travel only in work already queued, and on Android 8
+  and later work queued under the old job ids (5170 and 606) is dropped when its service is gone.
+  The next periodic check, boot or screen visit does the work again. The task confirms this on an
+  emulator by upgrading over the released build with work pending.
+
+**TBD, settled when the task is expanded:**
+
+- How work runs promptly. The user's refresh and a typed place should not wait, and neither should
+  the checks after boot or a clock or time-zone change. WorkManager may defer ordinary work.
+  Expedited work is the obvious fit: on Android 12 and later it is a job with a quota, so it needs
+  an out-of-quota policy, and below Android 12 WorkManager runs it as a foreground service with a
+  notification. The alternative for screen-started work is a coroutine scoped to the app while the
+  screen is visible, with WorkManager only for work started in the background.
+- Whether naming a fix stays a worker of its own (outside the alert chain) or becomes a step inside
+  the acquisition's work.
+
 ## 9. Approaches considered for 4a.1
 
 | | Approach | Trade-off |
@@ -546,7 +611,7 @@ Not built in this phase; the design must not make them hard:
   midnight. `:core-ui`'s day progress (7.4) gives the position.
 - Chanukah candle lighting on the widget; a Hebrew date picker.
 
-## 13. Decisions (answered by the maintainer, 2026-12-23 and 2026-12-24)
+## 13. Decisions (answered by the maintainer, 2026-12-23 to 2026-12-25)
 
 | | Decision | Effect on the design |
 |---|---|---|
@@ -565,6 +630,7 @@ Not built in this phase; the design must not make them hard:
 | D13 | The widget can show seconds, off by default; set per widget. Android versions below 12 need not get the reconfigure path. | Section 8: a per-widget configuration screen, the system chronometer when on. |
 | D14 | Each PR is small enough for the maintainer to review, but not so small that code arrives without context. | Section 5.3; 6.5.1 and 6.8 group work by it. |
 | D15 | Always use stock Compose (Material 3, Glance) components; never invent look-alikes. | Section 7.1.1: a component table, with the few exceptions listed and anything else raised first. |
+| D16 | Move the background services off the deprecated `JobIntentService` in this phase, before the widget. | Section 8.1: `ZmanimService`'s and `LocationToAddressConverter`'s work moves to WorkManager, in workers built by the graph; the `SafeJobIntentService` copies and the alarm path's `AsyncTask` go. |
 
 ## 14. Constraints
 
@@ -589,6 +655,9 @@ Not built in this phase; the design must not make them hard:
   on-device tests pass on API 24 and 36 and against `releaseCheck`.
 - **4a.4:** every screen in Compose and Kotlin, built from the stock components in 7.1.1 (D15); new goldens in light and dark; passed/next marking
   tested at pinned times; upgrade tests and on-device tests pass; a Baseline Profile is committed.
+- **8.1:** no `JobIntentService`, `SafeJobIntentService` or `SafeJobServiceEngineImpl` remains;
+  the pipeline and alarm-path scenarios pass on the workers; an upgrade over the released build
+  with work pending is checked on an emulator.
 - **4a.6:** the widget shows the right next zman and candle lighting at pinned times in tests, and
   the minute tick and the seconds display work on an emulator with and without exact-alarm access.
 - **4a.2, 4a.3, 4a.5:** defined when designed.
@@ -598,8 +667,9 @@ Not built in this phase; the design must not make them hard:
 | Risk | Mitigation |
 |---|---|
 | kotlin-inject does not work with KSP2, Kotlin 2.5 and AGP's built-in Kotlin, or with Java callers. | The spike decides first, against stated pass/fail criteria (6.1); Koin is the pre-agreed fallback (D8). |
-| The alarm path loses its "keep alive until the location is in" guarantee, and alerts stop. | 6.4 keeps the blocking wait; the notification pipeline tests cover it; a new test covers the wait itself. |
-| Pending intents from the released app carry action names that no longer exist. | Keep `FIND_LOCATION` and `SCHEDULE_ALARM`, and `Actions.value()`'s tolerance of unknown names (6.4). |
+| The alarm path loses its "keep alive until the location is in" guarantee, and alerts stop. | 6.4 keeps the blocking wait, and 8.1 makes it a suspending wait in the worker; the notification pipeline tests cover it; a new test covers the wait itself. |
+| Work the released app left queued carries action names that no longer exist. | Keep `FIND_LOCATION` and `SCHEDULE_ALARM`, and `Actions.value()`'s tolerance of unknown names (6.4). |
+| A job the released app left queued under the old `JobIntentService` ids is lost on upgrade. | The next periodic check, boot or screen visit redoes it; the 8.1 task checks an upgrade with a job pending (8.1). |
 | The widget's minute tick costs more than expected, or Android throttles it. | Measured in the spike; the coarser fallback (Section 8) is the design without exact alarms anyway. |
 | The light theme surprises long-time users of a dark-only app. | The System/Light/Dark setting; mention it in the release notes. |
 | The AGP upgrade breaks something in Zehut Yosef, which another session owns. | Both apps' gates and on-device tests run on the upgrade PR; the other session is told before it merges. |
