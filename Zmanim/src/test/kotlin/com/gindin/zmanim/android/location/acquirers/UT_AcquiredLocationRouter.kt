@@ -116,4 +116,40 @@ class UT_AcquiredLocationRouter {
 
     assertEquals(LocationAnswer.Failed(error, fix), store.state.value.answer)
   }
+
+  /**
+   * Quick resumes send one lookup for a kept place, not one each, while it waits for its answer.
+   */
+  @Test
+  fun aLocationStillToBeNamedIsNotSentAgainWhileItsLookupHasNoAnswer() {
+    val typed = typedPlaceNotFound()
+
+    router.known(typed)
+    router.known(typed)
+
+    assertEquals(1, LocationHandovers.drainPlaceLookups().size)
+  }
+
+  @Test
+  fun aLocationStillToBeNamedIsSentAgainOnceItsLookupHasAnswered() {
+    val typed = typedPlaceNotFound()
+    router.known(typed)
+    store.publishFirst(LocationAnswer.Failed(notFound(), typed))
+
+    router.known(typed)
+
+    assertEquals(2, LocationHandovers.drainPlaceLookups().size)
+  }
+
+  // A typed place the place namer did not find: the current request's answer, and what the screen
+  //  keeps.
+  private fun typedPlaceNotFound(): ZmanimLocation {
+    val typed =
+      ZmanimLocation.Builder().locationName("Nowhereville").userName("Nowhereville").build()
+    store.beginRequest()
+    store.publishFirst(LocationAnswer.Failed(notFound(), typed))
+    return typed
+  }
+
+  private fun notFound() = LocationError(LocationError.Code.PLACE_NOT_FOUND, "Nowhereville")
 }
