@@ -9,24 +9,37 @@ import androidx.test.core.app.ApplicationProvider
 import com.gindin.zmanim.android.R
 import com.gindin.zmanim.android.location.LocationError
 import com.gindin.zmanlib.location.ZmanimLocation
-import java.text.DateFormat
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
-import java.util.Date
+import java.util.Locale
 import java.util.TimeZone
+import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
+// The messages and the time in them are the app's in US English.
+@Config(sdk = [33], qualifiers = "en-rUS")
 class UT_LocationErrorMessages {
 
   private val context: Context = ApplicationProvider.getApplicationContext()
+
+  private val localeBefore = Locale.getDefault()
+
+  @Before
+  fun formatTimesForTheUs() {
+    Locale.setDefault(Locale.US)
+  }
+
+  @After
+  fun restoreTheLocale() {
+    Locale.setDefault(localeBefore)
+  }
 
   // Fourteen hours ahead of UTC, so that the fix below falls on the next day there and nowhere
   // the tests are likely to run.
@@ -54,13 +67,10 @@ class UT_LocationErrorMessages {
     val message =
       messages.messageFor(LocationError(LocationError.Code.CANNOT_DETERMINE_LOCATION), lastKnown)
 
-    val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-    format.timeZone = TimeZone.getTimeZone(zone)
-    val lastTime = format.format(Date(fixTime))
-    assertTrue(lastTime, lastTime.startsWith("Mar 5, 2026"))
     assertEquals(
       LocationErrorMessage(
-        context.getString(R.string.cannot_update_location, lastTime),
+        "Unable to update your current location. Using last known location. " +
+          "(Mar 5, 2026, 1:30${NNBSP}PM)",
         ErrorAction.DISMISS,
       ),
       message,
@@ -78,11 +88,11 @@ class UT_LocationErrorMessages {
     current = ZoneId.of("Pacific/Honolulu")
     val message = messages.messageFor(error, lastKnown)
 
-    val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-    format.timeZone = TimeZone.getTimeZone(current)
-    val lastTime = format.format(Date(fixTime))
-    assertTrue(lastTime, lastTime.startsWith("Mar 4, 2026"))
-    assertEquals(context.getString(R.string.cannot_update_location, lastTime), message.text)
+    assertEquals(
+      "Unable to update your current location. Using last known location. " +
+        "(Mar 4, 2026, 1:30${NNBSP}PM)",
+      message.text,
+    )
   }
 
   @Test
@@ -176,5 +186,10 @@ class UT_LocationErrorMessages {
         messages.messageFor(LocationError(LocationError.Code.PLACE_NOT_FOUND, typed), null),
       )
     }
+  }
+
+  private companion object {
+    // The narrow no-break space the JDK's US time format puts before AM and PM.
+    const val NNBSP = "\u202F"
   }
 }
