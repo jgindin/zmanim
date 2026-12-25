@@ -2,11 +2,10 @@
  * Copyright (c) 2026. Jay R. Gindin
  */
 
-package com.gindin.zmanim.android.main
+package com.gindin.zmanim.android.prefs
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.gindin.zmanim.android.prefs.ZmanimPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test

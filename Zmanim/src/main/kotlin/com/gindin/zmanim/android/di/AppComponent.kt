@@ -15,8 +15,6 @@ import com.gindin.zmanim.android.location.acquirers.AppLocationAcquirers
 import com.gindin.zmanim.android.location.store.LocationStore
 import com.gindin.zmanim.android.main.CalculationDispatcher
 import com.gindin.zmanim.android.main.CurrentAnswerAlerts
-import com.gindin.zmanim.android.main.ElevationSettingApplier
-import com.gindin.zmanim.android.main.ElevationSwitch
 import com.gindin.zmanim.android.main.ExactAlarmAccess
 import com.gindin.zmanim.android.main.ExactAlarmQuestion
 import com.gindin.zmanim.android.main.ItemSettingsChanges
@@ -33,6 +31,8 @@ import com.gindin.zmanim.android.main.ServiceLocationRefresher
 import com.gindin.zmanim.android.main.SharedPrefsItemSettingsChanges
 import com.gindin.zmanim.android.main.SharedPrefsZmanChoiceSaver
 import com.gindin.zmanim.android.main.ZmanChoiceSaver
+import com.gindin.zmanim.android.prefs.ElevationSettingApplier
+import com.gindin.zmanim.android.prefs.ElevationSwitch
 import com.gindin.zmanim.android.prefs.ZmanimPrefs
 import com.gindin.zmanim.android.service.AlertScheduling
 import com.gindin.zmanlib.location.ZmanimLocation

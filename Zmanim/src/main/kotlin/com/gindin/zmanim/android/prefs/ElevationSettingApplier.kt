@@ -2,12 +2,11 @@
  * Copyright (c) 2026. Jay R. Gindin
  */
 
-package com.gindin.zmanim.android.main
+package com.gindin.zmanim.android.prefs
 
 import android.content.SharedPreferences
 import com.gindin.zmanim.android.di.AppScope
 import com.gindin.zmanim.android.di.LocationManagementPrefs
-import com.gindin.zmanim.android.prefs.LocationProviders
 import me.tatarka.inject.annotations.Inject
 
 /** Turns elevation on or off in the zmanim calculations (`ZmanimFactory.useElevation`). */
