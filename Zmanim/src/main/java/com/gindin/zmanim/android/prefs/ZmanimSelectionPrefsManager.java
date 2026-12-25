@@ -55,7 +55,7 @@ public class ZmanimSelectionPrefsManager
 
     // Versions from before the app recorded its version code leave none, as a fresh install does. On a fresh install
     //  the old preferences are empty, so this copies nothing.
-    if ( -1 == lastKnownCodeVersion ) {
+    if ( PreviousVersion.NOT_INSTALLED_BEFORE == lastKnownCodeVersion ) {
 
       // We used to store the zmanim selection under the shared prefs key "ZmanimSelection", but now we have an enum
       //  and it's the com.gindin.zmanim.android.prefs.ZmanimPrefs.ZMANIM_SELECTION.
