@@ -4,6 +4,7 @@
 
 package com.gindin.prayerengine.rules
 
+import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Service
 import com.gindin.zmanlib.calendar.HebrewCalendar
@@ -18,10 +19,18 @@ private const val PESACH_DAY = 15
 private const val SHMINI_ATZERET_DAY = 22
 private const val DEC_END_OF_SUMMER = 4
 private const val DEC_END_OF_SUMMER_BEFORE_LEAP_YEAR = 5
+private const val FIRST_OMER_DAY = 16
+private const val LAST_OMER_DAY = 5
 
-/** Answers the day rules for [date] and [service] from `:ZmanLib`'s Hebrew calendar. */
-public class ZmanLibRules(private val date: HebrewDate, private val service: Service) :
-  RuleEvaluator {
+/**
+ * Answers the day rules for [date] and [service] from `:ZmanLib`'s Hebrew calendar, for the
+ * reader's [custom] where a rule depends on it.
+ */
+public class ZmanLibRules(
+  private val date: HebrewDate,
+  private val service: Service,
+  private val custom: Custom,
+) : RuleEvaluator {
   private val details = date.getDetails()
 
   override fun holds(rule: Rule): Boolean =
@@ -35,6 +44,21 @@ public class ZmanLibRules(private val date: HebrewDate, private val service: Ser
       Rule.PURIM -> details.isPurim()
       Rule.PUBLIC_FAST -> details.isTaanit()
       Rule.EREV_SHABBAT -> date.dayOfWeek == Calendar.FRIDAY
+      Rule.BAREKHI_NAFSHI -> barekhiNafshi()
+      Rule.OMER -> omer()
+    }
+
+  // The second night of a two-day Rosh Chodesh is the one whose day before is Rosh Chodesh too.
+  private fun barekhiNafshi(): Boolean =
+    details.isRoshChodesh() &&
+      (custom == Custom.RHODESLI || !date.yesterday().getDetails().isRoshChodesh())
+
+  private fun omer(): Boolean =
+    when (date.hebrewMonth) {
+      HebrewMonth.NISSAN -> date.hebrewDayOfMonth >= FIRST_OMER_DAY
+      HebrewMonth.IYAR -> true
+      HebrewMonth.SIVAN -> date.hebrewDayOfMonth <= LAST_OMER_DAY
+      else -> false
     }
 
   // Barekhenu runs from 16 Nissan through 4 December (5 December when the next civil year is a leap
