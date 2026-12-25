@@ -16,19 +16,21 @@
 -keep,allowobfuscation class androidx.recyclerview.widget.RecyclerView$Adapter { *; }
 
 # The app's own code the tests call into to seed state and to drive the real code paths (NotifiedZmanimRestoreTest,
-#  ZmanimTypeByNameTest, LocationErrorStatusTest, AppState). R8 inlines or removes these entry points in the app,
-#  where nothing else calls them the same way. They keep their names as well: R8 does not record every renamed
-#  static Kotlin @JvmStatic method in the mapping that AGP applies to the test APK.
+#  ZmanimTypeByNameTest, LocationErrorStatusTest, AppState, AppStateResetTest). R8 inlines or removes these entry
+#  points in the app, where nothing else calls them the same way. They keep their names as well: R8 does not record
+#  every renamed static Kotlin @JvmStatic method in the mapping that AGP applies to the test APK.
 -keep enum com.gindin.zmanim.android.prefs.ZmanimPrefs { *; }
 -keep enum com.gindin.zmanim.android.prefs.PersonalPreferences$Prefs { *; }
 -keepclassmembers class com.gindin.zmanlib.notification.NotifiedZmanim {
   public static ** manager;
   public boolean contains(com.gindin.zmanlib.zman.Zmanim$Type);
+  public void notified(com.gindin.zmanlib.zman.Zmanim$Type);
 }
 -keep class com.gindin.zmanlib.notification.NotifiedZmanim$Manager {
   public <init>();
   public void init(java.io.File);
   public ** get(java.util.Calendar);
+  public void forget();
 }
 -keep class com.gindin.zmanim.android.service.PrefsBasedZmanCallback {
   public <init>(android.content.Context);
@@ -49,6 +51,16 @@
 -keep class com.gindin.zmanlib.zman.Zman { public *** getTime(); }
 -keep class com.gindin.zmanlib.location.ZmanimLocation$Builder { public <init>(); public *; }
 -keep class com.gindin.zmanim.android.location.resolvers.PlaceResolution { public static void forgetShared(); }
+-keep class com.gindin.zmanim.android.di.AppGraph { public static *** from(android.content.Context); }
+-keep class com.gindin.zmanim.android.di.AppComponent { public abstract *** getLocationStore(); }
+-keep class com.gindin.zmanim.android.location.store.LocationStore {
+  public long beginRequest();
+  public boolean publishKnown(com.gindin.zmanim.android.location.store.LocationAnswer);
+  public void forget();
+}
+-keep class com.gindin.zmanim.android.location.store.LocationAnswer$Found {
+  public <init>(com.gindin.zmanlib.location.ZmanimLocation);
+}
 -keep class com.gindin.zmanim.android.location.LocationError { public *; }
 -keep enum com.gindin.zmanim.android.location.LocationError$Code { *; }
 -keep class com.google.android.gms.common.api.Status {

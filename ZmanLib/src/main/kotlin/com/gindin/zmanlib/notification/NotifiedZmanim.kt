@@ -9,6 +9,7 @@ import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import java.io.Serializable
 import java.util.Calendar
+import org.jetbrains.annotations.VisibleForTesting
 
 /** Name of the file created to store the notified zmanim. */
 private const val NOTIFIED_ZMANIM_FILE_EXTENSION = "notifiedZmanim"
@@ -90,6 +91,17 @@ public class NotifiedZmanim : Serializable {
       } catch (e: Exception) {
         // Urgh. Can't save... We're going to lose our state...
       }
+    }
+
+    /**
+     * Forgets every record held in memory, as a newly started process has none. [init] adds the
+     * records it reads to the ones already held, so deleting the files alone leaves their records
+     * here: the on-device tests, which wipe the app's data between tests in one process, call this
+     * to keep one test's records out of the next.
+     */
+    @VisibleForTesting
+    public fun forget() {
+      synchronized(notified) { notified.clear() }
     }
 
     private fun restore(storedData: File) {
