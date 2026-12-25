@@ -27,7 +27,7 @@ import java.util.function.Consumer;
  * Draws the Hebrew and secular dates and the description of the day, and lets the user pick another day by tapping
  *  the secular date.
  */
-public class DateViewImpl {
+public class DateView {
 
   private final FragmentActivity                            owner;
 
@@ -41,7 +41,7 @@ public class DateViewImpl {
   private HebrewDate                                        shownDate;
 
 
-  public DateViewImpl(
+  public DateView(
     Consumer<HebrewDate>  onDatePicked,
     FragmentActivity      owner
   ) {
@@ -165,4 +165,4 @@ public class DateViewImpl {
   }
 
 
-} // End of DateViewImpl class
+} // End of DateView class

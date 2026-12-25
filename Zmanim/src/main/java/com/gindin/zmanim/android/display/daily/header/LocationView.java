@@ -21,7 +21,7 @@ import android.widget.TextView;
  * Draws the name of the place, shows its details on a long click, and hands a click on to whoever lets the user
  *  change how the location is found.
  */
-public class LocationViewImpl {
+public class LocationView {
 
   private final FragmentActivity                            owner;
 
@@ -32,7 +32,7 @@ public class LocationViewImpl {
   private String                                            locationDetails;
 
 
-  public LocationViewImpl(
+  public LocationView(
     Runnable          onEditLocation,
     FragmentActivity  owner
   ) {
@@ -98,4 +98,4 @@ public class LocationViewImpl {
   }
 
 
-} // End of LocationViewImpl class
+} // End of LocationView class
