@@ -48,6 +48,7 @@
 -keep class com.gindin.zmanlib.zman.Zmanim { public *** getDefault(); }
 -keep class com.gindin.zmanlib.zman.Zman { public *** getTime(); }
 -keep class com.gindin.zmanlib.location.ZmanimLocation$Builder { public <init>(); public *; }
+-keep class com.gindin.zmanim.android.location.resolvers.PlaceResolution { public static void forgetShared(); }
 -keep class com.gindin.zmanim.android.location.LocationError { public *; }
 -keep enum com.gindin.zmanim.android.location.LocationError$Code { *; }
 -keep class com.google.android.gms.common.api.Status {
