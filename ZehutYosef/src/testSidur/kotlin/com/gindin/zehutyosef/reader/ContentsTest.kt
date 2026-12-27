@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -312,6 +313,75 @@ class ContentsTest {
     inDrawer("Invented away prayer").assertIsDisplayed()
     inDrawer(string(R.string.reader_all_prayers)).assertIsDisplayed()
     inList("Invented part 1").assertIsDisplayed()
+  }
+
+  @Test
+  fun aPrayerOpenedAgainReturnsToWhereItWasRead() {
+    val away = longPrayer.copy(id = "away", title = "Invented away prayer")
+    var shown by mutableStateOf(longPrayer)
+    compose.setContent {
+      ReaderScreen(
+        book = longBook,
+        prayer = shown,
+        style = ReaderStyle(theme = ThemeChoice.LIGHT),
+        bookmarks =
+          BookmarkStore(
+            ApplicationProvider.getApplicationContext<Context>()
+              .getSharedPreferences(BOOKMARKS_FILE, Context.MODE_PRIVATE)
+          ),
+        onOpenPrayer = { id, _ -> shown = if (id == "away") away else longPrayer },
+        day = SAMPLE_DAY,
+      )
+    }
+    openDrawer()
+    tap("Invented part 3")
+    openDrawer()
+    tap(string(R.string.reader_all_prayers))
+    tap("Invented book")
+    tap("Invented other prayer")
+    inList("Invented part 1").assertIsDisplayed()
+
+    tap(string(R.string.reader_all_prayers))
+    tap("Invented book")
+    tap("Invented chapter one")
+
+    inList("Invented part 3").assertIsDisplayed()
+    inList("Invented part 1").assertDoesNotExist()
+  }
+
+  @Test
+  fun placesAreKeptWhenTheActivityIsRecreated() {
+    val away = longPrayer.copy(id = "away", title = "Invented away prayer")
+    var shown by mutableStateOf(longPrayer)
+    val restoration = StateRestorationTester(compose)
+    restoration.setContent {
+      ReaderScreen(
+        book = longBook,
+        prayer = shown,
+        style = ReaderStyle(theme = ThemeChoice.LIGHT),
+        bookmarks =
+          BookmarkStore(
+            ApplicationProvider.getApplicationContext<Context>()
+              .getSharedPreferences(BOOKMARKS_FILE, Context.MODE_PRIVATE)
+          ),
+        onOpenPrayer = { id, _ -> shown = if (id == "away") away else longPrayer },
+        day = SAMPLE_DAY,
+      )
+    }
+    openDrawer()
+    tap("Invented part 3")
+    openDrawer()
+    tap(string(R.string.reader_all_prayers))
+    tap("Invented book")
+    tap("Invented other prayer")
+
+    restoration.emulateSavedInstanceStateRestore()
+    // The drawer stays open on the other prayer's contents.
+    tap(string(R.string.reader_all_prayers))
+    tap("Invented book")
+    tap("Invented chapter one")
+
+    inList("Invented part 3").assertIsDisplayed()
   }
 
   @Test

@@ -36,6 +36,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -135,6 +137,22 @@ fun ReaderScreen(
 /** A place in a prayer that is not shown yet: a section's anchor block or a bookmark's heading. */
 internal data class Pending(val prayerId: String, val anchorId: String?, val bookmark: Bookmark?)
 
+/**
+ * Where a prayer was last read: the block at the top of the screen, and how far it was scrolled.
+ */
+internal data class Place(val blockId: String, val offset: Int)
+
+/** Keeps each prayer's [Place] across the activity being recreated, as a flat list. */
+private val PLACES_SAVER =
+  listSaver<MutableMap<String, Place>, Any>(
+    save = { places -> places.flatMap { (id, place) -> listOf(id, place.blockId, place.offset) } },
+    restore = { flat ->
+      flat.chunked(3).associateTo(mutableMapOf()) { (id, block, offset) ->
+        id as String to Place(block as String, offset as Int)
+      }
+    },
+  )
+
 @Composable
 private fun ReaderContent(
   book: Book,
@@ -155,6 +173,7 @@ private fun ReaderContent(
   val listState = rememberLazyListState()
   val drawerState = rememberDrawerState(DrawerValue.Closed)
   val snackbar = remember { SnackbarHostState() }
+  val places = rememberSaveable(saver = PLACES_SAVER) { mutableMapOf() }
   val latestOpenPrayer by rememberUpdatedState(onOpenPrayer)
   val latestResources by rememberUpdatedState(LocalResources.current)
   val state =
@@ -167,6 +186,7 @@ private fun ReaderContent(
         drawerState,
         snackbar,
         scope,
+        places,
         text = { id, arg -> latestResources.getString(id, arg) },
       ) { id, anchor, bookmark ->
         pending = Pending(id, anchor, bookmark)
@@ -242,6 +262,8 @@ internal class ReaderActions(
   private val drawerState: DrawerState,
   private val snackbar: SnackbarHostState,
   private val scope: CoroutineScope,
+  /** Where each prayer was last read, by prayer id. */
+  private val places: MutableMap<String, Place>,
   /** The string resource [id] with its one format argument [arg]. */
   private val text: (id: Int, arg: String) -> String,
   private val onOpenPrayer: (prayerId: String, anchorId: String?, bookmark: Bookmark?) -> Unit,
@@ -306,26 +328,46 @@ internal class ReaderActions(
     when {
       target != prayer.id -> {
         if (anchor != null) scope.launch { drawerState.close() }
-        onOpenPrayer(target, anchor, null)
+        leave(target, anchor, null)
       }
       anchor != null -> scrollTo(anchor)
     }
   }
 
-  /** Scrolls to the place that [pending] names, now that its prayer is shown. */
+  /**
+   * Opens the prayer [target] at [anchor] or [bookmark], keeping the place this one was read at.
+   */
+  private fun leave(target: String, anchor: String?, bookmark: Bookmark?) {
+    blocks.getOrNull(listState.firstVisibleItemIndex)?.let {
+      places[prayer.id] = Place(it.id, listState.firstVisibleItemScrollOffset)
+    }
+    onOpenPrayer(target, anchor, bookmark)
+  }
+
+  /**
+   * Scrolls to the place that [pending] names, now that its prayer is shown: its anchor or
+   * bookmark, or else where the prayer was last read, or its start.
+   */
   fun arrive(pending: Pending) {
     val bookmark = pending.bookmark
     when {
       bookmark != null -> showBookmark(bookmark)
       pending.anchorId != null -> scrollTo(pending.anchorId)
-      else -> scope.launch { listState.scrollToItem(0) }
+      else -> {
+        // A place whose block the day's text no longer has falls back to the start.
+        val kept =
+          places[prayer.id]?.let { place ->
+            blocks.indexOfFirst { it.id == place.blockId }.takeIf { it >= 0 }?.to(place.offset)
+          }
+        scope.launch { listState.scrollToItem(kept?.first ?: 0, kept?.second ?: 0) }
+      }
     }
   }
 
   fun openBookmark(bookmark: Bookmark) {
     if (bookmark.prayerId != prayer.id) {
       scope.launch { drawerState.close() }
-      onOpenPrayer(bookmark.prayerId, null, bookmark)
+      leave(bookmark.prayerId, null, bookmark)
     } else {
       showBookmark(bookmark)
     }
