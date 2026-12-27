@@ -81,8 +81,6 @@ jobs:
       - name: Run instrumented tests on an emulator
         timeout-minutes: 22
         uses: reactivecircus/android-emulator-runner@v2.38.0
-        env:
-          ADB_INSTALL_LOG: ${{ github.workspace }}/build/emulator-state/adb-installs.txt
         with:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
@@ -97,7 +95,7 @@ jobs:
           #  The emulator's log is kept from the start, and a watchdog records the emulator's state if the tests are still
           #  running after 15 minutes; both are uploaded when the step fails.
           script: |
-            .github/scripts/wrap-adb-install.sh
+            .github/scripts/wrap-adb-install.sh build/emulator-state/adb-installs.txt
             mkdir -p build/emulator-state; nohup adb logcat -v threadtime > build/emulator-state/logcat.txt 2>&1 &
             nohup sh -c 'sleep 900; .github/scripts/dump-emulator-state.sh build/emulator-state' > /dev/null 2>&1 &
             nohup sh -c 'for i in $(seq 1 60); do ps -eo args | grep -oE "(adb -s [^ ]* install .*|android-test[.](apk-install-options|install-timeout-ms)[^ ]*)" >> build/emulator-state/installs.txt; sleep 5; done' > /dev/null 2>&1 &
