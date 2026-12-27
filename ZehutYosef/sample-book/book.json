@@ -8,7 +8,8 @@
         {
           "id": "s-prayer",
           "title": "Sample prayer",
-          "prayerId": "mincha"
+          "prayerId": "mincha",
+          "service": "MINCHA"
         },
         {
           "id": "s-part",

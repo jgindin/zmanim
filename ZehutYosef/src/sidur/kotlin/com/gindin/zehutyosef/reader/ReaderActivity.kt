@@ -143,6 +143,7 @@ class ReaderActivity : ComponentActivity() {
               onOpenSettings = { inSettings = true },
               choices = state.choices,
               onPickWording = settings::setWording,
+              today = state.today,
             )
           }
         },

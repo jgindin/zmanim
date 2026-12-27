@@ -76,7 +76,16 @@ lose that place.
   to the prayer the shown day calls for, in whichever book holds it. The one for the time of day is
   marked. Arvit belongs to the evening's date from sunset (D17), so on the evening before Tisha
   B'Av it is Tisha B'Av's Arvit. While another date is shown, the section's heading is that date
-  and it lists that day's prayers. A service that is not converted yet is not listed (D12).
+  and it lists that day's prayers, with none marked. A service that is not converted yet is not
+  listed (D12). The time of day is Shacharit from dawn (Alot Hashachar at 16.1°) to Mincha Gedola
+  (the GR"A), Mincha from then to Bein Hashmashot (Rabbeinu Tam's, 13.5 minutes before nightfall at
+  7.083°), and Arvit from then to the next dawn. Each is looked up by its opinion's name, so a
+  change of the zmanim library's default does not move it. With no location, dawn is 05:00, Mincha
+  Gedola noon and Bein Hashmashot 19:00, the hour the day otherwise changes at. The book's sections say which service each prayer is said at, so
+  the section is found without reading every prayer.
+- **The reader opens on the prayer for the time of day**, or on the book's first prayer when that
+  service is not converted. It stays on it as the time moves on; the mark in the Today section
+  moves.
 - **Each prayer keeps its place.** Opening a prayer from the Today section, from All prayers or
   from Back returns to where it was last read, not to its top; a bookmark or a heading goes to the
   place it names.
@@ -87,7 +96,8 @@ lose that place.
   view, then closes.
 
 The Today section is built once weekday Arvit is converted: with one service it would list only
-Mincha.
+Mincha. Until the books for the fast days and festivals are converted, each service has one
+prayer, the weekday one.
 
 ## Approaches considered
 

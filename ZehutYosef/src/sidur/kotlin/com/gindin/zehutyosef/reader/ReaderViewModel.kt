@@ -63,15 +63,19 @@ data class ReaderState(
   val chosenDate: LocalDate?,
   /** The shown prayer's choices as the book has them, by id, with every option. */
   val choices: Map<String, Choice> = emptyMap(),
+  /** The shown day's Shacharit, Mincha and Arvit, as far as they are converted. */
+  val today: List<TodayPrayer> = emptyList(),
 )
 
 /**
- * Works out what the reader shows: the book's first prayer, or the one opened with [openPrayer],
+ * Works out what the reader shows: the prayer for the time of day (see [DayProvider.serviceNow]),
+ * or the book's first prayer when that one is not converted, or the one opened with [openPrayer];
  * resolved by the rules for the Hebrew day its own service belongs to (Arvit's is the evening's,
- * D17). The day is today's unless [chooseDate] picked another. [state] is null until the book is
- * read; today's day is first worked out from the location kept (or the fallback hour) and then
- * again once the location lookup has finished. [location] is asked for the day only while [prefs]
- * allow it; otherwise the day changes at the fallback hour.
+ * D17). The prayer first shown stays until another is opened, as the time of day moves on. The day
+ * is today's unless [chooseDate] picked another. [state] is null until the book is read; today's
+ * day is first worked out from the location kept (or the fallback hour) and then again once the
+ * location lookup has finished. [location] is asked for the day only while [prefs] allow it;
+ * otherwise the day changes at the fallback hour.
  */
 class ReaderViewModel(
   private val repo: BookRepository,
@@ -112,6 +116,8 @@ class ReaderViewModel(
       timeout = KDuration.INFINITE,
     )
   private var book: Book? = null
+  // The prayer the reader opened on, once the location lookup has settled which it is.
+  private var opened: String? = null
   private val failedFlow = MutableStateFlow(false)
 
   private data class Inputs(
@@ -220,9 +226,13 @@ class ReaderViewModel(
   private suspend fun build(inputs: Inputs, lookUp: Boolean): ReaderState {
     val (selected, custom, wordings, style) = inputs
     val book = bookOnce()
-    val id = selected.prayerId ?: checkNotNull(firstPrayerId(book.sections)) { "no prayer in book" }
+    val provider = if (lookUp) days else quickDays
+    val today =
+      todayPrayers(book.sections, if (selected.date == null) provider.serviceNow() else null)
+    val id =
+      selected.prayerId ?: opened ?: openingPrayer(book, today).also { if (lookUp) opened = it }
     val raw = withContext(io) { repo.prayer(id) }
-    val day = (if (lookUp) days else quickDays).dayFor(raw.service, selected.date)
+    val day = provider.dayFor(raw.service, selected.date)
     val prayer = raw.resolve(ZmanLibRules(day.date, raw.service, custom), custom, wordings)
     return ReaderState(
       day,
@@ -231,8 +241,13 @@ class ReaderViewModel(
       style,
       selected.date,
       choicesOf(raw).associateBy { it.id },
+      today,
     )
   }
+
+  private fun openingPrayer(book: Book, today: List<TodayPrayer>): String =
+    today.firstOrNull { it.isNow }?.section?.prayerId
+      ?: checkNotNull(firstPrayerId(book.sections)) { "no prayer in book" }
 
   /**
    * Every choice in the book, with the title of the prayer it is first in; empty when the book

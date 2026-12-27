@@ -235,7 +235,8 @@ class UT_ReaderViewModel {
         sampleBookText(path)
           .replace(
             "\"children\": [",
-            "\"children\": [ { \"id\": \"s-arvit\", \"title\": \"Arvit\", \"prayerId\": \"arvit\" },",
+            "\"children\": [ { \"id\": \"s-arvit\", \"title\": \"Arvit\", " +
+              "\"prayerId\": \"arvit\", \"service\": \"ARVIT\" },",
           )
       else -> sampleBookText(path)
     }
@@ -261,6 +262,43 @@ class UT_ReaderViewModel {
     //  without it ("cp0") is gone, and no Arvit has Tachanun.
     assertFalse("cp0" in mincha.prayer.blockIds())
     assertTrue("cp0" in arvit.prayer.blockIds())
+  }
+
+  @Test
+  fun theReaderOpensOnThePrayerForTheTimeOfDay() = runTest {
+    // With no location, Mincha runs from noon to 19:00 and Arvit from 19:00.
+    assertEquals("mincha", viewModel(repo = withArvit, hour = 13).state.value!!.prayer.id)
+    val evening = viewModel(repo = withArvit, hour = 20).state.value!!
+    assertEquals("arvit", evening.prayer.id)
+    assertEquals(
+      listOf(Service.MINCHA to false, Service.ARVIT to true),
+      evening.today.map { it.service to it.isNow },
+    )
+    // Shacharit is not converted, so the morning opens on the book's first prayer, which in this
+    //  book is Arvit.
+    assertEquals("arvit", viewModel(repo = withArvit, hour = 8).state.value!!.prayer.id)
+  }
+
+  @Test
+  fun thePrayerFirstShownStaysAsTheTimeOfDayMovesOn() = runTest {
+    val clock = MovingClock(ZonedDateTime.of(ordinaryTuesday, LocalTime.of(18, 0), newYork))
+    val vm = viewModel(repo = withArvit, clock = clock)
+    assertEquals("mincha", vm.state.value!!.prayer.id)
+
+    clock.now = clock.now.plusHours(2)
+    vm.refresh()
+
+    val later = vm.state.value!!
+    assertEquals("mincha", later.prayer.id)
+    // The Today section moves on with the time.
+    assertEquals(Service.ARVIT, later.today.single { it.isNow }.service)
+  }
+
+  @Test
+  fun aChosenDateMarksNoPrayerAsNow() = runTest {
+    val vm = viewModel(repo = withArvit, hour = 20)
+    vm.chooseDate(fastDay)
+    assertEquals(listOf(false, false), vm.state.value!!.today.map { it.isNow })
   }
 
   @Test

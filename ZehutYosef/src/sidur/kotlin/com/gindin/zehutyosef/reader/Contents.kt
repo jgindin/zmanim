@@ -4,6 +4,7 @@
 
 package com.gindin.zehutyosef.reader
 
+import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -60,6 +62,7 @@ import com.gindin.zehutyosef.bookmarks.locateBookmark
 import com.gindin.zehutyosef.bookmarks.newBookmark
 import com.gindin.zehutyosef.day.LiturgicalDay
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -93,7 +96,8 @@ internal fun headingEntries(blocks: List<Block>): List<Pair<Int, Heading>> =
  * shows [day]'s Hebrew date; [onChooseDate] hears the civil date picked ([chosenDate] is the one
  * shown, null for today), or null for a return to today. With [onOpenSettings], the drawer has a
  * settings row at its bottom. [choices] and [onPickWording] are the prayer's changeable wordings
- * and what to do when one is picked (see [PrayerScreen]).
+ * and what to do when one is picked (see [PrayerScreen]). The drawer lists [today], the shown day's
+ * prayers, first.
  */
 @Composable
 fun ReaderScreen(
@@ -108,6 +112,7 @@ fun ReaderScreen(
   onOpenSettings: (() -> Unit)? = null,
   choices: Map<String, Choice> = emptyMap(),
   onPickWording: (choiceId: String, optionId: String) -> Unit = { _, _ -> },
+  today: List<TodayPrayer> = emptyList(),
 ) {
   ReaderTheme(style.theme) {
     ReaderContent(
@@ -122,6 +127,7 @@ fun ReaderScreen(
       onOpenSettings,
       choices,
       onPickWording,
+      today,
     )
   }
 }
@@ -142,6 +148,7 @@ private fun ReaderContent(
   onOpenSettings: (() -> Unit)?,
   choices: Map<String, Choice>,
   onPickWording: (choiceId: String, optionId: String) -> Unit,
+  today: List<TodayPrayer>,
 ) {
   val scope = rememberCoroutineScope()
   var pending by remember { mutableStateOf<Pending?>(null) }
@@ -175,14 +182,10 @@ private fun ReaderContent(
         state.arrive(it)
       }
   }
-  val drawerStack = rememberDrawerStack(drawerState)
-  val openSettings = onOpenSettings?.let { settingsOpener(scope, drawerState, it) }
   ModalNavigationDrawer(
     drawerState = drawerState,
     drawerContent = {
-      ModalDrawerSheet(Modifier.fillMaxWidth(DRAWER_WIDTH_FRACTION).testTag(DRAWER_TAG)) {
-        DrawerContent(state, prayer.title, drawerStack, drawerState.isOpen, openSettings)
-      }
+      ReaderDrawer(state, prayer.title, today, chosenDate, drawerState, onOpenSettings)
     },
   ) {
     Column(Modifier.fillMaxSize()) {
@@ -388,6 +391,35 @@ private fun rememberDrawerStack(drawerState: DrawerState): MutableState<List<Dra
   return stack
 }
 
+/**
+ * The drawer's sheet: [DrawerContent] for the prayer [title], with [today]'s prayers headed by
+ * [chosenDate] or "Today", and a settings row that closes the drawer before [onOpenSettings].
+ */
+@Composable
+private fun ReaderDrawer(
+  state: ReaderActions,
+  title: String,
+  today: List<TodayPrayer>,
+  chosenDate: LocalDate?,
+  drawerState: DrawerState,
+  onOpenSettings: (() -> Unit)?,
+) {
+  val scope = rememberCoroutineScope()
+  val drawerStack = rememberDrawerStack(drawerState)
+  val openSettings = onOpenSettings?.let { settingsOpener(scope, drawerState, it) }
+  ModalDrawerSheet(Modifier.fillMaxWidth(DRAWER_WIDTH_FRACTION).testTag(DRAWER_TAG)) {
+    DrawerContent(
+      state,
+      title,
+      today,
+      todayTitle(chosenDate),
+      drawerStack,
+      drawerState.isOpen,
+      openSettings,
+    )
+  }
+}
+
 /** Closes the drawer and calls [open], for the drawer's settings row. */
 private fun settingsOpener(
   scope: CoroutineScope,
@@ -396,4 +428,16 @@ private fun settingsOpener(
 ): () -> Unit = {
   scope.launch { drawerState.close() }
   open()
+}
+
+/** The heading of the drawer's Today section: "Today", or the [chosenDate] shown instead. */
+@Composable
+private fun todayTitle(chosenDate: LocalDate?): String {
+  val today = stringResource(R.string.reader_today)
+  if (chosenDate == null) return today
+  val locale = LocalConfiguration.current.locales[0]
+  return remember(chosenDate, locale) {
+    val pattern = DateFormat.getBestDateTimePattern(locale, "EEEMMMd")
+    chosenDate.format(DateTimeFormatter.ofPattern(pattern, locale))
+  }
 }
