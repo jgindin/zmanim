@@ -61,7 +61,7 @@ jobs:
       fail-fast: false
       matrix:
         api-level: [24]
-        attempt: [1, 2, 3, 4, 5, 6, 7, 8]
+        attempt: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v7
       # Hardware acceleration for the emulator: lets the runner user open /dev/kvm.
@@ -97,6 +97,7 @@ jobs:
           script: |
             mkdir -p build/emulator-state; nohup adb logcat -v threadtime > build/emulator-state/logcat.txt 2>&1 &
             nohup sh -c 'sleep 900; .github/scripts/dump-emulator-state.sh build/emulator-state' > /dev/null 2>&1 &
+            nohup sh -c 'for i in $(seq 1 60); do ps -eo args | grep -oE "adb .* install[^\n]*" >> build/emulator-state/installs.txt; sleep 5; done' > /dev/null 2>&1 &
             adb shell su 0 svc wifi disable; adb shell su 0 svc data disable
             ./gradlew :Zmanim:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.gindin.zmanim.android.OfflinePlaceNamingTest -Pandroid.testInstrumentationRunnerArguments.requireOffline=true || true
             mv Zmanim/build/outputs/androidTest-results/connected Zmanim/build/outputs/androidTest-results/offline || true
@@ -108,7 +109,7 @@ jobs:
       - name: Fail if a module ran no instrumented tests
         run: python3 .github/scripts/check-instrumented-results.py
       - name: Upload instrumented test reports on failure
-        if: failure() || cancelled()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: emulator-reports-api-${{ matrix.api-level }}-${{ matrix.attempt }}
