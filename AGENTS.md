@@ -227,6 +227,13 @@ Conventions and hard-won rules:
 `check-instrumented-results.py` fails when the app, or either ZehutYosef flavor, produced no results,
 ran zero tests, or had failures (a failed APK install otherwise leaves a green job).
 
+In `emulator-smoke`, `wrap-adb-install.sh` puts a wrapper in place of the SDK's `adb`: installs push the APK
+(`--no-streaming`) and are retried after two minutes. A streamed install on the API 24 emulator sometimes never
+finishes, and the Android test engine waits for it with no time limit, because it reads neither the install time
+limit nor the install options that AGP passes it (AGP 9.5 and 9.6 write them under per-device names). The step
+fails at 22 minutes; by then `dump-emulator-state.sh` has recorded the emulator's screen, processes and stacks
+(at 15 minutes), and they are uploaded with the emulator's full log and the install log.
+
 `.github/workflows/privacy-policy.yml` publishes `Zmanim/src/main/assets/com/gindin/zmanim/android/privacy.html`
 to GitHub Pages (custom domain `info.zmanim.today`, set in the repository's Pages settings) whenever that file
 changes on `main`. Google Play links to `https://info.zmanim.today/privacy.html`, so editing the bundled
