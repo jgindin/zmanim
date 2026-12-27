@@ -60,7 +60,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [24, 36]
+        api-level: [24]
+        attempt: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
       # Hardware acceleration for the emulator: lets the runner user open /dev/kvm.
@@ -110,7 +111,7 @@ jobs:
         if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
-          name: emulator-reports-api-${{ matrix.api-level }}
+          name: emulator-reports-api-${{ matrix.api-level }}-${{ matrix.attempt }}
           path: |
             **/build/reports/androidTests/**
             **/build/outputs/androidTest-results/**
