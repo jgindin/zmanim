@@ -110,11 +110,36 @@ class UT_BookJson {
               listOf(
                 Section("b", "B", prayerId = "mincha", anchorId = "h1"),
                 Section("c", "C", children = listOf(Section("d", "D"))),
+                Section("e", "E", prayerId = "arvit", service = Service.ARVIT),
               ),
           )
         ),
       )
     assertEquals(book, BookJson.decodeBook(BookJson.encodeBook(book)))
+  }
+
+  @Test
+  fun aSectionMayNameItsPrayersService() {
+    val book =
+      BookJson.decodeBook(
+        """{"formatVersion":1,"sections":[
+          {"id":"a","title":"A","prayerId":"arvit","service":"ARVIT"},
+          {"id":"b","title":"B","prayerId":"mincha"}]}"""
+      )
+    assertEquals(listOf(Service.ARVIT, null), book.sections.map { it.service })
+  }
+
+  @Test
+  fun onlyASectionThatOpensAWholePrayerNamesAService() {
+    for (section in
+      listOf(
+        """{"id":"a","title":"A","service":"ARVIT"}""",
+        """{"id":"a","title":"A","prayerId":"arvit","anchorId":"h1","service":"ARVIT"}""",
+      )) {
+      assertFailsWith<BookFormatException> {
+        BookJson.decodeBook("""{"formatVersion":1,"sections":[$section]}""")
+      }
+    }
   }
 
   @Test
