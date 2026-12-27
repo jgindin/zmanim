@@ -91,9 +91,12 @@ jobs:
           #  emulator still has a network. Its results are moved aside so the main run does not overwrite them, and the
           #  results check reads them as "Zmanim offline". A failing command here does not stop the main run: the
           #  results check reports it.
+          #  APK installs go through a wrapper around adb (see wrap-adb-install.sh): a streamed install on the API 24
+          #  emulator sometimes never finishes, and the test engine would wait for it forever.
           #  The emulator's log is kept from the start, and a watchdog records the emulator's state if the tests are still
           #  running after 15 minutes; both are uploaded when the step fails.
           script: |
+            .github/scripts/wrap-adb-install.sh build/emulator-state/adb-installs.txt
             mkdir -p build/emulator-state; nohup adb logcat -v threadtime > build/emulator-state/logcat.txt 2>&1 &
             nohup sh -c 'sleep 900; .github/scripts/dump-emulator-state.sh build/emulator-state' > /dev/null 2>&1 &
             adb shell su 0 svc wifi disable; adb shell su 0 svc data disable
