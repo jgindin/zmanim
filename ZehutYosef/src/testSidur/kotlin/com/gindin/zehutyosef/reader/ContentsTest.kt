@@ -6,6 +6,7 @@ package com.gindin.zehutyosef.reader
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -315,11 +317,14 @@ class ContentsTest {
     inList("Invented part 1").assertIsDisplayed()
   }
 
-  @Test
-  fun aPrayerOpenedAgainReturnsToWhereItWasRead() {
+  /**
+   * Shows the long prayer, through [setContent], with "Invented other prayer" opening a second one,
+   * "away", and "Invented chapter one" the long one again.
+   */
+  private fun showTwoPrayers(setContent: (@Composable () -> Unit) -> Unit = compose::setContent) {
     val away = longPrayer.copy(id = "away", title = "Invented away prayer")
     var shown by mutableStateOf(longPrayer)
-    compose.setContent {
+    setContent {
       ReaderScreen(
         book = longBook,
         prayer = shown,
@@ -333,12 +338,27 @@ class ContentsTest {
         day = SAMPLE_DAY,
       )
     }
+  }
+
+  /** Reads the long prayer at its third part, then opens the other prayer from All prayers. */
+  private fun readPartThreeThenGoAway() {
     openDrawer()
     tap("Invented part 3")
     openDrawer()
     tap(string(R.string.reader_all_prayers))
     tap("Invented book")
     tap("Invented other prayer")
+  }
+
+  private fun pressBack() {
+    compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun aPrayerOpenedAgainReturnsToWhereItWasRead() {
+    showTwoPrayers()
+    readPartThreeThenGoAway()
     inList("Invented part 1").assertIsDisplayed()
 
     tap(string(R.string.reader_all_prayers))
@@ -351,35 +371,55 @@ class ContentsTest {
 
   @Test
   fun placesAreKeptWhenTheActivityIsRecreated() {
-    val away = longPrayer.copy(id = "away", title = "Invented away prayer")
-    var shown by mutableStateOf(longPrayer)
     val restoration = StateRestorationTester(compose)
-    restoration.setContent {
-      ReaderScreen(
-        book = longBook,
-        prayer = shown,
-        style = ReaderStyle(theme = ThemeChoice.LIGHT),
-        bookmarks =
-          BookmarkStore(
-            ApplicationProvider.getApplicationContext<Context>()
-              .getSharedPreferences(BOOKMARKS_FILE, Context.MODE_PRIVATE)
-          ),
-        onOpenPrayer = { id, _ -> shown = if (id == "away") away else longPrayer },
-        day = SAMPLE_DAY,
-      )
-    }
-    openDrawer()
-    tap("Invented part 3")
-    openDrawer()
-    tap(string(R.string.reader_all_prayers))
-    tap("Invented book")
-    tap("Invented other prayer")
+    showTwoPrayers(restoration::setContent)
+    readPartThreeThenGoAway()
 
     restoration.emulateSavedInstanceStateRestore()
     // The drawer stays open on the other prayer's contents.
     tap(string(R.string.reader_all_prayers))
     tap("Invented book")
     tap("Invented chapter one")
+
+    inList("Invented part 3").assertIsDisplayed()
+  }
+
+  @Test
+  fun backClosesTheDrawerThenReturnsToThePrayerLeftAtItsPlace() {
+    showTwoPrayers()
+    readPartThreeThenGoAway()
+    inList("Invented part 1").assertIsDisplayed()
+
+    pressBack()
+    inDrawer("Invented away prayer").assertIsNotDisplayed()
+    inList("Invented part 1").assertIsDisplayed()
+
+    pressBack()
+    inList("Invented part 3").assertIsDisplayed()
+    inList("Invented part 1").assertDoesNotExist()
+    // Back from the first place the reader showed is the system's: it leaves the app.
+    assertFalse(compose.activity.onBackPressedDispatcher.hasEnabledCallbacks())
+  }
+
+  @Test
+  fun backWithNothingToReturnToIsLeftToTheSystemUnlessTheDrawerIsOpen() {
+    show()
+    assertFalse(compose.activity.onBackPressedDispatcher.hasEnabledCallbacks())
+    openDrawer()
+    pressBack()
+    inDrawer(string(R.string.reader_all_prayers)).assertIsNotDisplayed()
+    inList("Invented part 1").assertIsDisplayed()
+  }
+
+  @Test
+  fun theWayBackIsKeptWhenTheActivityIsRecreated() {
+    val restoration = StateRestorationTester(compose)
+    showTwoPrayers(restoration::setContent)
+    readPartThreeThenGoAway()
+
+    restoration.emulateSavedInstanceStateRestore()
+    pressBack()
+    pressBack()
 
     inList("Invented part 3").assertIsDisplayed()
   }
