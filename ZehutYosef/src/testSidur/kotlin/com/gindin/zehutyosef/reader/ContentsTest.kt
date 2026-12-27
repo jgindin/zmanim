@@ -45,6 +45,7 @@ import com.gindin.zehutyosef.bookmarks.BookmarkStore
 import com.gindin.zehutyosef.day.DaySource
 import com.gindin.zehutyosef.day.LiturgicalDay
 import com.gindin.zmanlib.calendar.HebrewCalendar
+import java.time.LocalDate
 import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -104,7 +105,7 @@ class ContentsTest {
 
   private val opened = mutableListOf<Pair<String, String?>>()
 
-  private fun show() {
+  private fun show(today: List<TodayPrayer> = emptyList(), chosenDate: LocalDate? = null) {
     val prefs =
       ApplicationProvider.getApplicationContext<Context>()
         .getSharedPreferences(BOOKMARKS_FILE, Context.MODE_PRIVATE)
@@ -116,6 +117,8 @@ class ContentsTest {
         bookmarks = BookmarkStore(prefs),
         onOpenPrayer = { id, anchor -> opened += id to anchor },
         day = SAMPLE_DAY,
+        chosenDate = chosenDate,
+        today = today,
       )
     }
   }
@@ -395,6 +398,47 @@ class ContentsTest {
       compose.waitForIdle()
     }
     assertEquals(3, settings)
+  }
+
+  // ---- The Today section ----
+
+  private val todayInLongBook =
+    listOf(
+      TodayPrayer(Service.MINCHA, longBook.sections[0].children[0], isNow = false),
+      TodayPrayer(
+        Service.ARVIT,
+        Section("s-evening", "Invented evening", prayerId = "away", service = Service.ARVIT),
+        isNow = true,
+      ),
+    )
+
+  @Test
+  fun theDrawerListsTodaysPrayersAndMarksTheOneForNow() {
+    show(todayInLongBook)
+    openDrawer()
+    inDrawer(string(R.string.reader_today)).assertIsDisplayed()
+    inDrawer("Invented chapter one").assertIsDisplayed()
+    inDrawer(string(R.string.reader_now)).assertIsDisplayed()
+
+    tap("Invented evening")
+
+    assertEquals(listOf("away" to null), opened)
+  }
+
+  @Test
+  fun withAChosenDateTheTodaySectionIsHeadedByIt() {
+    show(todayInLongBook.map { it.copy(isNow = false) }, chosenDate = LocalDate.of(2026, 12, 8))
+    openDrawer()
+    inDrawer("Tue, Dec 8").assertIsDisplayed()
+    inDrawer(string(R.string.reader_today)).assertDoesNotExist()
+    inDrawer(string(R.string.reader_now)).assertDoesNotExist()
+  }
+
+  @Test
+  fun withNoPrayersForTheDayThereIsNoTodaySection() {
+    show()
+    openDrawer()
+    inDrawer(string(R.string.reader_today)).assertDoesNotExist()
   }
 }
 

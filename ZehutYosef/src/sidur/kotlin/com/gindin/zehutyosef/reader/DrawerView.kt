@@ -43,7 +43,10 @@ import com.gindin.zehutyosef.R
 
 /** A view of the reader's drawer. The drawer shows the last of a stack of them. */
 internal sealed interface DrawerView {
-  /** The shown prayer's headings, with the way to the bookmarks and to the whole book. */
+  /**
+   * The day's prayers, the way to the bookmarks and to the whole book, and the shown prayer's
+   * headings.
+   */
   data object Main : DrawerView
 
   /** The saved bookmarks. */
@@ -73,13 +76,15 @@ private const val COMPACT_ROW_DP = 40
 /**
  * The drawer's content: the last view of [views], which slides in from the end when a view is
  * opened and from the start on the way back up, and a settings row pinned under it when there is
- * [onSettings]. Back, while [open], goes up one view. Opening a whole prayer from the sections
- * returns to the first view, which lists its headings.
+ * [onSettings]. Back, while [open], goes up one view. Opening a whole prayer from the sections or
+ * from [today] (listed under [todayTitle]) returns to the first view, which lists its headings.
  */
 @Composable
 internal fun DrawerContent(
   state: ReaderActions,
   title: String,
+  today: List<TodayPrayer>,
+  todayTitle: String,
   views: MutableState<List<DrawerView>>,
   open: Boolean,
   onSettings: (() -> Unit)?,
@@ -105,7 +110,7 @@ internal fun DrawerContent(
       label = "drawer view",
     ) { shown ->
       when (val view = shown.last()) {
-        DrawerView.Main -> MainView(state, title, push)
+        DrawerView.Main -> MainView(state, title, today, todayTitle, push, openSection)
         DrawerView.Bookmarks -> BookmarksView(state, back)
         is DrawerView.Sections -> SectionsView(state, view.parentId, push, back, openSection)
       }
@@ -122,8 +127,25 @@ internal fun DrawerContent(
 }
 
 @Composable
-private fun MainView(state: ReaderActions, title: String, push: (DrawerView) -> Unit) {
+private fun MainView(
+  state: ReaderActions,
+  title: String,
+  today: List<TodayPrayer>,
+  todayTitle: String,
+  push: (DrawerView) -> Unit,
+  openSection: (Section) -> Unit,
+) {
+  val now = stringResource(R.string.reader_now)
   LazyColumn(Modifier.fillMaxSize().padding(vertical = 8.dp)) {
+    if (today.isNotEmpty()) {
+      item { Caption(todayTitle) }
+      items(today, key = { "today:${it.service}" }) { prayer ->
+        DrawerRow(prayer.section.title, trailing = now.takeIf { prayer.isNow }) {
+          openSection(prayer.section)
+        }
+      }
+      item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+    }
     item {
       DrawerRow(
         stringResource(R.string.reader_bookmarks),

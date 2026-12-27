@@ -15,6 +15,7 @@ import com.gindin.zmanlib.zman.Zmanim
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Calendar
@@ -236,5 +237,60 @@ class UT_DayProvider {
     val day = provider(clockAt(11, 12, 0)).dayFor(Service.MINCHA, LocalDate.of(2026, 12, 8))
 
     assertNull(day.changesAt)
+  }
+
+  // ---- The service for the time of day ----
+
+  /** [opinion]'s time on 11 December at [place], in New York. */
+  private fun timeOf(opinion: Opinion): ZonedDateTime {
+    val time =
+      friday.getZmanim(place).findType(opinion.type)!!.getByName(opinion.name)!!.getTime()!!
+    return Instant.ofEpochMilli(time.timeInMillis).atZone(newYork)
+  }
+
+  private fun clockNear(opinion: Opinion, minutes: Long): Clock {
+    val at = timeOf(opinion).plusMinutes(minutes)
+    return Clock.fixed(at.toInstant(), newYork)
+  }
+
+  @Test
+  fun theServiceNowFollowsDawnMinchaGedolaAndBeinHashmashot() = runTest {
+    assertEquals(Service.ARVIT, provider(clockAt(11, 0, 30)).serviceNow())
+    assertEquals(Service.ARVIT, provider(clockNear(DayProvider.DAWN, -1)).serviceNow())
+    assertEquals(Service.SHACHRIT, provider(clockNear(DayProvider.DAWN, 1)).serviceNow())
+    assertEquals(Service.SHACHRIT, provider(clockNear(DayProvider.MINCHA_GEDOLA, -1)).serviceNow())
+    assertEquals(Service.MINCHA, provider(clockNear(DayProvider.MINCHA_GEDOLA, 1)).serviceNow())
+    assertEquals(Service.MINCHA, provider(clockNear(DayProvider.BEIN_HASHMASHOT, -1)).serviceNow())
+    assertEquals(Service.ARVIT, provider(clockNear(DayProvider.BEIN_HASHMASHOT, 1)).serviceNow())
+    assertEquals(Service.ARVIT, provider(clockAt(11, 23, 59)).serviceNow())
+  }
+
+  @Test
+  fun theServicesAreBoundedByTheChosenOpinions() {
+    assertEquals(Opinion(Zmanim.Type.Alot, "16.1 deg"), DayProvider.DAWN)
+    assertEquals(Opinion(Zmanim.Type.MinchaGedola, "GR'A"), DayProvider.MINCHA_GEDOLA)
+    assertEquals(Opinion(Zmanim.Type.BeinHashmashot, "13.5 Minutes"), DayProvider.BEIN_HASHMASHOT)
+    // 13.5 minutes before nightfall at 7.083°: 16:57 that day, 23 minutes after the 16:34 sunset.
+    assertEquals(
+      LocalTime.of(16, 57),
+      timeOf(DayProvider.BEIN_HASHMASHOT).toLocalTime().withSecond(0).withNano(0),
+    )
+  }
+
+  @Test
+  fun withNoLocationTheServiceNowChangesAt5NoonAnd19() = runTest {
+    assertEquals(Service.ARVIT, provider(clockAt(11, 4, 59)) { null }.serviceNow())
+    assertEquals(Service.SHACHRIT, provider(clockAt(11, 5, 0)) { null }.serviceNow())
+    assertEquals(Service.SHACHRIT, provider(clockAt(11, 11, 59)) { null }.serviceNow())
+    assertEquals(Service.MINCHA, provider(clockAt(11, 12, 0)) { null }.serviceNow())
+    assertEquals(Service.MINCHA, provider(clockAt(11, 18, 59)) { null }.serviceNow())
+    assertEquals(Service.ARVIT, provider(clockAt(11, 19, 0)) { null }.serviceNow())
+  }
+
+  @Test
+  fun theServiceNowUsesThePlacesTimeZone() = runTest {
+    // 02:00 on the 12th in London is 21:00 on the 11th in New York: evening there, though the
+    //  12th has not reached midday in London.
+    assertEquals(Service.ARVIT, provider(clockAt(12, 2, 0, utc)).serviceNow())
   }
 }

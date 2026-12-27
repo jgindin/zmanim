@@ -91,6 +91,30 @@ class DayProvider(
     )
   }
 
+  /**
+   * The service said at this time of day: Shacharit from dawn (Alot Hashachar, 16.1°) to Mincha
+   * Gedola (the GR"A), Mincha from then to Bein Hashmashot (Rabbeinu Tam's, 13.5 minutes before
+   * nightfall at 7.083°), and Arvit from then to the next dawn. With no location, or no such zman
+   * there, dawn is [FALLBACK_DAWN], Mincha Gedola [NOON] and Bein Hashmashot [FALLBACK_HOUR].
+   */
+  suspend fun serviceNow(): Service {
+    val place = placeOrNull()
+    val zone = place?.timeZone?.toZoneId() ?: clock.zone
+    val now = clock.instant()
+    val today = ZonedDateTime.ofInstant(now, zone).toLocalDate()
+    val zmanim = place?.let { hebrewDateOf(today).getZmanim(it) }
+    fun at(opinion: Opinion, fallback: LocalTime): Instant =
+      zmanim?.findType(opinion.type)?.getByName(opinion.name)?.getTime()?.let {
+        Instant.ofEpochMilli(it.timeInMillis)
+      } ?: today.atTime(fallback).atZone(zone).toInstant()
+    return when {
+      now < at(DAWN, FALLBACK_DAWN) -> Service.ARVIT
+      now < at(MINCHA_GEDOLA, NOON) -> Service.SHACHRIT
+      now < at(BEIN_HASHMASHOT, FALLBACK_HOUR) -> Service.MINCHA
+      else -> Service.ARVIT
+    }
+  }
+
   // Any failure to get the location (a permission revoked mid-request, Play services failing) means
   //  there is none; the reader must still open, on the fallback hour.
   @Suppress("TooGenericExceptionCaught", "SwallowedException")
@@ -123,5 +147,22 @@ class DayProvider(
   companion object {
     /** When the day changes for Arvit and Mincha if there is no location to say. */
     val FALLBACK_HOUR: LocalTime = LocalTime.of(19, 0)
+
+    /** Mincha Gedola for [serviceNow] if there is no location to say. */
+    val NOON: LocalTime = LocalTime.NOON
+
+    /** Dawn for [serviceNow] if there is no location to say. */
+    val FALLBACK_DAWN: LocalTime = LocalTime.of(5, 0)
+
+    /**
+     * The zmanim that bound the services, each by the name of its opinion in the zmanim library, so
+     * a change of the library's default does not move them.
+     */
+    internal val DAWN = Opinion(Zmanim.Type.Alot, "16.1 deg")
+    internal val MINCHA_GEDOLA = Opinion(Zmanim.Type.MinchaGedola, "GR'A")
+    internal val BEIN_HASHMASHOT = Opinion(Zmanim.Type.BeinHashmashot, "13.5 Minutes")
   }
 }
+
+/** One opinion of a zman: its [type] and the [name] the zmanim library gives the opinion. */
+internal data class Opinion(val type: Zmanim.Type, val name: String)

@@ -26,6 +26,8 @@
   <string name="reader_choose_date" tools:ignore="MissingTranslation">Choose a date</string>
   <string name="reader_date_chosen" tools:ignore="MissingTranslation">A chosen date, not today</string>
   <string name="reader_today" tools:ignore="MissingTranslation">Today</string>
+  <!-- Beside the drawer's Today prayer that is said at this time of day. -->
+  <string name="reader_now" tools:ignore="MissingTranslation">Now</string>
   <string name="reader_load_failed" tools:ignore="MissingTranslation">The prayer book could not be opened.</string>
   <string name="reader_settings_button" tools:ignore="MissingTranslation">Settings</string>
   <!-- Said by a screen reader for the marker after a wording the user can change; the sheet it opens lists the wordings. -->
