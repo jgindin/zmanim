@@ -61,7 +61,7 @@ jobs:
       fail-fast: false
       matrix:
         api-level: [24]
-        attempt: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        attempt: [1, 2]
     steps:
       - uses: actions/checkout@v7
       # Hardware acceleration for the emulator: lets the runner user open /dev/kvm.
@@ -97,12 +97,12 @@ jobs:
           script: |
             mkdir -p build/emulator-state; nohup adb logcat -v threadtime > build/emulator-state/logcat.txt 2>&1 &
             nohup sh -c 'sleep 900; .github/scripts/dump-emulator-state.sh build/emulator-state' > /dev/null 2>&1 &
-            nohup sh -c 'for i in $(seq 1 60); do ps -eo args | grep -oE "adb .* install[^\n]*" >> build/emulator-state/installs.txt; sleep 5; done' > /dev/null 2>&1 &
+            nohup sh -c 'for i in $(seq 1 60); do ps -eo args | grep -oE "(adb -s [^ ]* install .*|android-test[.](apk-install-options|install-timeout-ms)[^ ]*)" >> build/emulator-state/installs.txt; sleep 5; done' > /dev/null 2>&1 &
             adb shell su 0 svc wifi disable; adb shell su 0 svc data disable
             ./gradlew :Zmanim:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.gindin.zmanim.android.OfflinePlaceNamingTest -Pandroid.testInstrumentationRunnerArguments.requireOffline=true || true
             mv Zmanim/build/outputs/androidTest-results/connected Zmanim/build/outputs/androidTest-results/offline || true
             adb shell su 0 svc wifi enable; adb shell su 0 svc data enable
-            ./gradlew :Zmanim:connectedDebugAndroidTest :ZehutYosef:connectedBarMitzvahDebugAndroidTest :ZehutYosef:connectedSidurDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.gindin.zmanim.android.OfflinePlaceNamingTest
+            ./gradlew :Zmanim:connectedDebugAndroidTest :ZehutYosef:connectedBarMitzvahDebugAndroidTest :ZehutYosef:connectedSidurDebugAndroidTest -Pandroid.experimental.testOptions.installApkTimeout=180 -Pandroid.testInstrumentationRunnerArguments.notClass=com.gindin.zmanim.android.OfflinePlaceNamingTest
       # A connected task finishes successfully, with no results, when an APK fails to install, and with an empty result
       #  when the instrumentation crashes before its first test (for instance on a class R8 removed from the app).
       #  Requiring tests to have run in Zmanim and in each ZehutYosef flavor treats both as the failures they are.
