@@ -74,7 +74,11 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
+      # The tests take under ten minutes. A run that stops making progress (it has hung, at random, in every module's
+      #  tests on API 24) fails here, after the watchdog below has recorded what the emulator was doing, instead of
+      #  running into the job's limit, which cancels the job and skips the upload of what was recorded.
       - name: Run instrumented tests on an emulator
+        timeout-minutes: 22
         uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: ${{ matrix.api-level }}
@@ -87,7 +91,11 @@ jobs:
           #  emulator still has a network. Its results are moved aside so the main run does not overwrite them, and the
           #  results check reads them as "Zmanim offline". A failing command here does not stop the main run: the
           #  results check reports it.
+          #  The emulator's log is kept from the start, and a watchdog records the emulator's state if the tests are still
+          #  running after 15 minutes; both are uploaded when the step fails.
           script: |
+            mkdir -p build/emulator-state; nohup adb logcat -v threadtime > build/emulator-state/logcat.txt 2>&1 &
+            nohup sh -c 'sleep 900; .github/scripts/dump-emulator-state.sh build/emulator-state' > /dev/null 2>&1 &
             adb shell su 0 svc wifi disable; adb shell su 0 svc data disable
             ./gradlew :Zmanim:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.gindin.zmanim.android.OfflinePlaceNamingTest -Pandroid.testInstrumentationRunnerArguments.requireOffline=true || true
             mv Zmanim/build/outputs/androidTest-results/connected Zmanim/build/outputs/androidTest-results/offline || true
@@ -99,13 +107,14 @@ jobs:
       - name: Fail if a module ran no instrumented tests
         run: python3 .github/scripts/check-instrumented-results.py
       - name: Upload instrumented test reports on failure
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: emulator-reports-api-${{ matrix.api-level }}
           path: |
             **/build/reports/androidTests/**
             **/build/outputs/androidTest-results/**
+            build/emulator-state/**
 
   # Runs the same on-device tests against the R8-minified releaseCheck build type (release code and keep rules,
   #  debug signature, since CI has no upload key), so a keep rule that the app needs at runtime but the JVM and debug
