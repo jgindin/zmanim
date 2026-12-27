@@ -64,12 +64,6 @@ android {
   //  APIs that core library desugaring backports, such as java.time, are not reported.
   lint { fatal += "NewApi" }
 
-  // EXPERIMENT: push the APK and then install it, instead of streaming it into the package manager.
-  installation {
-    installOptions += "--no-streaming"
-    timeOutInMs = 180_000
-  }
-
   testOptions {
     unitTests.apply {
       // Roborazzi/Robolectric need real resources (layouts, drawables, styles) loaded to render
