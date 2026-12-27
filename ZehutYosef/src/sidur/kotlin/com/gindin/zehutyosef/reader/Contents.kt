@@ -5,6 +5,7 @@
 package com.gindin.zehutyosef.reader
 
 import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,6 +41,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -142,6 +146,34 @@ internal data class Pending(val prayerId: String, val anchorId: String?, val boo
  */
 internal data class Place(val blockId: String, val offset: Int)
 
+/**
+ * Back while the reader is shown: it closes the open drawer, or else returns to the prayer left
+ * last when there [isHistory]; otherwise it is left to the system, which leaves the app.
+ */
+@Composable
+private fun ReaderBack(state: ReaderActions, drawerState: DrawerState, isHistory: Boolean) {
+  val scope = rememberCoroutineScope()
+  BackHandler(enabled = drawerState.isOpen || isHistory) {
+    if (drawerState.isOpen) scope.launch { drawerState.close() } else state.goBack()
+  }
+}
+
+/** How many prayers Back can return through. */
+internal const val MAX_HISTORY = 50
+
+/** Adds [prayerId] to this history of prayers left, dropping the oldest past [MAX_HISTORY]. */
+internal fun MutableList<String>.addLeft(prayerId: String) {
+  add(prayerId)
+  if (size > MAX_HISTORY) removeAt(0)
+}
+
+/** Keeps the history of prayers left, for Back, across the activity being recreated. */
+private val HISTORY_SAVER =
+  listSaver<SnapshotStateList<String>, String>(
+    save = { it.toList() },
+    restore = { it.toMutableStateList() },
+  )
+
 /** Keeps each prayer's [Place] across the activity being recreated, as a flat list. */
 private val PLACES_SAVER =
   listSaver<MutableMap<String, Place>, Any>(
@@ -174,6 +206,7 @@ private fun ReaderContent(
   val drawerState = rememberDrawerState(DrawerValue.Closed)
   val snackbar = remember { SnackbarHostState() }
   val places = rememberSaveable(saver = PLACES_SAVER) { mutableMapOf() }
+  val history = rememberSaveable(saver = HISTORY_SAVER) { mutableStateListOf() }
   val latestOpenPrayer by rememberUpdatedState(onOpenPrayer)
   val latestResources by rememberUpdatedState(LocalResources.current)
   val state =
@@ -187,6 +220,7 @@ private fun ReaderContent(
         snackbar,
         scope,
         places,
+        history,
         text = { id, arg -> latestResources.getString(id, arg) },
       ) { id, anchor, bookmark ->
         pending = Pending(id, anchor, bookmark)
@@ -202,6 +236,8 @@ private fun ReaderContent(
         state.arrive(it)
       }
   }
+  // Composed before the drawer, so the drawer's own Back, which goes up its views, comes first.
+  ReaderBack(state, drawerState, history.isNotEmpty())
   ModalNavigationDrawer(
     drawerState = drawerState,
     drawerContent = {
@@ -264,6 +300,8 @@ internal class ReaderActions(
   private val scope: CoroutineScope,
   /** Where each prayer was last read, by prayer id. */
   private val places: MutableMap<String, Place>,
+  /** The prayers left for another, the last most recent, for Back to return to. */
+  private val history: MutableList<String>,
   /** The string resource [id] with its one format argument [arg]. */
   private val text: (id: Int, arg: String) -> String,
   private val onOpenPrayer: (prayerId: String, anchorId: String?, bookmark: Bookmark?) -> Unit,
@@ -335,13 +373,25 @@ internal class ReaderActions(
   }
 
   /**
-   * Opens the prayer [target] at [anchor] or [bookmark], keeping the place this one was read at.
+   * Opens the prayer [target] at [anchor] or [bookmark], keeping the place this one was read at
+   * and, unless [goingBack], this prayer in the history for Back.
    */
-  private fun leave(target: String, anchor: String?, bookmark: Bookmark?) {
+  private fun leave(
+    target: String,
+    anchor: String?,
+    bookmark: Bookmark?,
+    goingBack: Boolean = false,
+  ) {
     blocks.getOrNull(listState.firstVisibleItemIndex)?.let {
       places[prayer.id] = Place(it.id, listState.firstVisibleItemScrollOffset)
     }
+    if (!goingBack) history.addLeft(prayer.id)
     onOpenPrayer(target, anchor, bookmark)
+  }
+
+  /** Returns to the prayer left last, at the place it was read, if there is one. */
+  fun goBack() {
+    history.removeLastOrNull()?.let { leave(it, null, null, goingBack = true) }
   }
 
   /**
