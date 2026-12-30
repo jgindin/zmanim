@@ -27,7 +27,8 @@ private const val ELLIPSIS = "…"
 /**
  * A [choice] and where it is: the [section] heading above it, if any, and up to [CONTEXT_WORDS]
  * words of its paragraph [before] and [after] it in each custom's wording, with an ellipsis where
- * the paragraph goes on. A custom with no words on a side has none in the map.
+ * the paragraph goes on, and with the space that parts them from the choice where the text has one
+ * (none after a maqaf or before a comma). A custom with no words on a side has none in the map.
  */
 data class ChoiceInContext(
   val choice: Choice,
@@ -62,7 +63,11 @@ private class ContextWalk(private val emit: (ChoiceInContext) -> Unit) {
   }
 
   private fun paragraph(paragraph: Paragraph) {
-    val runs = paragraph.segments.flatMap { it.runs }
+    // The reader parts a paragraph's segments by a space.
+    val runs =
+      paragraph.segments.flatMapIndexed { index, segment ->
+        if (index > 0) listOf(TextRun(" ")) + segment.runs else segment.runs
+      }
     runs.forEachIndexed { index, run ->
       if (run is Choice) {
         val before = runs.subList(0, index)
@@ -102,12 +107,16 @@ private fun words(text: String) = text.split(Regex("\\s+")).filter { it.isNotEmp
 
 private fun lastWords(text: String): String {
   val words = words(text)
+  if (words.isEmpty()) return ""
   val shown = words.takeLast(CONTEXT_WORDS).joinToString(" ")
-  return if (words.size > CONTEXT_WORDS) "$ELLIPSIS$shown" else shown
+  val gap = if (text.last().isWhitespace()) " " else ""
+  return (if (words.size > CONTEXT_WORDS) "$ELLIPSIS$shown" else shown) + gap
 }
 
 private fun firstWords(text: String): String {
   val words = words(text)
+  if (words.isEmpty()) return ""
   val shown = words.take(CONTEXT_WORDS).joinToString(" ")
-  return if (words.size > CONTEXT_WORDS) "$shown$ELLIPSIS" else shown
+  val gap = if (text.first().isWhitespace()) " " else ""
+  return gap + if (words.size > CONTEXT_WORDS) "$shown$ELLIPSIS" else shown
 }

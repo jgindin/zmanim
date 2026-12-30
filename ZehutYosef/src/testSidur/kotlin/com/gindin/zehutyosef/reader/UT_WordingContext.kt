@@ -59,8 +59,8 @@ class UT_WordingContext {
         ChoiceInContext(
           choice("c"),
           "Invented part",
-          both("…two three four five"),
-          both("six seven eight nine…"),
+          both("…two three four five "),
+          both(" six seven eight nine…"),
         )
       ),
       found,
@@ -84,7 +84,7 @@ class UT_WordingContext {
       )
 
     assertEquals(
-      mapOf(Custom.RHODESLI to "one rhodes", Custom.TURKISH to "one turkish words"),
+      mapOf(Custom.RHODESLI to "one rhodes ", Custom.TURKISH to "one turkish words "),
       found.single().before,
     )
     assertEquals(emptyMap<Custom, String>(), found.single().after)
@@ -102,7 +102,44 @@ class UT_WordingContext {
         )
       )
 
-    assertEquals(listOf(ChoiceInContext(choice("c"), null, both("one"), both("two"))), found)
+    assertEquals(listOf(ChoiceInContext(choice("c"), null, both("one "), both(" two"))), found)
+  }
+
+  @Test
+  fun theWordsKeepNoSpaceWhereTheTextHasNone() {
+    val found =
+      choicesInContext(
+        prayer(
+          Paragraph(
+            "p1",
+            listOf(Segment("s1", listOf(TextRun("one two-"), choice("c"), TextRun(", three.")))),
+          )
+        )
+      )
+
+    assertEquals(
+      listOf(ChoiceInContext(choice("c"), null, both("one two-"), both(", three."))),
+      found,
+    )
+  }
+
+  @Test
+  fun segmentsArePartedByASpaceAsTheReaderPartsThem() {
+    val found =
+      choicesInContext(
+        prayer(
+          Paragraph(
+            "p1",
+            listOf(
+              Segment("s1", listOf(TextRun("one:"))),
+              Segment("s2", listOf(choice("c"))),
+              Segment("s3", listOf(TextRun("two."))),
+            ),
+          )
+        )
+      )
+
+    assertEquals(listOf(ChoiceInContext(choice("c"), null, both("one: "), both(" two."))), found)
   }
 
   @Test

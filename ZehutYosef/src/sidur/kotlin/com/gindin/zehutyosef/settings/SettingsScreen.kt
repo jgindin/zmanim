@@ -635,8 +635,9 @@ private fun WordingChoice(settings: ReaderSettings, group: WordingGroup) {
 }
 
 /**
- * One wording of a choice as a card: the words [before] and [after] the choice, in the reader's
- * font at reading size, with the wording itself in bold and the accent color.
+ * One wording of a choice as a card: the words [before] and [after] the choice, which carry the
+ * space that parts them from it where the text has one, in the reader's font at reading size, with
+ * the wording itself in bold and the accent color.
  */
 @Composable
 private fun WordingCard(
@@ -654,12 +655,12 @@ private fun WordingCard(
   val text =
     remember(before, option, after, colors) {
       buildAnnotatedString {
-        if (before.isNotEmpty()) append("$before ")
+        append(before)
         val wording = buildAnnotatedString { appendRuns(option.runs, colors.onSurfaceVariant) }
         withStyle(SpanStyle(color = colors.primary, fontWeight = FontWeight.Bold)) {
           if (wording.isBlank()) append(left) else append(wording)
         }
-        if (after.isNotEmpty()) append(" $after")
+        append(after)
       }
     }
   val size = WORDING_TEXT_SP * font.sizeFactor
