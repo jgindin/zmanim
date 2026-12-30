@@ -506,6 +506,198 @@
       },
       {
         "type": "Conditional",
+        "id": "c-11",
+        "condition": {
+          "rules": ["SHABBAT"]
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp11",
+            "segments": [
+              {
+                "id": "cp11-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "שַׁבְתִּית נוֹפֶת"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-12",
+        "condition": {
+          "rules": ["YOM_TOV"]
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp12",
+            "segments": [
+              {
+                "id": "cp12-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "חַגְלִית מוֹעֶד"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-13",
+        "condition": {
+          "rules": ["CHOL_HAMOED"]
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp13",
+            "segments": [
+              {
+                "id": "cp13-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "חוֹלִית בֵּינַיִם"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-14",
+        "condition": {
+          "rules": ["PESACH"]
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp14",
+            "segments": [
+              {
+                "id": "cp14-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "מַצְּרִית פוֹסֶחֶת"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-15",
+        "condition": {
+          "rules": ["SHAVUOT"]
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp15",
+            "segments": [
+              {
+                "id": "cp15-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "שְׁבוּעִית קוֹצֶרֶת"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-16",
+        "condition": {
+          "rules": ["SUKKOT"]
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp16",
+            "segments": [
+              {
+                "id": "cp16-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "סוּכִּית עֲנָפָה"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-17",
+        "condition": {
+          "rules": ["SHEMINI_ATZERET"]
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp17",
+            "segments": [
+              {
+                "id": "cp17-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "עֲצַרְתִּית סוֹגֶרֶת"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
+        "id": "c-18",
+        "condition": {
+          "rules": ["ROSH_HASHANA"]
+        },
+        "blocks": [
+          {
+            "type": "Paragraph",
+            "id": "cp18",
+            "segments": [
+              {
+                "id": "cp18-s1",
+                "runs": [
+                  {
+                    "type": "TextRun",
+                    "text": "רֹאשִׁית תּוֹקַעַת"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Conditional",
         "id": "c-rhodesli",
         "condition": {
           "custom": "RHODESLI"
