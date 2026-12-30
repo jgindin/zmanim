@@ -102,8 +102,8 @@ internal fun headingEntries(blocks: List<Block>): List<Pair<Int, Heading>> =
  * shows [day]'s Hebrew date; [onChooseDate] hears the civil date picked ([chosenDate] is the one
  * shown, null for today), or null for a return to today. With [onOpenSettings], the drawer has a
  * settings row at its bottom. [choices] and [onPickWording] are the prayer's changeable wordings
- * and what to do when one is picked (see [PrayerScreen]). The drawer lists [today], the shown day's
- * prayers, first.
+ * and what to do when one is picked (see [PrayerScreen]), and [chosen] and [onChoose] the options
+ * of its selections. The drawer lists [today], the shown day's prayers, first.
  */
 @Composable
 fun ReaderScreen(
@@ -119,6 +119,8 @@ fun ReaderScreen(
   choices: Map<String, Choice> = emptyMap(),
   onPickWording: (choiceId: String, optionId: String) -> Unit = { _, _ -> },
   today: List<TodayPrayer> = emptyList(),
+  chosen: Set<String>? = null,
+  onChoose: (Set<String>) -> Unit = {},
 ) {
   ReaderTheme(style.theme) {
     ReaderContent(
@@ -131,12 +133,22 @@ fun ReaderScreen(
       chosenDate,
       onChooseDate,
       onOpenSettings,
-      choices,
-      onPickWording,
       today,
+      PrayerAnswers(choices, onPickWording, chosen, onChoose),
     )
   }
 }
+
+/**
+ * What the reader may answer in the shown prayer: its changeable wordings ([choices], with
+ * [onPickWording]) and the options of its selections ([chosen], with [onChoose]).
+ */
+private class PrayerAnswers(
+  val choices: Map<String, Choice>,
+  val onPickWording: (choiceId: String, optionId: String) -> Unit,
+  val chosen: Set<String>?,
+  val onChoose: (Set<String>) -> Unit,
+)
 
 /** A place in a prayer that is not shown yet: a section's anchor block or a bookmark's heading. */
 internal data class Pending(val prayerId: String, val anchorId: String?, val bookmark: Bookmark?)
@@ -196,9 +208,8 @@ private fun ReaderContent(
   chosenDate: LocalDate?,
   onChooseDate: (LocalDate?) -> Unit,
   onOpenSettings: (() -> Unit)?,
-  choices: Map<String, Choice>,
-  onPickWording: (choiceId: String, optionId: String) -> Unit,
   today: List<TodayPrayer>,
+  answers: PrayerAnswers,
 ) {
   val scope = rememberCoroutineScope()
   var pending by remember { mutableStateOf<Pending?>(null) }
@@ -255,8 +266,7 @@ private fun ReaderContent(
         style,
         listState,
         snackbar,
-        choices,
-        onPickWording,
+        answers,
       )
     }
   }
@@ -271,8 +281,7 @@ private fun PrayerWithSnackbar(
   style: ReaderStyle,
   listState: LazyListState,
   snackbar: SnackbarHostState,
-  choices: Map<String, Choice>,
-  onPickWording: (choiceId: String, optionId: String) -> Unit,
+  answers: PrayerAnswers,
 ) {
   Box(modifier) {
     PrayerContent(
@@ -282,8 +291,10 @@ private fun PrayerWithSnackbar(
       state.bookmarked,
       state::toggle,
       insetTop = false,
-      choices,
-      onPickWording,
+      answers.choices,
+      answers.onPickWording,
+      answers.chosen,
+      answers.onChoose,
     )
     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
   }

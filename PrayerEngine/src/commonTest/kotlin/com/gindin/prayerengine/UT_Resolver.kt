@@ -23,6 +23,8 @@ import com.gindin.prayerengine.model.Rubric
 import com.gindin.prayerengine.model.RubricRole
 import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Segment
+import com.gindin.prayerengine.model.Selection
+import com.gindin.prayerengine.model.SelectionOption
 import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.model.SpeakerRole
 import com.gindin.prayerengine.model.TextRun
@@ -35,8 +37,11 @@ import kotlin.test.assertFailsWith
 class UT_Resolver {
   private fun rules(vararg holding: Rule) = RuleEvaluator { it in holding }
 
+  private val food =
+    Selection("food", "Food", listOf(SelectionOption("grains", "G"), SelectionOption("wine", "W")))
+
   private fun prayer(blocks: List<Block>, notes: List<Note> = emptyList()) =
-    Prayer("p", "P", Service.SHACHRIT, blocks, notes)
+    Prayer("p", "P", Service.SHACHRIT, blocks, notes, listOf(food))
 
   private fun para(id: String, text: String) =
     Paragraph(id, listOf(Segment("$id.s", listOf(TextRun(text)))))
@@ -51,7 +56,32 @@ class UT_Resolver {
     rules: RuleEvaluator = rules(),
     custom: Custom = Custom.RHODESLI,
     wordings: Map<String, String> = emptyMap(),
-  ) = p.resolve(rules, custom, wordings)
+    chosen: Set<String>? = null,
+  ) = p.resolve(rules, custom, wordings, chosen)
+
+  private val onGrains = Condition(option = "grains")
+  private val onWine = Condition(option = "wine")
+
+  @Test
+  fun everyOptionIsChosenUntilTheReaderChooses() {
+    val p = prayer(listOf(cond("g", onGrains, para("a", "x")), cond("w", onWine, para("b", "y"))))
+    assertEquals(listOf("a", "b"), ids(resolve(p)))
+  }
+
+  @Test
+  fun aPassageForAnOptionShowsOnlyWhenTheOptionIsChosen() {
+    val p = prayer(listOf(cond("g", onGrains, para("a", "x")), cond("w", onWine, para("b", "y"))))
+    assertEquals(listOf("b"), ids(resolve(p, chosen = setOf("wine"))))
+    assertEquals(emptyList(), ids(resolve(p, chosen = emptySet())))
+  }
+
+  @Test
+  fun anOptionCombinesWithTheDay() {
+    val both = Condition(rules = listOf(Rule.SHABBAT), option = "grains")
+    val p = prayer(listOf(cond("c", both, para("a", "x"))))
+    assertEquals(emptyList(), ids(resolve(p, rules(), chosen = setOf("grains"))))
+    assertEquals(listOf("a"), ids(resolve(p, rules(Rule.SHABBAT), chosen = setOf("grains"))))
+  }
 
   @Test
   fun dropsConditionalWhenRuleFails() {

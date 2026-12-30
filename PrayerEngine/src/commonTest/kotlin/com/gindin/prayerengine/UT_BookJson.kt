@@ -26,6 +26,8 @@ import com.gindin.prayerengine.model.RubricRole
 import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Section
 import com.gindin.prayerengine.model.Segment
+import com.gindin.prayerengine.model.Selection
+import com.gindin.prayerengine.model.SelectionOption
 import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.model.SpeakerRole
 import com.gindin.prayerengine.model.TextRun
@@ -304,6 +306,68 @@ class UT_BookJson {
 
     assertEquals(null, prayer.service)
     assertEquals(prayer, BookJson.decodePrayer(BookJson.encodePrayer(prayer)))
+  }
+
+  @Test
+  fun aPrayerDeclaresTheSelectionsItsConditionsName() {
+    val options = listOf(SelectionOption("grains", "Grains"), SelectionOption("wine", "Wine"))
+    val prayer =
+      Prayer(
+        "p",
+        "T",
+        blocks = listOf(Conditional("c", Condition(option = "wine"), emptyList())),
+        notes = emptyList(),
+        selections = listOf(Selection("food", "What did you eat?", options)),
+      )
+
+    assertEquals(prayer, BookJson.decodePrayer(BookJson.encodePrayer(prayer)))
+  }
+
+  @Test
+  fun aSelectionNeedsOptionsWithDistinctIds() {
+    assertFailsWith<IllegalArgumentException> { Selection("food", "Food", emptyList()) }
+    assertFailsWith<IllegalArgumentException> {
+      Selection("food", "Food", listOf(SelectionOption("a", "A"), SelectionOption("a", "B")))
+    }
+  }
+
+  @Test
+  fun aConditionMayNameOnlyAnOptionOfTheirPrayer() {
+    assertFailsWith<IllegalArgumentException> {
+      Prayer(
+        "p",
+        "T",
+        blocks = listOf(Conditional("c", Condition(option = "wine"), emptyList())),
+        notes = emptyList(),
+      )
+    }
+  }
+
+  @Test
+  fun anOptionNamedInsideAParagraphMustBeDeclaredToo() {
+    val run = ConditionalRun(Condition(option = "wine"), listOf(TextRun("x")))
+    assertFailsWith<IllegalArgumentException> {
+      Prayer(
+        "p",
+        "T",
+        blocks = listOf(Paragraph("a", listOf(Segment("a.s", listOf(run))))),
+        notes = emptyList(),
+      )
+    }
+  }
+
+  @Test
+  fun twoSelectionsOfAPrayerMayNotShareAnOptionId() {
+    val wine = listOf(SelectionOption("wine", "Wine"))
+    assertFailsWith<IllegalArgumentException> {
+      Prayer(
+        "p",
+        "T",
+        blocks = emptyList(),
+        notes = emptyList(),
+        selections = listOf(Selection("a", "A", wine), Selection("b", "B", wine)),
+      )
+    }
   }
 
   @Test
