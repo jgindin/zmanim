@@ -13,12 +13,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -124,6 +126,32 @@ class SettingsScreenTest {
     compose.onNodeWithTag(wordingOptionTag("ch1", "ch1-b")).assertIsSelected()
     assertEquals(mapOf("ch1" to "ch1-b"), settings.wordings.value)
     assertEquals("ch1-b", chosenOptionId(resolved(settings), "ch1"))
+  }
+
+  @Test
+  fun aWordingsSectionAndItsPrayersShareOneBoldLine() {
+    val entry = repo.choices().single()
+    showSettings()
+    openTab(SettingsTab.PRAYER)
+    compose.onNodeWithTag(SETTINGS_LIST_TAG).performScrollToNode(hasTestTag(wordingTag("ch1")))
+
+    val section = compose.onNodeWithText(entry.context.section!!)
+    val prayers =
+      compose.onNodeWithText(context.getString(R.string.settings_wording_in, entry.prayerTitle))
+    val sectionBounds = section.getBoundsInRoot()
+    val prayersBounds = prayers.getBoundsInRoot()
+    // On one line: each starts above where the other ends, the prayers at the left.
+    assertTrue(sectionBounds.top < prayersBounds.bottom && prayersBounds.top < sectionBounds.bottom)
+    assertTrue(prayersBounds.right <= sectionBounds.left)
+    for (node in listOf(section, prayers)) {
+      node.assert(
+        SemanticsMatcher("is bold") { n ->
+          val layouts = mutableListOf<TextLayoutResult>()
+          n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+          layouts.single().layoutInput.style.fontWeight == FontWeight.Bold
+        }
+      )
+    }
   }
 
   @Test

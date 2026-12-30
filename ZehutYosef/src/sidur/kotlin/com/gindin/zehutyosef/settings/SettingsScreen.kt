@@ -130,7 +130,7 @@ private const val FONT_SAMPLE_SP = 20f
 // A wording is read in its sentence, so it is set at about the reader's own size, not a label's.
 private const val WORDING_TEXT_SP = 20f
 private const val WORDING_LINE_HEIGHT = 1.5f
-private const val WORDING_SECTION_SP = 17f
+private const val WORDING_SECTION_SP = 19f
 private val PREVIEW_HEIGHT = 112.dp
 
 /** The settings screen's tabs, in the order they show. */
@@ -603,21 +603,25 @@ private fun WordingChoice(settings: ReaderSettings, group: WordingGroup) {
       .testTag(wordingTag(choice.id))
       .padding(horizontal = 16.dp, vertical = 8.dp)
   ) {
-    entry.context.section?.let {
+    // The prayers at the start of the line and the section, in Hebrew, at its end.
+    Row(verticalAlignment = Alignment.CenterVertically) {
       Text(
-        it,
-        Modifier.fillMaxWidth(),
-        fontFamily = rememberFontFamily(style.font),
+        stringResource(R.string.settings_wording_in, group.prayerTitles.joinToString(separator)),
+        Modifier.weight(1f).padding(end = 8.dp),
+        color = colors.onSurfaceVariant,
         fontWeight = FontWeight.Bold,
-        fontSize = (WORDING_SECTION_SP * style.font.sizeFactor).sp,
-        style = TextStyle(textDirection = TextDirection.Content),
+        style = MaterialTheme.typography.titleSmall,
       )
+      entry.context.section?.let {
+        Text(
+          it,
+          fontFamily = rememberFontFamily(style.font),
+          fontWeight = FontWeight.Bold,
+          fontSize = (WORDING_SECTION_SP * style.font.sizeFactor).sp,
+          style = TextStyle(textDirection = TextDirection.Content),
+        )
+      }
     }
-    Text(
-      stringResource(R.string.settings_wording_in, group.prayerTitles.joinToString(separator)),
-      color = colors.onSurfaceVariant,
-      style = MaterialTheme.typography.bodySmall,
-    )
     choice.options.forEachIndexed { index, option ->
       WordingCard(
         entry.context.before[custom].orEmpty(),
