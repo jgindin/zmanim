@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -227,6 +228,12 @@ private fun BlockView(
         fontSize = scaled(BODY_SP, style),
         lineHeight = scaled(BODY_SP * BODY_LINE_HEIGHT, style),
         textAlign = TextAlign.Start,
+        // A passage the book prints in Latin letters (Ladino) reads left to right. A Hebrew
+        // paragraph may open with an English response, so its first letter does not decide.
+        style =
+          LocalTextStyle.current.copy(
+            textDirection = if (hasHebrew(text.text)) TextDirection.Rtl else TextDirection.Ltr
+          ),
       )
     }
     is Rubric ->
@@ -392,6 +399,10 @@ internal fun AnnotatedString.Builder.appendRuns(
 private fun AnnotatedString.Builder.padWithSpace() {
   if (length > 0 && !toAnnotatedString().text.last().isWhitespace()) append(' ')
 }
+
+private fun hasHebrew(text: String): Boolean = text.any { it in HEBREW_BLOCK }
+
+private val HEBREW_BLOCK = '\u0590'..'\u05FF'
 
 private fun Run.hasResponse(): Boolean =
   this is Response || shown().orEmpty().any { it.hasResponse() }
