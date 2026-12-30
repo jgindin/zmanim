@@ -96,6 +96,7 @@ private fun collectOptionsInRuns(runs: List<Run>, into: MutableSet<String>) {
       is NoteRef -> {}
       is Variant -> run.byCustom.values.forEach { collectOptionsInRuns(it, into) }
       is Response -> collectOptionsInRuns(run.runs, into)
+      is Aside -> collectOptionsInRuns(run.runs, into)
       is Link -> collectOptionsInRuns(run.runs, into)
       is Choice -> run.options.forEach { collectOptionsInRuns(it.runs, into) }
       is Chosen -> collectOptionsInRuns(run.runs, into)

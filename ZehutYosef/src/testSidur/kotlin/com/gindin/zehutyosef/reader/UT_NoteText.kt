@@ -5,6 +5,7 @@
 package com.gindin.zehutyosef.reader
 
 import androidx.compose.ui.graphics.Color
+import com.gindin.prayerengine.model.Aside
 import com.gindin.prayerengine.model.Note
 import com.gindin.prayerengine.model.NoteKind
 import com.gindin.prayerengine.model.NoteRef
@@ -44,6 +45,12 @@ class UT_NoteText {
     val paragraph =
       paragraphOf(segment("s1", TextRun("one")), segment("s2", TextRun("two"), NoteRef("n-action")))
     assertEquals("one two\nbow", paragraphText(paragraph, muted, inline).text)
+  }
+
+  @Test
+  fun anActionInsideAnAsideIsShownToo() {
+    val paragraph = paragraphOf(segment("s1", TextRun("one"), Aside(listOf(NoteRef("n-action")))))
+    assertEquals("one ()\nbow", paragraphText(paragraph, muted, inline).text)
   }
 
   @Test

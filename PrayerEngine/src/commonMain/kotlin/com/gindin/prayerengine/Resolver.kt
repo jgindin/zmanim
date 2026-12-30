@@ -4,6 +4,7 @@
 
 package com.gindin.prayerengine
 
+import com.gindin.prayerengine.model.Aside
 import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Chosen
@@ -90,6 +91,7 @@ private class Resolver(
       is NoteRef -> if (run.noteId in noteIds) listOf(run) else emptyList()
       is Variant -> runs(run.byCustom[userCustom].orEmpty())
       is Response -> listOf(run.copy(runs = runs(run.runs)))
+      is Aside -> listOf(run.copy(runs = runs(run.runs)))
       is Link -> listOf(run.copy(runs = runs(run.runs)))
       is Chosen -> listOf(run.copy(runs = runs(run.runs)))
       is ConditionalRun -> if (run.condition.holds()) runs(run.runs) else emptyList()

@@ -4,6 +4,7 @@
 
 package com.gindin.prayerengine
 
+import com.gindin.prayerengine.model.Aside
 import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.ChoiceOption
@@ -405,6 +406,16 @@ class UT_Resolver {
     val p = prayer(listOf(Paragraph("a", listOf(Segment("s", listOf(wrapped))))))
     assertEquals(
       listOf(Response(listOf(Link(listOf(Chosen("c", "o", listOf(TextRun("tk")))), "t")))),
+      runsOf(resolve(p, custom = Custom.TURKISH)),
+    )
+  }
+
+  @Test
+  fun resolvesTheRunsOfAnAside() {
+    val variant = Variant(mapOf(Custom.TURKISH to listOf(TextRun("tk"))))
+    val p = prayer(listOf(Paragraph("a", listOf(Segment("s", listOf(Aside(listOf(variant))))))))
+    assertEquals(
+      listOf(Aside(listOf(TextRun("tk")))),
       runsOf(resolve(p, custom = Custom.TURKISH)),
     )
   }

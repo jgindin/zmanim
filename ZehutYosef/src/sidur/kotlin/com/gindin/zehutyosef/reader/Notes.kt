@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.gindin.prayerengine.model.Aside
 import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Chosen
@@ -243,6 +244,7 @@ private fun noteRefs(runs: List<Run>): List<NoteRef> = runs.flatMap { run ->
   when (run) {
     is NoteRef -> listOf(run)
     is Response -> noteRefs(run.runs)
+    is Aside -> noteRefs(run.runs)
     else -> noteRefs(run.shown().orEmpty())
   }
 }
@@ -445,6 +447,7 @@ private fun collectRuns(runs: List<Run>, into: MutableList<Run>) {
         is Variant -> run.byCustom.values.toList()
         is Chosen -> listOf(run.runs)
         is Response -> listOf(run.runs)
+        is Aside -> listOf(run.runs)
         is Link -> listOf(run.runs)
         is ConditionalRun -> listOf(run.runs)
         is TextRun,

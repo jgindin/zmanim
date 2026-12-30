@@ -5,6 +5,8 @@
 package com.gindin.zehutyosef.reader
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
+import com.gindin.prayerengine.model.Aside
 import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.ChoiceOption
 import com.gindin.prayerengine.model.Condition
@@ -49,6 +51,22 @@ class UT_PrayerText {
   }
 
   @Test
+  fun asideIsMutedInItalicsInParenthesesAndSetOffBySpaces() {
+    val built = paragraphText(paragraph(t("a"), Aside(listOf(t("b"))), t("c")), muted)
+
+    assertEquals("a (b) c", built.text)
+    val aside = built.spanStyles.single { it.start == 2 }
+    assertEquals(5, aside.end)
+    assertEquals(muted, aside.item.color)
+    assertEquals(FontStyle.Italic, aside.item.fontStyle)
+  }
+
+  @Test
+  fun screenReaderHearsAnAsideAsItIsShown() {
+    assertEquals("a (b) c", describe(paragraph(t("a"), Aside(listOf(t("b"))), t("c")), "Label"))
+  }
+
+  @Test
   fun variantShowsTheRhodesliWording() {
     val variant =
       Variant(
@@ -71,6 +89,14 @@ class UT_PrayerText {
   fun conditionalRunShowsItsWordsUntilResolved() {
     val run = ConditionalRun(Condition(rules = listOf(Rule.TEN_DAYS_OF_REPENTANCE)), listOf(t("b")))
     assertEquals("a b c", text(t("a"), run, t("c")))
+  }
+
+  @Test
+  fun aChoiceInsideAnAsideIsOffered() {
+    val choice = Choice("ch", listOf(ChoiceOption("o1", listOf(t("first")))))
+    val prayer =
+      Prayer("p", "P", Service.MINCHA, listOf(paragraph(Aside(listOf(choice)))), emptyList())
+    assertEquals(listOf(choice), choicesOf(prayer))
   }
 
   @Test
