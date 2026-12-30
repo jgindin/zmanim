@@ -573,16 +573,21 @@ private fun LazyListScope.wordingSection(
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
   }
-  items(choices, key = { "wording:${it.choice.id}" }) { WordingChoice(settings, it) }
+  // One answer applies to every choice that offers the same wordings, such as each service's.
+  items(groupWordings(choices), key = { "wording:${it.first.choice.id}" }) {
+    WordingChoice(settings, it)
+  }
 }
 
 @Composable
-private fun WordingChoice(settings: ReaderSettings, entry: BookChoice) {
+private fun WordingChoice(settings: ReaderSettings, group: WordingGroup) {
   val wordings by settings.wordings.collectAsState()
   val style by settings.style.collectAsState()
   val custom by settings.custom.collectAsState()
+  val entry = group.first
   val choice: Choice = entry.choice
   val selected = wordings[choice.id] ?: choice.options.firstOrNull()?.id
+  val separator = stringResource(R.string.settings_wording_prayers_separator)
   val colors = MaterialTheme.colorScheme
   Column(
     Modifier.fillMaxWidth()
@@ -600,11 +605,11 @@ private fun WordingChoice(settings: ReaderSettings, entry: BookChoice) {
       )
     }
     Text(
-      stringResource(R.string.settings_wording_in, entry.prayerTitle),
+      stringResource(R.string.settings_wording_in, group.prayerTitles.joinToString(separator)),
       color = colors.onSurfaceVariant,
       style = MaterialTheme.typography.bodySmall,
     )
-    choice.options.forEach { option ->
+    choice.options.forEachIndexed { index, option ->
       WordingCard(
         entry.context.before[custom].orEmpty(),
         option,
@@ -613,7 +618,8 @@ private fun WordingChoice(settings: ReaderSettings, entry: BookChoice) {
         style.font,
         Modifier.padding(top = 8.dp).testTag(wordingOptionTag(choice.id, option.id)),
       ) {
-        settings.setWording(choice.id, option.id)
+        // Options are matched by place, since each choice names its own option ids.
+        group.entries.forEach { settings.setWording(it.choice.id, it.choice.options[index].id) }
       }
     }
   }
