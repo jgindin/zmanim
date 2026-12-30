@@ -52,6 +52,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.gindin.prayerengine.model.Aside
 import com.gindin.prayerengine.model.Block
@@ -68,6 +69,7 @@ import com.gindin.prayerengine.model.Paragraph
 import com.gindin.prayerengine.model.Prayer
 import com.gindin.prayerengine.model.Response
 import com.gindin.prayerengine.model.Rubric
+import com.gindin.prayerengine.model.RubricRole
 import com.gindin.prayerengine.model.Run
 import com.gindin.prayerengine.model.Selection
 import com.gindin.prayerengine.model.TextRun
@@ -157,6 +159,7 @@ internal fun PrayerContent(
 ) {
   val colors = MaterialTheme.colorScheme
   val blocks = remember(prayer) { flatten(prayer.blocks) }
+  val speakers = remember(blocks) { speakers(blocks) }
   val underHeading =
     remember(prayer, selectionHeadings) { underHeadings(prayer, blocks, selectionHeadings) }
   val above = prayer.selections.filter { s -> underHeading.values.none { s in it } }
@@ -190,7 +193,7 @@ internal fun PrayerContent(
         modifier = Modifier.weight(1f).fillMaxWidth().testTag(PRAYER_LIST_TAG),
       ) {
         items(blocks, key = { it.id }) { block ->
-          BlockView(block, style, family, notes, responseLabel) { heading ->
+          BlockView(block, style, family, notes, responseLabel, speakers) { heading ->
             Column {
               HeadingView(heading, style, family, bookmarked, onToggleBookmark)
               underHeading[heading.id]?.let { SelectionsBar(it, chosen, onChoose, inset = 0.dp) }
@@ -236,6 +239,7 @@ private fun BlockView(
   family: FontFamily,
   notes: NoteContext,
   responseLabel: String,
+  speakers: Map<String, Rubric>,
   heading: @Composable (Heading) -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -244,14 +248,17 @@ private fun BlockView(
     is Heading -> heading(block)
     is Paragraph -> {
       val muted = colors.onSurfaceVariant
-      val text = remember(block, muted, notes) { paragraphText(block, muted, notes) }
+      val speaker = speakers[block.id]
+      val text =
+        remember(block, muted, notes, speaker) { paragraphText(block, muted, notes, speaker) }
       val described = block.segments.any { s -> s.runs.any { it.hasResponse() } }
       Text(
         text = text,
         inlineContent = notes.markers,
         modifier =
-          if (described) spacing.semantics { contentDescription = describe(block, responseLabel) }
-          else spacing,
+          if (described) {
+            spacing.semantics { contentDescription = describe(block, responseLabel, speaker) }
+          } else spacing,
         color = colors.onBackground,
         fontFamily = family,
         fontSize = scaled(BODY_SP, style),
@@ -265,6 +272,9 @@ private fun BlockView(
           ),
       )
     }
+    // The paragraph after a who-says line shows it; its own row stays, empty, so the list keeps one
+    //  row per block.
+    is Rubric if speakers.values.any { it === block } -> Unit
     is Rubric ->
       CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         val muted = colors.onSurfaceVariant
@@ -351,11 +361,28 @@ internal fun rubricText(
   if (notes != null) appendInlineActions(rubric.runs, notes, muted)
 }
 
+/**
+ * [paragraph]'s text. A [speaker], the who-says line before it, opens it on the same line, muted,
+ * in italics and at the size of an instruction, so the role and its words read as one line.
+ */
 internal fun paragraphText(
   paragraph: Paragraph,
   muted: Color,
   notes: NoteContext? = null,
+  speaker: Rubric? = null,
 ): AnnotatedString = buildAnnotatedString {
+  if (speaker != null) {
+    // In the instructions' own font, not the prayer's.
+    val label =
+      SpanStyle(
+        color = muted,
+        fontStyle = FontStyle.Italic,
+        fontSize = (RUBRIC_SP / BODY_SP).em,
+        fontFamily = FontFamily.Default,
+      )
+    withStyle(label) { appendRuns(speaker.runs, muted, notes) }
+    append(' ')
+  }
   var endsInLine = false
   paragraph.segments.forEachIndexed { index, segment ->
     if (index > 0) append(if (endsInLine) '\n' else ' ')
@@ -450,8 +477,28 @@ private fun Run.hasResponse(): Boolean =
  * What a screen reader says for [paragraph]: its text, with [responseLabel] said before each
  * response, since the parentheses carry no meaning.
  */
-internal fun describe(paragraph: Paragraph, responseLabel: String): String =
-  paragraph.segments.joinToString(" ") { s -> describeRuns(s.runs, responseLabel) }.trim()
+internal fun describe(
+  paragraph: Paragraph,
+  responseLabel: String,
+  speaker: Rubric? = null,
+): String {
+  val words = paragraph.segments.joinToString(" ") { s -> describeRuns(s.runs, responseLabel) }
+  val who = speaker?.let { describeRuns(it.runs, responseLabel) + " " }.orEmpty()
+  return (who + words).trim()
+}
+
+/**
+ * Each who-says line that the paragraph after it opens (see [paragraphText]), by that paragraph's
+ * id. A who-says line before anything else stays a line of its own.
+ */
+internal fun speakers(blocks: List<Block>): Map<String, Rubric> =
+  blocks
+    .zipWithNext()
+    .mapNotNull { (line, next) ->
+      if (line is Rubric && line.role == RubricRole.WHO_SAYS && next is Paragraph) next.id to line
+      else null
+    }
+    .toMap()
 
 private fun describeRuns(runs: List<Run>, responseLabel: String): String =
   runs.joinToString("") { run ->

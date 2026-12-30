@@ -5,6 +5,7 @@
 package com.gindin.zehutyosef.reader
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import com.gindin.prayerengine.model.Aside
 import com.gindin.prayerengine.model.Choice
@@ -13,9 +14,12 @@ import com.gindin.prayerengine.model.Condition
 import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
+import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Paragraph
 import com.gindin.prayerengine.model.Prayer
 import com.gindin.prayerengine.model.Response
+import com.gindin.prayerengine.model.Rubric
+import com.gindin.prayerengine.model.RubricRole
 import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Run
 import com.gindin.prayerengine.model.Segment
@@ -23,6 +27,7 @@ import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.model.TextRun
 import com.gindin.prayerengine.model.Variant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The text the reader builds from runs, on invented words (a, b, c ...). */
@@ -105,6 +110,34 @@ class UT_PrayerText {
     val run = ConditionalRun(Condition(rules = listOf(Rule.TEN_DAYS_OF_REPENTANCE)), listOf(choice))
     val prayer = Prayer("p", "P", Service.MINCHA, listOf(paragraph(run)), emptyList())
     assertEquals(listOf(choice), choicesOf(prayer))
+  }
+
+  @Test
+  fun aWhoSaysLineOpensTheParagraphAfterItOnTheSameLine() {
+    val who = Rubric("r", listOf(t("Hazzan")), RubricRole.WHO_SAYS)
+    val built = paragraphText(paragraph(t("a")), muted, speaker = who)
+
+    assertEquals("Hazzan a", built.text)
+    val label = built.spanStyles.single { it.start == 0 }
+    assertEquals(6, label.end)
+    assertEquals(muted, label.item.color)
+    assertEquals(FontStyle.Italic, label.item.fontStyle)
+    assertTrue(label.item.fontSize.value < 1f)
+    assertEquals(FontFamily.Default, label.item.fontFamily)
+    assertEquals("Hazzan a", describe(paragraph(t("a")), "Label", who))
+  }
+
+  @Test
+  fun onlyAWhoSaysLineBeforeAParagraphJoinsIt() {
+    val who = Rubric("r1", listOf(t("Hazzan")), RubricRole.WHO_SAYS)
+    val instruction = Rubric("r2", listOf(t("Bow")), RubricRole.INSTRUCTION)
+    val lonely = Rubric("r3", listOf(t("Congregation")), RubricRole.WHO_SAYS)
+    val p1 = Paragraph("p1", listOf(Segment("s1", listOf(t("a")))))
+    val p2 = Paragraph("p2", listOf(Segment("s2", listOf(t("b")))))
+
+    val found = speakers(listOf(who, p1, instruction, p2, lonely, Heading("h", "H", 1)))
+
+    assertEquals(mapOf("p1" to who), found)
   }
 
   @Test
