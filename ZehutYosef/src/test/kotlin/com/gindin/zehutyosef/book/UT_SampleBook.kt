@@ -10,6 +10,7 @@ import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
+import com.gindin.prayerengine.model.Framed
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Link
 import com.gindin.prayerengine.model.NoteKind
@@ -43,7 +44,12 @@ class UT_SampleBook {
   private fun prayer(): Prayer = BookJson.decodePrayer(File(dir, "mincha.json").readText())
 
   private fun allBlocks(blocks: List<Block>): List<Block> = blocks.flatMap {
-    listOf(it) + if (it is Conditional) allBlocks(it.blocks) else emptyList()
+    listOf(it) +
+      when (it) {
+        is Conditional -> allBlocks(it.blocks)
+        is Framed -> allBlocks(it.blocks)
+        else -> emptyList()
+      }
   }
 
   private fun allRuns(runs: List<Run>): List<Run> = runs.flatMap { run ->

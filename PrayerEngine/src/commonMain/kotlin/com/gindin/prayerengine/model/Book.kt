@@ -112,6 +112,7 @@ private fun collectOptions(blocks: List<Block>, into: MutableSet<String>) {
         block.condition.option?.let(into::add)
         collectOptions(block.blocks, into)
       }
+      is Framed -> collectOptions(block.blocks, into)
     }
   }
 }

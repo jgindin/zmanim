@@ -13,6 +13,7 @@ import com.gindin.prayerengine.model.Condition
 import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
+import com.gindin.prayerengine.model.Framed
 import com.gindin.prayerengine.model.Link
 import com.gindin.prayerengine.model.Note
 import com.gindin.prayerengine.model.NoteKind
@@ -335,6 +336,36 @@ class UT_Resolver {
     val p = prayer(listOf(rubric, plain))
     assertEquals(listOf("q"), ids(resolve(p, rules())))
     assertEquals(listOf("r", "q"), ids(resolve(p, rules(Rule.PURIM))))
+  }
+
+  @Test
+  fun aFrameKeepsWhatHoldsInsideIt() {
+    val frame =
+      Framed(
+        "f",
+        "Title",
+        listOf(para("a", "x"), cond("c", Condition(rules = listOf(Rule.TACHANUN)), para("b", "y"))),
+      )
+    val out = resolve(prayer(listOf(frame)), rules())
+    assertEquals(listOf(Framed("f", "Title", listOf(para("a", "x")))), out.blocks)
+  }
+
+  @Test
+  fun aFrameWithNothingLeftForTheDayIsNotShown() {
+    val frame =
+      Framed("f", null, listOf(cond("c", Condition(rules = listOf(Rule.TACHANUN)), para("a", "x"))))
+    assertEquals(emptyList(), ids(resolve(prayer(listOf(frame)), rules())))
+  }
+
+  @Test
+  fun aWhenNoteOnAConditionalInsideAFrameIsRemovedAsOutsideOne() {
+    val note = Note("n", NoteKind.WHEN, listOf(TextRun("when")), attachedTo = "c")
+    val frame =
+      Framed("f", null, listOf(cond("c", Condition(rules = listOf(Rule.TACHANUN)), para("a", "x"))))
+    assertEquals(
+      emptyList(),
+      resolve(prayer(listOf(frame), listOf(note)), rules(Rule.TACHANUN)).notes,
+    )
   }
 
   @Test

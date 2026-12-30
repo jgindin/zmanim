@@ -69,6 +69,7 @@ import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Chosen
 import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.ConditionalRun
+import com.gindin.prayerengine.model.Framed
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Link
 import com.gindin.prayerengine.model.Note
@@ -434,6 +435,7 @@ private fun collectBlockRuns(blocks: List<Block>, into: MutableList<Run>) {
       is Paragraph -> block.segments.forEach { collectRuns(it.runs, into) }
       is Rubric -> collectRuns(block.runs, into)
       is Conditional -> collectBlockRuns(block.blocks, into)
+      is Framed -> collectBlockRuns(block.blocks, into)
       is Heading -> Unit
     }
   }

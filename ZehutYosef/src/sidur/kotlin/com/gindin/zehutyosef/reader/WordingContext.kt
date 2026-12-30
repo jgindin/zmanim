@@ -8,6 +8,7 @@ import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.Custom
+import com.gindin.prayerengine.model.Framed
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.NoteRef
 import com.gindin.prayerengine.model.Paragraph
@@ -54,6 +55,7 @@ private class ContextWalk(private val emit: (ChoiceInContext) -> Unit) {
         is Heading -> section = block.text.trim()
         is Paragraph -> paragraph(block)
         is Conditional -> blocks(block.blocks)
+        is Framed -> blocks(block.blocks)
         is Rubric -> Unit
       }
     }

@@ -42,5 +42,14 @@ public data class Conditional(
   val blocks: List<Block>,
 ) : Block
 
+/**
+ * A passage the book prints in a frame, such as Modim D'Rabbanan, with its [title], if it has one,
+ * inside the frame. The title is part of the passage, not a heading of the prayer.
+ */
+@Serializable
+@SerialName("Framed")
+public data class Framed(override val id: String, val title: String?, val blocks: List<Block>) :
+  Block
+
 /** The unit that bookmarks and translations attach to. */
 @Serializable public data class Segment(val id: String, val runs: List<Run>)

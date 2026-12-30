@@ -14,6 +14,7 @@ import com.gindin.prayerengine.model.Condition
 import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
+import com.gindin.prayerengine.model.Framed
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Paragraph
 import com.gindin.prayerengine.model.Prayer
@@ -156,6 +157,20 @@ class UT_PrayerText {
         listOf(paragraph(series)),
         emptyList(),
         listOf(Selection("s", "S", listOf(SelectionOption("x", "X")))),
+      )
+    assertEquals(listOf(choice), choicesOf(prayer))
+  }
+
+  @Test
+  fun aChoiceInsideAFrameIsOffered() {
+    val choice = Choice("ch", listOf(ChoiceOption("o1", listOf(t("first")))))
+    val prayer =
+      Prayer(
+        "p",
+        "P",
+        Service.MINCHA,
+        listOf(Framed("f", null, listOf(paragraph(choice)))),
+        emptyList(),
       )
     assertEquals(listOf(choice), choicesOf(prayer))
   }
