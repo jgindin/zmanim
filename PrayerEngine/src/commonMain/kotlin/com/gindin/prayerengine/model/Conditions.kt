@@ -44,6 +44,10 @@ public enum class Rule {
   OMER,
 }
 
+/** Whether the rule's answer depends on the service as well as the day. */
+public val Rule.dependsOnService: Boolean
+  get() = this == Rule.TACHANUN || this == Rule.BAREKHENU_SUMMER || this == Rule.MORID_HATAL
+
 /** Who is speaking, for conditions that depend on the role. */
 @Serializable
 public enum class SpeakerRole {

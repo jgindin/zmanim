@@ -297,6 +297,16 @@ class UT_BookJson {
   }
 
   @Test
+  fun aPrayerSaidAtAnyTimeNamesNoService() {
+    val text = """{"formatVersion":1,"prayer":{"id":"p","title":"T","blocks":[],"notes":[]}}"""
+
+    val prayer = BookJson.decodePrayer(text)
+
+    assertEquals(null, prayer.service)
+    assertEquals(prayer, BookJson.decodePrayer(BookJson.encodePrayer(prayer)))
+  }
+
+  @Test
   fun missingRequiredFieldIsBookFormatException() {
     assertFailsWith<BookFormatException> { BookJson.decodeBook("""{"formatVersion":1}""") }
   }

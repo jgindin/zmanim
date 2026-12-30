@@ -30,12 +30,16 @@ public data class Section(
   }
 }
 
-/** One prayer: its blocks and the notes they refer to. */
+/**
+ * One prayer: its blocks and the notes they refer to. [service] is the service it is said at, or
+ * null for one said at any time of day, such as a blessing after food, whose conditions use no rule
+ * that depends on the service ([Rule.dependsOnService]).
+ */
 @Serializable
 public data class Prayer(
   val id: String,
   val title: String,
-  val service: Service,
+  val service: Service? = null,
   val blocks: List<Block>,
   val notes: List<Note>,
 )

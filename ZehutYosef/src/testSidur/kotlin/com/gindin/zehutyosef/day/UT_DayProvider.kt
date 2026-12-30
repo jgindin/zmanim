@@ -126,6 +126,19 @@ class UT_DayProvider {
   }
 
   @Test
+  fun aPrayerWithNoServiceChangesDayAtSunset() = runTest {
+    assertEquals(friday, provider(clockAt(11, 16, 0)).dayFor(null).date)
+    assertEquals(shabbat, provider(clockAt(11, 16, 50)).dayFor(null).date)
+  }
+
+  @Test
+  fun aPrayerWithNoServiceOnAChosenDateIsThatDate() = runTest {
+    val day = provider(clockAt(11, 12, 0)).dayFor(null, LocalDate.of(2026, 12, 8))
+
+    assertEquals(HebrewCalendar.getForDate(2026, Calendar.DECEMBER, 8), day.date)
+  }
+
+  @Test
   fun chosenDateMinchaIsThatDate() = runTest {
     val day = provider(clockAt(11, 12, 0)).dayFor(Service.MINCHA, LocalDate.of(2026, 12, 8))
 
