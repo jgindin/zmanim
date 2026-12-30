@@ -173,7 +173,7 @@ class SettingsScreenTest {
         val wording = buildAnnotatedString { appendRuns(option.runs, Color.Gray) }.text
         compose
           .onNodeWithTag(wordingOptionTag("ch1", option.id))
-          .assertTextEquals("${before[custom]} $wording")
+          .assertTextEquals("${before[custom]}$wording")
       }
     }
   }
