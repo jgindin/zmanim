@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -88,6 +90,11 @@ private const val HEADING_OTHER_SP = 20f
 
 /** The width kept clear for a heading's bookmark toggle: Material's minimum touch target. */
 private const val TOGGLE_DP = 48
+
+// A heading keeps this much space above and below itself, so the gap beside it adds as much.
+private const val BESIDE_HEADING_DP = 8
+private const val SMALL_GAP_DP = 4
+private const val BLOCK_GAP_DP = 16
 
 /** How strongly the outline of an unsaved heading's bookmark toggle shows. */
 private const val UNSAVED_ALPHA = 0.4f
@@ -160,6 +167,7 @@ internal fun PrayerContent(
   val colors = MaterialTheme.colorScheme
   val blocks = remember(prayer) { flatten(prayer.blocks) }
   val speakers = remember(blocks) { speakers(blocks) }
+  val gaps = remember(blocks, speakers) { gapsBefore(blocks, speakers) }
   val underHeading =
     remember(prayer, selectionHeadings) { underHeadings(prayer, blocks, selectionHeadings) }
   val above = prayer.selections.filter { s -> underHeading.values.none { s in it } }
@@ -192,8 +200,8 @@ internal fun PrayerContent(
         state = listState,
         modifier = Modifier.weight(1f).fillMaxWidth().testTag(PRAYER_LIST_TAG),
       ) {
-        items(blocks, key = { it.id }) { block ->
-          BlockView(block, style, family, notes, responseLabel, speakers) { heading ->
+        itemsIndexed(blocks, key = { _, block -> block.id }) { index, block ->
+          BlockView(block, style, family, notes, responseLabel, speakers, gaps[index]) { heading ->
             Column {
               HeadingView(heading, style, family, bookmarked, onToggleBookmark)
               underHeading[heading.id]?.let { SelectionsBar(it, chosen, onChoose, inset = 0.dp) }
@@ -213,6 +221,26 @@ internal fun PrayerContent(
         openChoice = null
       }
     }
+  }
+}
+
+/**
+ * How much space [gap] is, at [style]'s text size. The lines it counts are lines of prayer, and the
+ * space they leave is what shows between the words: a paragraph's leading already leaves some of
+ * it, so that much is taken off.
+ */
+@Composable
+private fun gapHeight(gap: Gap, style: ReaderStyle): Dp {
+  val line = with(LocalDensity.current) { scaled(BODY_SP * BODY_LINE_HEIGHT, style).toDp() }
+  // From the line, not converted on its own: large text is scaled up less than small text.
+  val leading = line * (1 - 1 / BODY_LINE_HEIGHT)
+  return when (gap) {
+    Gap.NONE -> 0.dp
+    Gap.SMALL -> SMALL_GAP_DP.dp
+    Gap.BESIDE_HEADING -> BESIDE_HEADING_DP.dp
+    Gap.HALF_LINE -> line / 2 - leading
+    Gap.LINE -> line - leading
+    Gap.BLOCK -> BLOCK_GAP_DP.dp
   }
 }
 
@@ -240,12 +268,13 @@ private fun BlockView(
   notes: NoteContext,
   responseLabel: String,
   speakers: Map<String, Rubric>,
+  gap: Gap,
   heading: @Composable (Heading) -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
-  val spacing = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+  val spacing = Modifier.fillMaxWidth().padding(top = gapHeight(gap, style))
   when (block) {
-    is Heading -> heading(block)
+    is Heading -> Box(Modifier.padding(top = gapHeight(gap, style))) { heading(block) }
     is Paragraph -> {
       val muted = colors.onSurfaceVariant
       val speaker = speakers[block.id]
