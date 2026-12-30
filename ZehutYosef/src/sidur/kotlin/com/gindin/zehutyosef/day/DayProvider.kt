@@ -38,7 +38,7 @@ enum class DaySource {
  */
 data class LiturgicalDay(
   val date: HebrewDate,
-  val service: Service,
+  val service: Service?,
   val source: DaySource,
   val changesAt: Instant? = null,
 )
@@ -60,19 +60,20 @@ class DayProvider(
 
   /**
    * The day for [service]: the civil date's Hebrew date, or the next one once the service's
-   * boundary has passed. A [chosenCivilDate] replaces the clock: it gives that date's Hebrew date,
-   * and the next one for Arvit, which is said at the start of the day.
+   * boundary has passed. With no service, for a prayer said at any time, such as a blessing after
+   * food, the day changes at sunset, as for Arvit. A [chosenCivilDate] replaces the clock: it gives
+   * that date's Hebrew date, and the next one for Arvit, which is said at the start of the day.
    */
-  suspend fun dayFor(service: Service, chosenCivilDate: LocalDate? = null): LiturgicalDay =
+  suspend fun dayFor(service: Service?, chosenCivilDate: LocalDate? = null): LiturgicalDay =
     if (chosenCivilDate != null) chosenDay(service, chosenCivilDate) else clockDay(service)
 
-  private fun chosenDay(service: Service, civil: LocalDate): LiturgicalDay {
+  private fun chosenDay(service: Service?, civil: LocalDate): LiturgicalDay {
     val date = hebrewDateOf(civil)
     val shown = if (service == Service.ARVIT) date.tomorrow() else date
     return LiturgicalDay(shown, service, DaySource.CHOSEN_DATE)
   }
 
-  private suspend fun clockDay(service: Service): LiturgicalDay {
+  private suspend fun clockDay(service: Service?): LiturgicalDay {
     val place = placeOrNull()
     val zone = place?.timeZone?.toZoneId() ?: clock.zone
     val now = ZonedDateTime.ofInstant(clock.instant(), zone)
@@ -131,11 +132,11 @@ class DayProvider(
     if (place == null) DaySource.FALLBACK_HOUR else DaySource.LOCATION
 
   /**
-   * Sunset (Arvit) or nightfall (Mincha) on [date] at [place]; null when the sun does not set or
-   * the stars do not come out there that day.
+   * Nightfall (Mincha) or sunset (Arvit, and a prayer with no service) on [date] at [place]; null
+   * when the sun does not set or the stars do not come out there that day.
    */
-  private fun boundaryOf(service: Service, date: HebrewDate, place: ZmanimLocation): Instant? {
-    val type = if (service == Service.ARVIT) Zmanim.Type.Shkia else Zmanim.Type.TzaitHacochavim
+  private fun boundaryOf(service: Service?, date: HebrewDate, place: ZmanimLocation): Instant? {
+    val type = if (service == Service.MINCHA) Zmanim.Type.TzaitHacochavim else Zmanim.Type.Shkia
     val time = date.getZmanim(place).findType(type)?.getDefault()?.getTime() ?: return null
     return Instant.ofEpochMilli(time.timeInMillis)
   }
@@ -145,7 +146,9 @@ class DayProvider(
     HebrewCalendar.getForDate(civil.year, civil.monthValue - 1, civil.dayOfMonth)
 
   companion object {
-    /** When the day changes for Arvit and Mincha if there is no location to say. */
+    /**
+     * When the day changes for Arvit, Mincha and a prayer with no service if there is no location.
+     */
     val FALLBACK_HOUR: LocalTime = LocalTime.of(19, 0)
 
     /** Mincha Gedola for [serviceNow] if there is no location to say. */

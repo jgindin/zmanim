@@ -7,6 +7,7 @@ package com.gindin.prayerengine.rules
 import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Service
+import com.gindin.prayerengine.model.dependsOnService
 import com.gindin.zmanlib.calendar.HebrewCalendar
 import com.gindin.zmanlib.calendar.HebrewDate
 import com.gindin.zmanlib.calendar.HebrewMonth
@@ -24,16 +25,22 @@ private const val LAST_OMER_DAY = 5
 
 /**
  * Answers the day rules for [date] and [service] from `:ZmanLib`'s Hebrew calendar, for the
- * reader's [custom] where a rule depends on it.
+ * reader's [custom] where a rule depends on it. With no [service], for a prayer said at any time of
+ * day, a rule that depends on the service ([Rule.dependsOnService]) cannot be answered.
  */
 public class ZmanLibRules(
   private val date: HebrewDate,
-  private val service: Service,
+  private val service: Service?,
   private val custom: Custom,
 ) : RuleEvaluator {
   private val details = date.getDetails()
 
-  override fun holds(rule: Rule): Boolean =
+  override fun holds(rule: Rule): Boolean {
+    require(service != null || !rule.dependsOnService) { "$rule depends on the service" }
+    return answer(rule)
+  }
+
+  private fun answer(rule: Rule): Boolean =
     when (rule) {
       Rule.TACHANUN -> tachanun()
       Rule.BAREKHENU_SUMMER -> barekhenu()
