@@ -242,6 +242,57 @@ class UT_ReaderViewModel {
     }
   }
 
+  private fun foodPassage(option: String) =
+    """{"type":"Conditional","id":"$option","condition":{"option":"$option"},"blocks":[""" +
+      """{"type":"Paragraph","id":"$option-p","segments":[{"id":"$option-s","runs":""" +
+      """[{"type":"TextRun","text":"$option"}]}]}]}"""
+
+  private val withBlessing = BookRepository { path ->
+    when (path) {
+      "book/blessing.json" ->
+        """{"formatVersion":1,"prayer":{"id":"blessing","title":"Blessing","blocks":[""" +
+          foodPassage("grains") +
+          "," +
+          foodPassage("wine") +
+          """],"notes":[],"selections":[{"id":"food","title":"Food","options":""" +
+          """[{"id":"grains","title":"Grains"},{"id":"wine","title":"Wine"}]}]}}"""
+      "book/book.json" ->
+        sampleBookText(path)
+          .replace(
+            "\"children\": [",
+            "\"children\": [ { \"id\": \"s-blessing\", \"title\": \"Blessing\", " +
+              "\"prayerId\": \"blessing\" },",
+          )
+      else -> sampleBookText(path)
+    }
+  }
+
+  @Test
+  fun everyOptionIsChosenUntilTheReaderChooses() = runTest {
+    val vm = viewModel(repo = withBlessing)
+    vm.openPrayer("blessing")
+
+    val shown = vm.state.value!!
+    assertEquals(null, shown.chosen)
+    assertEquals(setOf("grains-p", "wine-p"), shown.prayer.blockIds() - setOf("grains", "wine"))
+  }
+
+  @Test
+  fun theOptionsChosenForAPrayerAreKeptForIt() = runTest {
+    val vm = viewModel(repo = withBlessing)
+    vm.openPrayer("blessing")
+
+    vm.choose("blessing", setOf("wine"))
+    vm.openPrayer("mincha")
+    assertEquals(null, vm.state.value!!.chosen)
+    vm.openPrayer("blessing")
+
+    val shown = vm.state.value!!
+    assertEquals(setOf("wine"), shown.chosen)
+    assertTrue("wine-p" in shown.prayer.blockIds())
+    assertFalse("grains-p" in shown.prayer.blockIds())
+  }
+
   @Test
   fun aPrayerIsResolvedForItsOwnService() = runTest {
     val vm = viewModel(repo = withArvit)

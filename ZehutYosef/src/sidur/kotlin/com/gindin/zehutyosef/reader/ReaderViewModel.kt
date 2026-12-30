@@ -65,6 +65,11 @@ data class ReaderState(
   val choices: Map<String, Choice> = emptyMap(),
   /** The shown day's Shacharit, Mincha and Arvit, as far as they are converted. */
   val today: List<TodayPrayer> = emptyList(),
+  /**
+   * The options of the prayer's selections that the reader has chosen, or null when they have not
+   * chosen, which shows every option.
+   */
+  val chosen: Set<String>? = null,
 )
 
 /**
@@ -89,6 +94,8 @@ class ReaderViewModel(
     val prayerId: String? = null,
     // Changes when the day is to be worked out again.
     val refreshes: Int = 0,
+    // The options chosen for each prayer's selections, by prayer id.
+    val chosen: Map<String, Set<String>> = emptyMap(),
   )
 
   private val places = KeptLocation(clock, location)
@@ -149,6 +156,14 @@ class ReaderViewModel(
    * [state] then holds the last good result, if any.
    */
   val failed: StateFlow<Boolean> = failedFlow
+
+  /**
+   * Shows only the passages for [options] among the options of [prayerId]'s selections, for as long
+   * as the reader is open.
+   */
+  fun choose(prayerId: String, options: Set<String>) = selection.update {
+    it.copy(chosen = it.chosen + (prayerId to options))
+  }
 
   /** Shows the prayers of the civil [date]'s Hebrew day, or of today when [date] is null. */
   fun chooseDate(date: LocalDate?) = selection.update { it.copy(date = date) }
@@ -233,7 +248,8 @@ class ReaderViewModel(
       selected.prayerId ?: opened ?: openingPrayer(book, today).also { if (lookUp) opened = it }
     val raw = withContext(io) { repo.prayer(id) }
     val day = provider.dayFor(raw.service, selected.date)
-    val prayer = raw.resolve(ZmanLibRules(day.date, raw.service, custom), custom, wordings)
+    val chosen = selected.chosen[id]
+    val prayer = raw.resolve(ZmanLibRules(day.date, raw.service, custom), custom, wordings, chosen)
     return ReaderState(
       day,
       book,
@@ -242,6 +258,7 @@ class ReaderViewModel(
       selected.date,
       choicesOf(raw).associateBy { it.id },
       today,
+      chosen,
     )
   }
 

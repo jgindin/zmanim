@@ -29,19 +29,21 @@ import com.gindin.prayerengine.rules.RuleEvaluator
  * Returns this prayer as the reader shows it for a day and a custom: passages and [ConditionalRun]s
  * whose conditions fail are gone, a [Variant] is its [custom]'s wording, and a [Choice] is a
  * [Chosen] holding the option [wordings] names by choice id (the first option when it names none
- * the choice has). Notes attached to a conditional are dropped, since the conditional has been
- * decided, and so are the references to notes that are gone.
+ * the choice has). A condition's option holds when it is in [chosen], or always when [chosen] is
+ * null, the reader not having chosen yet. Notes attached to a conditional are dropped, since the
+ * conditional has been decided, and so are the references to notes that are gone.
  */
 public fun Prayer.resolve(
   rules: RuleEvaluator,
   custom: Custom,
   wordings: Map<String, String> = emptyMap(),
+  chosen: Set<String>? = null,
 ): Prayer {
   val conditionalIds = mutableSetOf<String>()
   collectConditionalIds(blocks, conditionalIds)
   val keptNotes = notes.filter { it.attachedTo == null || it.attachedTo !in conditionalIds }
   val noteIds = keptNotes.map { it.id }.toSet()
-  val resolver = Resolver(rules, custom, wordings, noteIds)
+  val resolver = Resolver(rules, custom, wordings, chosen, noteIds)
   return copy(
     blocks = resolver.blocks(blocks),
     notes = keptNotes.map { resolver.note(it) },
@@ -61,6 +63,7 @@ private class Resolver(
   private val rules: RuleEvaluator,
   private val userCustom: Custom,
   private val wordings: Map<String, String>,
+  private val chosen: Set<String>?,
   private val noteIds: Set<String>,
 ) {
   fun note(note: Note): Note = note.copy(runs = runs(note.runs))
@@ -101,5 +104,6 @@ private class Resolver(
 
   private fun Condition.holds(): Boolean =
     (this.rules.isEmpty() || this.rules.any { this@Resolver.rules.holds(it) } != negated) &&
-      (custom == null || custom == userCustom)
+      (custom == null || custom == userCustom) &&
+      (option == null || chosen == null || option in chosen)
 }

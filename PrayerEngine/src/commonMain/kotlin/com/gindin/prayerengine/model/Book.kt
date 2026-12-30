@@ -33,7 +33,8 @@ public data class Section(
 /**
  * One prayer: its blocks and the notes they refer to. [service] is the service it is said at, or
  * null for one said at any time of day, such as a blessing after food, whose conditions use no rule
- * that depends on the service ([Rule.dependsOnService]).
+ * that depends on the service ([Rule.dependsOnService]). [selections] are the questions the reader
+ * asks before showing it, such as what was eaten; a condition may name only one of their options.
  */
 @Serializable
 public data class Prayer(
@@ -42,4 +43,66 @@ public data class Prayer(
   val service: Service? = null,
   val blocks: List<Block>,
   val notes: List<Note>,
-)
+  val selections: List<Selection> = emptyList(),
+) {
+  init {
+    val options = selections.flatMap { s -> s.options.map { it.id } }
+    require(options.size == options.toSet().size) { "Two options share an id in prayer $id" }
+    val named = mutableSetOf<String>()
+    collectOptions(blocks, named)
+    val unknown = named - options.toSet()
+    require(unknown.isEmpty()) { "Prayer $id names options it does not declare: $unknown" }
+  }
+}
+
+/**
+ * A question the reader asks about a prayer, such as what was eaten, answered by choosing any of
+ * its [options]; every option is chosen until the reader chooses otherwise.
+ */
+@Serializable
+public data class Selection(val id: String, val title: String, val options: List<SelectionOption>) {
+  init {
+    require(options.isNotEmpty()) { "Selection $id has no options" }
+    require(options.map { it.id }.toSet().size == options.size) {
+      "Two options of selection $id share an id"
+    }
+  }
+}
+
+/** One answer to a [Selection]: the id a [Condition.option] names, and its [title]. */
+@Serializable public data class SelectionOption(val id: String, val title: String)
+
+private fun collectOptions(blocks: List<Block>, into: MutableSet<String>) {
+  for (block in blocks) {
+    when (block) {
+      is Heading -> {}
+      is Paragraph -> block.segments.forEach { collectOptionsInRuns(it.runs, into) }
+      is Rubric -> {
+        block.condition?.option?.let(into::add)
+        collectOptionsInRuns(block.runs, into)
+      }
+      is Conditional -> {
+        block.condition.option?.let(into::add)
+        collectOptions(block.blocks, into)
+      }
+    }
+  }
+}
+
+private fun collectOptionsInRuns(runs: List<Run>, into: MutableSet<String>) {
+  for (run in runs) {
+    when (run) {
+      is TextRun,
+      is NoteRef -> {}
+      is Variant -> run.byCustom.values.forEach { collectOptionsInRuns(it, into) }
+      is Response -> collectOptionsInRuns(run.runs, into)
+      is Link -> collectOptionsInRuns(run.runs, into)
+      is Choice -> run.options.forEach { collectOptionsInRuns(it.runs, into) }
+      is Chosen -> collectOptionsInRuns(run.runs, into)
+      is ConditionalRun -> {
+        run.condition.option?.let(into::add)
+        collectOptionsInRuns(run.runs, into)
+      }
+    }
+  }
+}

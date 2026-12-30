@@ -6,6 +6,7 @@ package com.gindin.zehutyosef.reader
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -100,7 +101,9 @@ internal fun flatten(blocks: List<Block>): List<Block> = blocks.flatMap {
  * so a caller can scroll it; [insetTop] is false when something above the screen already clears the
  * status bar. A wording that the user can change (a [Chosen] run whose choice is in [choices], the
  * prayer's unresolved choices by id, with more than one option) has a marker after it; picking
- * another option in its sheet calls [onPickWording].
+ * another option in its sheet calls [onPickWording]. The prayer's selections, if it has any, are
+ * asked above the text (see [SelectionsBar]), with [chosen] the options chosen and [onChoose] what
+ * hears a change.
  */
 @Composable
 fun PrayerScreen(
@@ -112,6 +115,8 @@ fun PrayerScreen(
   insetTop: Boolean = true,
   choices: Map<String, Choice> = emptyMap(),
   onPickWording: (choiceId: String, optionId: String) -> Unit = { _, _ -> },
+  chosen: Set<String>? = null,
+  onChoose: (Set<String>) -> Unit = {},
 ) {
   ReaderTheme(style.theme) {
     PrayerContent(
@@ -123,6 +128,8 @@ fun PrayerScreen(
       insetTop,
       choices,
       onPickWording,
+      chosen,
+      onChoose,
     )
   }
 }
@@ -138,6 +145,8 @@ internal fun PrayerContent(
   insetTop: Boolean = true,
   choices: Map<String, Choice> = emptyMap(),
   onPickWording: (choiceId: String, optionId: String) -> Unit = { _, _ -> },
+  chosen: Set<String>? = null,
+  onChoose: (Set<String>) -> Unit = {},
 ) {
   val colors = MaterialTheme.colorScheme
   val blocks = remember(prayer) { flatten(prayer.blocks) }
@@ -150,18 +159,24 @@ internal fun PrayerContent(
     }
   val family = rememberFontFamily(style.font)
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-    Box(Modifier.fillMaxSize().background(colors.background)) {
+    // The selections sit above the list, not in it: the reader finds a block by its index there.
+    Column(Modifier.fillMaxSize().background(colors.background)) {
       val insets = WindowInsets.safeDrawing.asPaddingValues()
+      val topInset = if (insetTop) insets.calculateTopPadding() else 0.dp
+      val asking = prayer.selections.isNotEmpty()
+      if (asking) {
+        SelectionsBar(prayer.selections, chosen, onChoose, Modifier.padding(top = topInset))
+      }
       LazyColumn(
         contentPadding =
           PaddingValues(
             start = 12.dp,
             end = 12.dp,
-            top = (if (insetTop) insets.calculateTopPadding() else 0.dp) + 12.dp,
+            top = (if (asking) 0.dp else topInset) + 12.dp,
             bottom = insets.calculateBottomPadding() + 12.dp,
           ),
         state = listState,
-        modifier = Modifier.fillMaxSize().testTag(PRAYER_LIST_TAG),
+        modifier = Modifier.weight(1f).fillMaxWidth().testTag(PRAYER_LIST_TAG),
       ) {
         items(blocks, key = { it.id }) { block ->
           BlockView(block, style, family, notes, responseLabel) { heading ->
