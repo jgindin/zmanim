@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -179,7 +180,15 @@ fun SettingsScreen(
           )
         }
       }
-      LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(SETTINGS_LIST_TAG)) {
+      // The preview sits below the list on the appearance tab and keeps clear of the navigation
+      //  bar itself; on the others the list's last row must.
+      val bottom =
+        if (tab == SettingsTab.APPEARANCE) 0.dp
+        else WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+      LazyColumn(
+        Modifier.weight(1f).fillMaxWidth().testTag(SETTINGS_LIST_TAG),
+        contentPadding = PaddingValues(bottom = bottom),
+      ) {
         when (tab) {
           SettingsTab.APPEARANCE -> {
             item { ThemeSection(settings) }
