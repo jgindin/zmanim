@@ -9,6 +9,7 @@ import com.gindin.prayerengine.model.ChoiceOption
 import com.gindin.prayerengine.model.Condition
 import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.Custom
+import com.gindin.prayerengine.model.Framed
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.NoteRef
 import com.gindin.prayerengine.model.Paragraph
@@ -133,5 +134,18 @@ class UT_WordingContext {
       )
 
     assertEquals(listOf(ChoiceInContext(choice("c"))), found)
+  }
+
+  @Test
+  fun aChoiceInsideAFrameHasItsSectionToo() {
+    val found =
+      choicesInContext(
+        prayer(
+          Heading("h", "Invented part", 2),
+          Framed("f", "Frame", listOf(Paragraph("p1", listOf(Segment("s1", listOf(choice("c"))))))),
+        )
+      )
+
+    assertEquals("Invented part", found.single().section)
   }
 }

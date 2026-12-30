@@ -8,6 +8,7 @@ import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Condition
 import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.ConditionalRun
+import com.gindin.prayerengine.model.Framed
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Paragraph
 import com.gindin.prayerengine.model.Prayer
@@ -71,6 +72,17 @@ class UT_SelectionHeadings {
       )
 
     assertEquals(mapOf("food" to "h1", "drink" to "h2"), p.selectionHeadings())
+  }
+
+  @Test
+  fun aPassageInsideAFrameCounts() {
+    val p =
+      prayer(
+        Heading("h1", "One", 1),
+        Framed("f", null, listOf(Conditional("c0", Condition(option = "c"), listOf(text("t1"))))),
+      )
+
+    assertEquals(mapOf("drink" to "h1"), p.selectionHeadings())
   }
 
   @Test

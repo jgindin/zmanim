@@ -12,6 +12,7 @@ import com.gindin.prayerengine.model.Condition
 import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
+import com.gindin.prayerengine.model.Framed
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Link
 import com.gindin.prayerengine.model.Note
@@ -58,6 +59,7 @@ private fun collectConditionalIds(blocks: List<Block>, into: MutableSet<String>)
       into.add(block.id)
       collectConditionalIds(block.blocks, into)
     }
+    if (block is Framed) collectConditionalIds(block.blocks, into)
   }
 }
 
@@ -80,6 +82,9 @@ private class Resolver(
         if (block.condition.holdsOrAbsent()) listOf(block.copy(runs = runs(block.runs)))
         else emptyList()
       is Conditional -> if (block.condition.holds()) blocks(block.blocks) else emptyList()
+      // A frame with nothing left in it for the day is not shown.
+      is Framed ->
+        blocks(block.blocks).let { if (it.isEmpty()) it else listOf(block.copy(blocks = it)) }
     }
 
   private fun segment(segment: Segment): Segment = segment.copy(runs = runs(segment.runs))

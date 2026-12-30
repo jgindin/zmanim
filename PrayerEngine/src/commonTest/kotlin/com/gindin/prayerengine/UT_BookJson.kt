@@ -14,6 +14,7 @@ import com.gindin.prayerengine.model.Condition
 import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
+import com.gindin.prayerengine.model.Framed
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Link
 import com.gindin.prayerengine.model.Note
@@ -95,6 +96,8 @@ class UT_BookJson {
           Condition(listOf(Rule.TACHANUN, Rule.PURIM), negated = true, custom = Custom.TURKISH),
         ),
         Rubric("r2", listOf(TextRun("do")), RubricRole.INSTRUCTION),
+        Framed("f1", "Framed", listOf(Rubric("r3", listOf(TextRun("in")), RubricRole.INSTRUCTION))),
+        Framed("f2", null, emptyList()),
         Conditional(
           "k1",
           Condition(role = SpeakerRole.HAZZAN_REPETITION),
@@ -195,6 +198,7 @@ class UT_BookJson {
         "ConditionalRun",
         "Aside",
         "Series",
+        "Framed",
       )
       .forEach { assertTrue(json.contains("\"type\":\"$it\""), "$it in $json") }
   }
@@ -385,6 +389,14 @@ class UT_BookJson {
         blocks = listOf(Paragraph("a", listOf(Segment("a.s", listOf(run))))),
         notes = emptyList(),
       )
+    }
+  }
+
+  @Test
+  fun anOptionNamedInsideAFrameMustBeDeclaredToo() {
+    val inside = Conditional("c", Condition(option = "wine"), emptyList())
+    assertFailsWith<IllegalArgumentException> {
+      Prayer("p", "T", blocks = listOf(Framed("f", null, listOf(inside))), notes = emptyList())
     }
   }
 

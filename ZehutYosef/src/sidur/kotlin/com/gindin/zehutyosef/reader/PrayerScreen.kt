@@ -18,10 +18,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -63,6 +65,7 @@ import com.gindin.prayerengine.model.Chosen
 import com.gindin.prayerengine.model.Conditional
 import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Custom
+import com.gindin.prayerengine.model.Framed
 import com.gindin.prayerengine.model.Heading
 import com.gindin.prayerengine.model.Link
 import com.gindin.prayerengine.model.Note
@@ -319,8 +322,59 @@ private fun BlockView(
           textAlign = TextAlign.Start,
         )
       }
+    is Framed -> FramedView(block, style, family, notes, responseLabel, gap, heading)
     // flatten() has already replaced every Conditional with its contents.
     is Conditional -> Unit
+  }
+}
+
+/**
+ * A passage the book prints in a frame: an outlined card holding its title, centered and bold as
+ * printed, and its blocks, spaced among themselves as the text outside it is. It is one row of the
+ * list, so the blocks inside it are not found by their index.
+ */
+@Composable
+private fun FramedView(
+  framed: Framed,
+  style: ReaderStyle,
+  family: FontFamily,
+  notes: NoteContext,
+  responseLabel: String,
+  gap: Gap,
+  heading: @Composable (Heading) -> Unit,
+) {
+  val inner = remember(framed) { flatten(framed.blocks) }
+  val innerSpeakers = remember(inner) { speakers(inner) }
+  val innerGaps = remember(inner, innerSpeakers) { gapsBefore(inner, innerSpeakers) }
+  OutlinedCard(
+    modifier = Modifier.fillMaxWidth().padding(top = gapHeight(gap, style)),
+    colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+  ) {
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+      framed.title?.let {
+        Text(
+          text = it,
+          modifier = Modifier.fillMaxWidth(),
+          color = MaterialTheme.colorScheme.onBackground,
+          fontFamily = family,
+          fontWeight = FontWeight.Bold,
+          fontSize = scaled(BODY_SP, style),
+          textAlign = TextAlign.Center,
+        )
+      }
+      inner.forEachIndexed { index, block ->
+        BlockView(
+          block,
+          style,
+          family,
+          notes,
+          responseLabel,
+          innerSpeakers,
+          innerGaps[index],
+          heading,
+        )
+      }
+    }
   }
 }
 
