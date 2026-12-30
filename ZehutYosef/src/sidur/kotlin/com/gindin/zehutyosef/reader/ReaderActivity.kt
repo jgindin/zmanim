@@ -145,6 +145,7 @@ class ReaderActivity : ComponentActivity() {
               onPickWording = settings::setWording,
               today = state.today,
               chosen = state.chosen,
+              selectionHeadings = state.selectionHeadings,
               onChoose = { viewModel.choose(state.prayer.id, it) },
             )
           }

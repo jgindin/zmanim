@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.gindin.prayerengine.model.Selection
@@ -24,7 +25,8 @@ import com.gindin.prayerengine.model.Selection
  * A prayer's [selections], each as its title and a chip for each option, selected when the option
  * is in [chosen] (every option when [chosen] is null). Tapping a chip calls [onChoose] with the
  * options chosen once it is turned on or off. The titles are the book's English, so the bar reads
- * left to right.
+ * left to right. [inset] keeps the bar clear of the screen's sides; in the text, which has its own
+ * margins, it is zero.
  */
 @Composable
 internal fun SelectionsBar(
@@ -32,11 +34,12 @@ internal fun SelectionsBar(
   chosen: Set<String>?,
   onChoose: (Set<String>) -> Unit,
   modifier: Modifier = Modifier,
+  inset: Dp = 12.dp,
 ) {
   val all = selections.flatMap { s -> s.options.map { it.id } }
   val current = chosen ?: all.toSet()
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = inset, vertical = 4.dp)) {
       for (selection in selections) {
         Text(
           selection.title,
