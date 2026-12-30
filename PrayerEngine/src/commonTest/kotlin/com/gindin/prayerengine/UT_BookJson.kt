@@ -4,6 +4,7 @@
 
 package com.gindin.prayerengine
 
+import com.gindin.prayerengine.model.Aside
 import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Book
 import com.gindin.prayerengine.model.Choice
@@ -52,6 +53,7 @@ class UT_BookJson {
           )
         ),
         Response(listOf(TextRun("amen"))),
+        Aside(listOf(TextRun("if ten, add"), TextRun("word", bold = true))),
         Link(listOf(TextRun("see")), "p2"),
         Link(listOf(TextRun("pending")), null),
         Choice(
@@ -346,6 +348,19 @@ class UT_BookJson {
   @Test
   fun anOptionNamedInsideAParagraphMustBeDeclaredToo() {
     val run = ConditionalRun(Condition(option = "wine"), listOf(TextRun("x")))
+    assertFailsWith<IllegalArgumentException> {
+      Prayer(
+        "p",
+        "T",
+        blocks = listOf(Paragraph("a", listOf(Segment("a.s", listOf(run))))),
+        notes = emptyList(),
+      )
+    }
+  }
+
+  @Test
+  fun anOptionNamedInsideAnAsideMustBeDeclaredToo() {
+    val run = Aside(listOf(ConditionalRun(Condition(option = "wine"), listOf(TextRun("x")))))
     assertFailsWith<IllegalArgumentException> {
       Prayer(
         "p",

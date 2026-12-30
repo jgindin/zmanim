@@ -26,6 +26,12 @@ public data class Variant(val byCustom: Map<Custom, List<Run>>) : Run
 /** Text said by the congregation during the repetition. */
 @Serializable @SerialName("Response") public data class Response(val runs: List<Run>) : Run
 
+/**
+ * A short instruction inside a paragraph, such as when to add a word. It is read, not said, and it
+ * stays within its paragraph so the words around it read as one line.
+ */
+@Serializable @SerialName("Aside") public data class Aside(val runs: List<Run>) : Run
+
 /** Text that links to another place; a null target is pending and shows no link. */
 @Serializable
 @SerialName("Link")

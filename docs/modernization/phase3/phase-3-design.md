@@ -166,6 +166,7 @@ A tree, from the table of contents down to inline text:
   - a **link** to another place in the book, from a page reference;
   - a **wording choice** (D24): the book's printed wording and an alternative, from a "Some say" footnote (`ALT_WORDING`) or an inline "(נ״א …)", of which the reader shows only the one the user chose.
 - **Selections:** a question a prayer asks before it is shown, such as Me'en Shalosh's "What did you eat?", with its options (grains, wine, fruit). A condition may name one option, and holds when the reader has chosen it. Every option is chosen until the reader chooses otherwise, so the text is complete by default. A prayer declares its selections, and a condition may name only one of their options.
+- **Asides:** a short instruction inside a paragraph, such as the zimmun's "If ten or more, add אֱלֹהֵֽינוּ", is an aside run. It stays within the paragraph, so the words on either side read as one line.
 - **`Note`**: a footnote with its anchor and its **kind**:
   - `SOURCE` ("Exodus 30, 34-36");
   - `ACTION` (a physical instruction, such as "At each קָדוֹשׁ raise the heels slightly");
@@ -229,6 +230,7 @@ The roadmap's sketch (`Prayer`/`PrayerSection`/`PrayerBlock`) is the starting po
   - **Default B:** a note is a small marker in the text, and tapping it opens a bottom sheet with the note (mockup: `.superpowers/brainstorm/170717-1796181603/content/footnotes.html`, option B; local and not committed).
   - **Setting A:** notes of kind `ACTION` appear inline as a quiet line at their place. The other kinds stay as markers.
 - **Selections:** a prayer with selections asks them above its text, each option a stock Material filter chip, any combination allowed; the passages for options not chosen are not shown. The reader keeps each prayer's choice while it is open, and starts again from every option.
+- **Asides:** an aside is shown in the muted color, in italics and in parentheses, as instructions are, without breaking its line.
 - **Table of contents:** a drawer listing the section tree, so the user can jump straight to any section, including headings inside a prayer (for example Ashre, the Amidah, Kedusha). With only Mincha it is short; its structure does not change as the siddur grows (D12).
 - **Bookmarks (D5, D27):**
   - the user bookmarks a heading (for example Ashre) with the toggle beside it, and jumps to it from the drawer's Bookmarks view (`reader-chrome-design.md`);

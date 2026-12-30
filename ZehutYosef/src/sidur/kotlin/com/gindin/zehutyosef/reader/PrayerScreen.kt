@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gindin.prayerengine.model.Aside
 import com.gindin.prayerengine.model.Block
 import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Chosen
@@ -349,13 +350,14 @@ internal fun Run.shown(): List<Run>? =
     is ConditionalRun -> runs
     is TextRun,
     is Response,
+    is Aside,
     is NoteRef -> null
   }
 
 /**
- * Appends [runs]. A [Response] is in parentheses and muted. A run that stands for a word or more of
- * its own (a response, variant, choice or link) is set off from its neighbors by a space where the
- * neighboring text has none.
+ * Appends [runs]. A [Response] is in parentheses and muted, and an [Aside] also in italics, as
+ * instructions are. A run that stands for a word or more of its own (a response, variant, choice or
+ * link) is set off from its neighbors by a space where the neighboring text has none.
  */
 internal fun AnnotatedString.Builder.appendRuns(
   runs: List<Run>,
@@ -374,6 +376,15 @@ internal fun AnnotatedString.Builder.appendRuns(
       is Response -> {
         padWithSpace()
         withStyle(SpanStyle(color = muted)) {
+          append('(')
+          appendRuns(run.runs, muted, notes)
+          append(')')
+        }
+        afterInline = true
+      }
+      is Aside -> {
+        padWithSpace()
+        withStyle(SpanStyle(color = muted, fontStyle = FontStyle.Italic)) {
           append('(')
           appendRuns(run.runs, muted, notes)
           append(')')
@@ -419,6 +430,7 @@ private fun describeRuns(runs: List<Run>, responseLabel: String): String =
     when (run) {
       is TextRun -> run.text
       is Response -> " $responseLabel: ${describeRuns(run.runs, responseLabel)} "
+      is Aside -> " (${describeRuns(run.runs, responseLabel)}) "
       is NoteRef -> ""
       else -> describeRuns(run.shown().orEmpty(), responseLabel)
     }
