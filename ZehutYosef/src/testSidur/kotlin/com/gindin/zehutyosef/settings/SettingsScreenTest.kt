@@ -41,6 +41,7 @@ import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.resolve
 import com.gindin.prayerengine.rules.ZmanLibRules
 import com.gindin.zehutyosef.R
+import com.gindin.zehutyosef.reader.BookChoice
 import com.gindin.zehutyosef.reader.NoteStyle
 import com.gindin.zehutyosef.reader.PrayerScreen
 import com.gindin.zehutyosef.reader.ReaderFont
@@ -123,6 +124,33 @@ class SettingsScreenTest {
     compose.onNodeWithTag(wordingOptionTag("ch1", "ch1-b")).assertIsSelected()
     assertEquals(mapOf("ch1" to "ch1-b"), settings.wordings.value)
     assertEquals("ch1-b", chosenOptionId(resolved(settings), "ch1"))
+  }
+
+  @Test
+  fun oneAnswerAppliesToEveryChoiceWithTheSameWordings() {
+    val mincha = repo.choices().single()
+    val sameInArvit =
+      BookChoice(
+        "Arvit",
+        mincha.choice.copy(
+          id = "ch2",
+          options = mincha.choice.options.map { it.copy(id = it.id.replace("ch1", "ch2")) },
+        ),
+      )
+    settings.setTheme(ThemeChoice.LIGHT)
+    compose.setContent { SettingsScreen(settings, listOf(mincha, sameInArvit)) {} }
+    openTab(SettingsTab.PRAYER)
+    compose.onNodeWithTag(SETTINGS_LIST_TAG).performScrollToNode(hasTestTag(wordingTag("ch1")))
+
+    compose.onNodeWithTag(wordingTag("ch2")).assertDoesNotExist()
+    compose
+      .onNodeWithText(
+        context.getString(R.string.settings_wording_in, "${mincha.prayerTitle}, Arvit")
+      )
+      .assertExists()
+    compose.onNodeWithTag(wordingOptionTag("ch1", "ch1-b")).performClick()
+
+    assertEquals(mapOf("ch1" to "ch1-b", "ch2" to "ch2-b"), settings.wordings.value)
   }
 
   @Test
