@@ -79,6 +79,7 @@ import com.gindin.prayerengine.model.Prayer
 import com.gindin.prayerengine.model.Response
 import com.gindin.prayerengine.model.Rubric
 import com.gindin.prayerengine.model.Run
+import com.gindin.prayerengine.model.Series
 import com.gindin.prayerengine.model.TextRun
 import com.gindin.prayerengine.model.Variant
 import com.gindin.zehutyosef.R
@@ -450,6 +451,7 @@ private fun collectRuns(runs: List<Run>, into: MutableList<Run>) {
         is Aside -> listOf(run.runs)
         is Link -> listOf(run.runs)
         is ConditionalRun -> listOf(run.runs)
+        is Series -> run.items.flatMap { listOf(it.first, it.following) }
         is TextRun,
         is NoteRef -> emptyList()
       }

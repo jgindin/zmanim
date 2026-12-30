@@ -23,6 +23,10 @@ import com.gindin.prayerengine.model.RubricRole
 import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Run
 import com.gindin.prayerengine.model.Segment
+import com.gindin.prayerengine.model.Selection
+import com.gindin.prayerengine.model.SelectionOption
+import com.gindin.prayerengine.model.Series
+import com.gindin.prayerengine.model.SeriesItem
 import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.model.TextRun
 import com.gindin.prayerengine.model.Variant
@@ -138,6 +142,34 @@ class UT_PrayerText {
     val found = speakers(listOf(who, p1, instruction, p2, lonely, Heading("h", "H", 1)))
 
     assertEquals(mapOf("p1" to who), found)
+  }
+
+  @Test
+  fun aChoiceInsideASeriesItemIsOffered() {
+    val choice = Choice("ch", listOf(ChoiceOption("o1", listOf(t("first")))))
+    val series = Series(listOf(SeriesItem(Condition(option = "x"), listOf(t("a")), listOf(choice))))
+    val prayer =
+      Prayer(
+        "p",
+        "P",
+        Service.MINCHA,
+        listOf(paragraph(series)),
+        emptyList(),
+        listOf(Selection("s", "S", listOf(SelectionOption("x", "X")))),
+      )
+    assertEquals(listOf(choice), choicesOf(prayer))
+  }
+
+  @Test
+  fun aSeriesShowsEveryItemUntilResolved() {
+    val series =
+      Series(
+        listOf(
+          SeriesItem(Condition(option = "x"), listOf(t("al x")), listOf(t("ve'al x"))),
+          SeriesItem(Condition(option = "y"), listOf(t("al y")), listOf(t("ve'al y"))),
+        )
+      )
+    assertEquals("a al x, ve'al y b", text(t("a "), series, t(" b")))
   }
 
   @Test

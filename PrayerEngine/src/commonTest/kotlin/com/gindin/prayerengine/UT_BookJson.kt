@@ -29,6 +29,8 @@ import com.gindin.prayerengine.model.Section
 import com.gindin.prayerengine.model.Segment
 import com.gindin.prayerengine.model.Selection
 import com.gindin.prayerengine.model.SelectionOption
+import com.gindin.prayerengine.model.Series
+import com.gindin.prayerengine.model.SeriesItem
 import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.model.SpeakerRole
 import com.gindin.prayerengine.model.TextRun
@@ -40,6 +42,18 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class UT_BookJson {
+  private val series =
+    Series(
+      listOf(
+        SeriesItem(
+          Condition(rules = listOf(Rule.SHABBAT)),
+          listOf(TextRun("al")),
+          listOf(TextRun("ve'al")),
+        )
+      ),
+      separator = "; ",
+    )
+
   private fun samplePrayer(): Prayer {
     val runs =
       listOf(
@@ -54,6 +68,7 @@ class UT_BookJson {
         ),
         Response(listOf(TextRun("amen"))),
         Aside(listOf(TextRun("if ten, add"), TextRun("word", bold = true))),
+        series,
         Link(listOf(TextRun("see")), "p2"),
         Link(listOf(TextRun("pending")), null),
         Choice(
@@ -178,6 +193,8 @@ class UT_BookJson {
         "Choice",
         "Chosen",
         "ConditionalRun",
+        "Aside",
+        "Series",
       )
       .forEach { assertTrue(json.contains("\"type\":\"$it\""), "$it in $json") }
   }
@@ -366,6 +383,19 @@ class UT_BookJson {
         "p",
         "T",
         blocks = listOf(Paragraph("a", listOf(Segment("a.s", listOf(run))))),
+        notes = emptyList(),
+      )
+    }
+  }
+
+  @Test
+  fun anOptionNamedByASeriesItemMustBeDeclaredToo() {
+    val item = SeriesItem(Condition(option = "wine"), listOf(TextRun("x")), listOf(TextRun("y")))
+    assertFailsWith<IllegalArgumentException> {
+      Prayer(
+        "p",
+        "T",
+        blocks = listOf(Paragraph("a", listOf(Segment("a.s", listOf(Series(listOf(item))))))),
         notes = emptyList(),
       )
     }
