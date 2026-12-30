@@ -103,7 +103,8 @@ internal fun headingEntries(blocks: List<Block>): List<Pair<Int, Heading>> =
  * shown, null for today), or null for a return to today. With [onOpenSettings], the drawer has a
  * settings row at its bottom. [choices] and [onPickWording] are the prayer's changeable wordings
  * and what to do when one is picked (see [PrayerScreen]), and [chosen] and [onChoose] the options
- * of its selections. The drawer lists [today], the shown day's prayers, first.
+ * of its selections, each asked under its heading in [selectionHeadings]. The drawer lists [today],
+ * the shown day's prayers, first.
  */
 @Composable
 fun ReaderScreen(
@@ -121,6 +122,7 @@ fun ReaderScreen(
   today: List<TodayPrayer> = emptyList(),
   chosen: Set<String>? = null,
   onChoose: (Set<String>) -> Unit = {},
+  selectionHeadings: Map<String, String> = emptyMap(),
 ) {
   ReaderTheme(style.theme) {
     ReaderContent(
@@ -134,20 +136,22 @@ fun ReaderScreen(
       onChooseDate,
       onOpenSettings,
       today,
-      PrayerAnswers(choices, onPickWording, chosen, onChoose),
+      PrayerAnswers(choices, onPickWording, chosen, onChoose, selectionHeadings),
     )
   }
 }
 
 /**
  * What the reader may answer in the shown prayer: its changeable wordings ([choices], with
- * [onPickWording]) and the options of its selections ([chosen], with [onChoose]).
+ * [onPickWording]) and the options of its selections ([chosen], with [onChoose]), each asked under
+ * its heading in [selectionHeadings].
  */
 private class PrayerAnswers(
   val choices: Map<String, Choice>,
   val onPickWording: (choiceId: String, optionId: String) -> Unit,
   val chosen: Set<String>?,
   val onChoose: (Set<String>) -> Unit,
+  val selectionHeadings: Map<String, String>,
 )
 
 /** A place in a prayer that is not shown yet: a section's anchor block or a bookmark's heading. */
@@ -295,6 +299,7 @@ private fun PrayerWithSnackbar(
       answers.onPickWording,
       answers.chosen,
       answers.onChoose,
+      answers.selectionHeadings,
     )
     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
   }

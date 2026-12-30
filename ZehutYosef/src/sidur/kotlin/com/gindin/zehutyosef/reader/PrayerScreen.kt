@@ -69,6 +69,7 @@ import com.gindin.prayerengine.model.Prayer
 import com.gindin.prayerengine.model.Response
 import com.gindin.prayerengine.model.Rubric
 import com.gindin.prayerengine.model.Run
+import com.gindin.prayerengine.model.Selection
 import com.gindin.prayerengine.model.TextRun
 import com.gindin.prayerengine.model.Variant
 import com.gindin.zehutyosef.R
@@ -104,8 +105,9 @@ internal fun flatten(blocks: List<Block>): List<Block> = blocks.flatMap {
  * status bar. A wording that the user can change (a [Chosen] run whose choice is in [choices], the
  * prayer's unresolved choices by id, with more than one option) has a marker after it; picking
  * another option in its sheet calls [onPickWording]. The prayer's selections, if it has any, are
- * asked above the text (see [SelectionsBar]), with [chosen] the options chosen and [onChoose] what
- * hears a change.
+ * asked under their headings in [selectionHeadings], by selection id, and above the text when they
+ * have none there (see [SelectionsBar]), with [chosen] the options chosen and [onChoose] what hears
+ * a change.
  */
 @Composable
 fun PrayerScreen(
@@ -119,6 +121,7 @@ fun PrayerScreen(
   onPickWording: (choiceId: String, optionId: String) -> Unit = { _, _ -> },
   chosen: Set<String>? = null,
   onChoose: (Set<String>) -> Unit = {},
+  selectionHeadings: Map<String, String> = emptyMap(),
 ) {
   ReaderTheme(style.theme) {
     PrayerContent(
@@ -132,6 +135,7 @@ fun PrayerScreen(
       onPickWording,
       chosen,
       onChoose,
+      selectionHeadings,
     )
   }
 }
@@ -149,9 +153,13 @@ internal fun PrayerContent(
   onPickWording: (choiceId: String, optionId: String) -> Unit = { _, _ -> },
   chosen: Set<String>? = null,
   onChoose: (Set<String>) -> Unit = {},
+  selectionHeadings: Map<String, String> = emptyMap(),
 ) {
   val colors = MaterialTheme.colorScheme
   val blocks = remember(prayer) { flatten(prayer.blocks) }
+  val underHeading =
+    remember(prayer, selectionHeadings) { underHeadings(prayer, blocks, selectionHeadings) }
+  val above = prayer.selections.filter { s -> underHeading.values.none { s in it } }
   val responseLabel = stringResource(R.string.reader_response_description)
   var openNote by remember { mutableStateOf<Note?>(null) }
   var openChoice by remember { mutableStateOf<Choice?>(null) }
@@ -161,13 +169,14 @@ internal fun PrayerContent(
     }
   val family = rememberFontFamily(style.font)
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-    // The selections sit above the list, not in it: the reader finds a block by its index there.
+    // A selection under a heading is drawn in that heading's row, and one above the text outside
+    //  the list, so the list keeps one row per block: the reader finds a block by its index there.
     Column(Modifier.fillMaxSize().background(colors.background)) {
       val insets = WindowInsets.safeDrawing.asPaddingValues()
       val topInset = if (insetTop) insets.calculateTopPadding() else 0.dp
-      val asking = prayer.selections.isNotEmpty()
+      val asking = above.isNotEmpty()
       if (asking) {
-        SelectionsBar(prayer.selections, chosen, onChoose, Modifier.padding(top = topInset))
+        SelectionsBar(above, chosen, onChoose, Modifier.padding(top = topInset))
       }
       LazyColumn(
         contentPadding =
@@ -182,7 +191,10 @@ internal fun PrayerContent(
       ) {
         items(blocks, key = { it.id }) { block ->
           BlockView(block, style, family, notes, responseLabel) { heading ->
-            HeadingView(heading, style, family, bookmarked, onToggleBookmark)
+            Column {
+              HeadingView(heading, style, family, bookmarked, onToggleBookmark)
+              underHeading[heading.id]?.let { SelectionsBar(it, chosen, onChoose, inset = 0.dp) }
+            }
           }
         }
       }
@@ -199,6 +211,22 @@ internal fun PrayerContent(
       }
     }
   }
+}
+
+/**
+ * The selections of [prayer] to ask under each heading, by heading id: each under its heading in
+ * [selectionHeadings] when that heading is among the shown [blocks]. The rest are asked above the
+ * text.
+ */
+private fun underHeadings(
+  prayer: Prayer,
+  blocks: List<Block>,
+  selectionHeadings: Map<String, String>,
+): Map<String, List<Selection>> {
+  val shown = blocks.mapTo(HashSet()) { it.id }
+  return prayer.selections
+    .filter { selectionHeadings[it.id] in shown }
+    .groupBy { selectionHeadings.getValue(it.id) }
 }
 
 @Composable

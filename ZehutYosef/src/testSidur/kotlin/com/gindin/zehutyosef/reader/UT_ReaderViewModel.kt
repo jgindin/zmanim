@@ -251,6 +251,7 @@ class UT_ReaderViewModel {
     when (path) {
       "book/blessing.json" ->
         """{"formatVersion":1,"prayer":{"id":"blessing","title":"Blessing","blocks":[""" +
+          """{"type":"Heading","id":"food-heading","text":"Food","level":1},""" +
           foodPassage("grains") +
           "," +
           foodPassage("wine") +
@@ -274,7 +275,10 @@ class UT_ReaderViewModel {
 
     val shown = vm.state.value!!
     assertEquals(null, shown.chosen)
-    assertEquals(setOf("grains-p", "wine-p"), shown.prayer.blockIds() - setOf("grains", "wine"))
+    assertEquals(
+      setOf("grains-p", "wine-p"),
+      shown.prayer.blockIds() - setOf("food-heading", "grains", "wine"),
+    )
   }
 
   @Test
@@ -291,6 +295,16 @@ class UT_ReaderViewModel {
     assertEquals(setOf("wine"), shown.chosen)
     assertTrue("wine-p" in shown.prayer.blockIds())
     assertFalse("grains-p" in shown.prayer.blockIds())
+  }
+
+  @Test
+  fun aSelectionKeepsItsHeadingWhenEveryOptionIsTurnedOff() = runTest {
+    val vm = viewModel(repo = withBlessing)
+    vm.openPrayer("blessing")
+
+    vm.choose("blessing", emptySet())
+
+    assertEquals(mapOf("food" to "food-heading"), vm.state.value!!.selectionHeadings)
   }
 
   @Test

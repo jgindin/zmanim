@@ -72,6 +72,33 @@ public data class Selection(val id: String, val title: String, val options: List
 /** One answer to a [Selection]: the id a [Condition.option] names, and its [title]. */
 @Serializable public data class SelectionOption(val id: String, val title: String)
 
+/**
+ * The heading each of the prayer's selections is asked under, by selection id: the last heading
+ * before the first passage that names one of its options. It is worked out from the prayer as the
+ * book has it, so it stays put whatever options the reader turns off. A selection with no heading
+ * before its first passage, or whose options no passage names, has no entry.
+ */
+public fun Prayer.selectionHeadings(): Map<String, String> {
+  val selectionOf = selections.flatMap { s -> s.options.map { it.id to s.id } }.toMap()
+  val found = mutableMapOf<String, String>()
+  var heading: String? = null
+  fun visit(blocks: List<Block>) {
+    for (block in blocks) {
+      if (block is Heading) heading = block.id
+      val named = mutableSetOf<String>()
+      when (block) {
+        is Conditional -> block.condition.option?.let(named::add)
+        else -> collectOptions(listOf(block), named)
+      }
+      val at = heading
+      if (at != null) named.mapNotNull(selectionOf::get).forEach { found.putIfAbsent(it, at) }
+      if (block is Conditional) visit(block.blocks)
+    }
+  }
+  visit(blocks)
+  return found
+}
+
 private fun collectOptions(blocks: List<Block>, into: MutableSet<String>) {
   for (block in blocks) {
     when (block) {

@@ -11,6 +11,7 @@ import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.Custom
 import com.gindin.prayerengine.model.Prayer
 import com.gindin.prayerengine.model.Section
+import com.gindin.prayerengine.model.selectionHeadings
 import com.gindin.prayerengine.resolve
 import com.gindin.prayerengine.rules.ZmanLibRules
 import com.gindin.zehutyosef.day.DayProvider
@@ -70,6 +71,8 @@ data class ReaderState(
    * chosen, which shows every option.
    */
   val chosen: Set<String>? = null,
+  /** The heading each of the prayer's selections is asked under (see [selectionHeadings]). */
+  val selectionHeadings: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -259,6 +262,7 @@ class ReaderViewModel(
       choicesOf(raw).associateBy { it.id },
       today,
       chosen,
+      raw.selectionHeadings(),
     )
   }
 
