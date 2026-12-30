@@ -42,6 +42,30 @@ public enum class Rule {
 
   /** A day of the Omer: 16 Nissan through 5 Sivan. */
   OMER,
+
+  /** Shabbat. */
+  SHABBAT,
+
+  /** A day of Yom Tov, including Rosh Hashana and the second days. */
+  YOM_TOV,
+
+  /** A day of Hol HaMoed, Hoshana Rabba included. */
+  CHOL_HAMOED,
+
+  /** A day of Pesach, its Yom Tov days and Hol HaMoed. */
+  PESACH,
+
+  /** A day of Shavuot. */
+  SHAVUOT,
+
+  /** A day of Sukkot through Hoshana Rabba, its Yom Tov days and Hol HaMoed. */
+  SUKKOT,
+
+  /** Shemini Atzeret or Simhat Torah, which the prayers name as one day. */
+  SHEMINI_ATZERET,
+
+  /** A day of Rosh Hashana. */
+  ROSH_HASHANA,
 }
 
 /** Whether the rule's answer depends on the service as well as the day. */

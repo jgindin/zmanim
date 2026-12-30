@@ -53,6 +53,28 @@ public class ZmanLibRules(
       Rule.EREV_SHABBAT -> date.dayOfWeek == Calendar.FRIDAY
       Rule.BAREKHI_NAFSHI -> barekhiNafshi()
       Rule.OMER -> omer()
+      Rule.SHABBAT,
+      Rule.YOM_TOV,
+      Rule.CHOL_HAMOED,
+      Rule.PESACH,
+      Rule.SHAVUOT,
+      Rule.SUKKOT,
+      Rule.SHEMINI_ATZERET,
+      Rule.ROSH_HASHANA -> festival(rule)
+    }
+
+  // Hoshana Rabba is a day of Hol HaMoed in the prayers, though the calendar names it an erev.
+  private fun festival(rule: Rule): Boolean =
+    when (rule) {
+      Rule.SHABBAT -> details.isShabbat()
+      Rule.YOM_TOV -> details.isYomTov()
+      Rule.CHOL_HAMOED -> details.isCholHaMoed() || details.isSukkot() && !details.isYomTov()
+      Rule.PESACH -> details.isPesach()
+      Rule.SHAVUOT -> details.isShavuot()
+      Rule.SUKKOT -> details.isSukkot()
+      Rule.SHEMINI_ATZERET -> details.isShminiAtzeret() || details.isSimchatTorah()
+      Rule.ROSH_HASHANA -> details.isRoshHashana()
+      else -> error("Not a festival rule: $rule")
     }
 
   // The second night of a two-day Rosh Chodesh is the one whose day before is Rosh Chodesh too.
