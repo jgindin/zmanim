@@ -57,3 +57,21 @@ public data class Chosen(val choiceId: String, val optionId: String, val runs: L
 @Serializable
 @SerialName("ConditionalRun")
 public data class ConditionalRun(val condition: Condition, val runs: List<Run>) : Run
+
+/**
+ * A list of items that each hold on a condition, such as the foods an after-blessing names: those
+ * whose conditions hold, joined by [separator] into one phrase of the sentence. The first item
+ * shown has its [SeriesItem.first] words, and each one after it its [SeriesItem.following] words,
+ * such as the same words with "and".
+ */
+@Serializable
+@SerialName("Series")
+public data class Series(val items: List<SeriesItem>, val separator: String = ", ") : Run
+
+/** One item of a [Series]: shown when [condition] holds, with [first] or [following] words. */
+@Serializable
+public data class SeriesItem(
+  val condition: Condition,
+  val first: List<Run>,
+  val following: List<Run>,
+)

@@ -74,6 +74,7 @@ import com.gindin.prayerengine.model.Rubric
 import com.gindin.prayerengine.model.RubricRole
 import com.gindin.prayerengine.model.Run
 import com.gindin.prayerengine.model.Selection
+import com.gindin.prayerengine.model.Series
 import com.gindin.prayerengine.model.TextRun
 import com.gindin.prayerengine.model.Variant
 import com.gindin.zehutyosef.R
@@ -432,6 +433,10 @@ internal fun Run.shown(): List<Run>? =
     is Chosen -> runs
     is Link -> runs
     is ConditionalRun -> runs
+    is Series ->
+      items.flatMapIndexed { index, item ->
+        if (index == 0) item.first else listOf(TextRun(separator)) + item.following
+      }
     is TextRun,
     is Response,
     is Aside,

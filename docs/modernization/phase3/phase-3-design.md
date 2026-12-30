@@ -167,6 +167,7 @@ A tree, from the table of contents down to inline text:
   - a **wording choice** (D24): the book's printed wording and an alternative, from a "Some say" footnote (`ALT_WORDING`) or an inline "(נ״א …)", of which the reader shows only the one the user chose.
 - **Selections:** a question a prayer asks before it is shown, such as Me'en Shalosh's "What did you eat?", with its options (grains, wine, fruit). A condition may name one option, and holds when the reader has chosen it. Every option is chosen until the reader chooses otherwise, so the text is complete by default. A prayer declares its selections, and a condition may name only one of their options.
 - **Asides:** a short instruction inside a paragraph, such as the zimmun's "If ten or more, add אֱלֹהֵֽינוּ", is an aside run. It stays within the paragraph, so the words on either side read as one line.
+- **Series:** a list whose items each depend on a condition, such as the foods Me'en Shalosh names, is a series run. It shows the items whose conditions hold, joined by a separator (", "), so the sentence reads straight through whichever foods were eaten. Each item has the words it is said with first and the words it is said with after another (with "and"), since the list can start at any item.
 - **`Note`**: a footnote with its anchor and its **kind**:
   - `SOURCE` ("Exodus 30, 34-36");
   - `ACTION` (a physical instruction, such as "At each קָדוֹשׁ raise the heels slightly");

@@ -131,6 +131,12 @@ private fun collectOptionsInRuns(runs: List<Run>, into: MutableSet<String>) {
         run.condition.option?.let(into::add)
         collectOptionsInRuns(run.runs, into)
       }
+      is Series ->
+        run.items.forEach { item ->
+          item.condition.option?.let(into::add)
+          collectOptionsInRuns(item.first, into)
+          collectOptionsInRuns(item.following, into)
+        }
     }
   }
 }

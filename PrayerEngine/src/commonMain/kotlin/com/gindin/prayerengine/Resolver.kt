@@ -22,6 +22,7 @@ import com.gindin.prayerengine.model.Response
 import com.gindin.prayerengine.model.Rubric
 import com.gindin.prayerengine.model.Run
 import com.gindin.prayerengine.model.Segment
+import com.gindin.prayerengine.model.Series
 import com.gindin.prayerengine.model.TextRun
 import com.gindin.prayerengine.model.Variant
 import com.gindin.prayerengine.rules.RuleEvaluator
@@ -95,12 +96,26 @@ private class Resolver(
       is Link -> listOf(run.copy(runs = runs(run.runs)))
       is Chosen -> listOf(run.copy(runs = runs(run.runs)))
       is ConditionalRun -> if (run.condition.holds()) runs(run.runs) else emptyList()
-      is Choice -> {
-        val option =
-          run.options.firstOrNull { it.id == wordings[run.id] } ?: run.options.firstOrNull()
-        if (option == null) emptyList() else listOf(Chosen(run.id, option.id, runs(option.runs)))
-      }
+      is Series -> series(run)
+      is Choice -> chosen(run)
     }
+
+  /** The option of [choice] that the user picked, or its first. */
+  private fun chosen(choice: Choice): List<Run> {
+    val option =
+      choice.options.firstOrNull { it.id == wordings[choice.id] } ?: choice.options.firstOrNull()
+    return if (option == null) emptyList()
+    else listOf(Chosen(choice.id, option.id, runs(option.runs)))
+  }
+
+  /** The items of [series] that hold, joined, the first with its own words. */
+  private fun series(series: Series): List<Run> =
+    series.items
+      .filter { it.condition.holds() }
+      .flatMapIndexed { index, item ->
+        if (index == 0) runs(item.first)
+        else listOf(TextRun(series.separator)) + runs(item.following)
+      }
 
   private fun Condition?.holdsOrAbsent(): Boolean = this == null || holds()
 

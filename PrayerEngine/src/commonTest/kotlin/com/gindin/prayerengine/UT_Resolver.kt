@@ -26,6 +26,8 @@ import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Segment
 import com.gindin.prayerengine.model.Selection
 import com.gindin.prayerengine.model.SelectionOption
+import com.gindin.prayerengine.model.Series
+import com.gindin.prayerengine.model.SeriesItem
 import com.gindin.prayerengine.model.Service
 import com.gindin.prayerengine.model.SpeakerRole
 import com.gindin.prayerengine.model.TextRun
@@ -39,7 +41,15 @@ class UT_Resolver {
   private fun rules(vararg holding: Rule) = RuleEvaluator { it in holding }
 
   private val food =
-    Selection("food", "Food", listOf(SelectionOption("grains", "G"), SelectionOption("wine", "W")))
+    Selection(
+      "food",
+      "Food",
+      listOf(
+        SelectionOption("grains", "G"),
+        SelectionOption("wine", "W"),
+        SelectionOption("fruit", "F"),
+      ),
+    )
 
   private fun prayer(blocks: List<Block>, notes: List<Note> = emptyList()) =
     Prayer("p", "P", Service.SHACHRIT, blocks, notes, listOf(food))
@@ -74,6 +84,60 @@ class UT_Resolver {
     val p = prayer(listOf(cond("g", onGrains, para("a", "x")), cond("w", onWine, para("b", "y"))))
     assertEquals(listOf("b"), ids(resolve(p, chosen = setOf("wine"))))
     assertEquals(emptyList(), ids(resolve(p, chosen = emptySet())))
+  }
+
+  private val foods =
+    Series(
+      listOf(
+        SeriesItem(onGrains, listOf(TextRun("al grains")), listOf(TextRun("ve'al grains"))),
+        SeriesItem(onWine, listOf(TextRun("al wine")), listOf(TextRun("ve'al wine"))),
+        SeriesItem(
+          Condition(option = "fruit"),
+          listOf(TextRun("al fruit")),
+          listOf(TextRun("ve'al fruit")),
+        ),
+      )
+    )
+
+  private fun foodsFor(chosen: Set<String>?): String =
+    runsOf(
+        resolve(
+          prayer(listOf(Paragraph("a", listOf(Segment("a.s", listOf(foods)))))),
+          chosen = chosen,
+        )
+      )
+      .joinToString("") { (it as TextRun).text }
+
+  @Test
+  fun aSeriesShowsTheChosenItemsJoinedTheFirstInItsOwnWords() {
+    assertEquals("al grains, ve'al wine, ve'al fruit", foodsFor(null))
+    assertEquals("al wine, ve'al fruit", foodsFor(setOf("wine", "fruit")))
+    assertEquals("al fruit", foodsFor(setOf("fruit")))
+    assertEquals("", foodsFor(emptySet()))
+  }
+
+  @Test
+  fun aSeriesItemIsResolvedLikeAnyRun() {
+    val custom =
+      Series(
+        listOf(
+          SeriesItem(
+            onGrains,
+            listOf(
+              Variant(
+                mapOf(
+                  Custom.TURKISH to listOf(TextRun("t")),
+                  Custom.RHODESLI to listOf(TextRun("r")),
+                )
+              )
+            ),
+            listOf(TextRun("-")),
+          )
+        ),
+        separator = "; ",
+      )
+    val p = prayer(listOf(Paragraph("a", listOf(Segment("a.s", listOf(custom))))))
+    assertEquals(listOf(TextRun("t")), runsOf(resolve(p, custom = Custom.TURKISH)))
   }
 
   @Test

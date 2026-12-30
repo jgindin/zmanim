@@ -22,6 +22,7 @@ import com.gindin.prayerengine.model.RubricRole
 import com.gindin.prayerengine.model.Rule
 import com.gindin.prayerengine.model.Run
 import com.gindin.prayerengine.model.Section
+import com.gindin.prayerengine.model.Series
 import com.gindin.prayerengine.model.SpeakerRole
 import com.gindin.prayerengine.model.TextRun
 import com.gindin.prayerengine.model.Variant
@@ -53,6 +54,7 @@ class UT_SampleBook {
         is Link -> allRuns(run.runs)
         is Choice -> run.options.flatMap { allRuns(it.runs) }
         is ConditionalRun -> allRuns(run.runs)
+        is Series -> run.items.flatMap { allRuns(it.first) + allRuns(it.following) }
         else -> emptyList()
       }
   }
