@@ -259,8 +259,9 @@ policy updates the public one too.
   to the screens through `ZmanimService` and the event bus, which Phase 4a replaces.
   - **The device's location:** `FusedLocationSource` (a `LocationSource` whose answers are a
     `Flow<LocationState>`) takes a fix under 30 minutes old or asks for a fresh high-accuracy one
-    for up to 30 seconds. It lives in `:ZmanAndroid`, in the package
-    `com.gindin.zmanim.android.location.acquirers`, with `PlayServicesFusedClient`, and takes
+    for up to 30 seconds. A request that takes no recent fix (Refresh, a resume with no valid
+    location, a new location grant) also accepts no cached fix from Play services. It lives in
+    `:ZmanAndroid`, in the package `com.gindin.zmanim.android.location.acquirers`, with `PlayServicesFusedClient`, and takes
     everything app-specific through its constructor; `ZmanimLocationSource` in `:Zmanim` wires it
     to the app's preferences, saved location, place data and the bundled geoid grid. `DeviceLocationBridge` gives `ZmanimService` the first answer,
     as a fix or as the `LocationError` code the screens show. An approximate-only grant is

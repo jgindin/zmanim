@@ -385,6 +385,33 @@ class UT_FusedLocationSource {
     assertEquals(List(2) { Priority.PRIORITY_HIGH_ACCURACY }, priorities)
   }
 
+  @Test
+  fun aQueryThatWantsAFreshFixDoesNotAcceptACachedOne() = test {
+    client.fresh = fix()
+    val requests = listOf(FusedLocationSource.REQUEST, FusedLocationSource.APPROXIMATE_REQUEST)
+
+    for (request in requests) {
+      source(request = request).locations(LocationQuery(acceptRecent = false)).toList()
+    }
+
+    assertEquals(listOf(0L, 0L), client.updateRequests.map { it.maxUpdateAgeMillis })
+    assertEquals(requests.map { it.priority }, client.updateRequests.map { it.priority })
+    assertEquals(listOf(1, 1), client.updateRequests.map { it.maxUpdates })
+  }
+
+  @Test
+  fun aQueryThatAcceptsARecentFixAsksWithTheRequestsOwnAge() = test {
+    client.fresh = fix()
+    val requests = listOf(FusedLocationSource.REQUEST, FusedLocationSource.APPROXIMATE_REQUEST)
+
+    for (request in requests) {
+      source(request = request).locations(LocationQuery(acceptRecent = true)).toList()
+    }
+
+    assertEquals(requests, client.updateRequests)
+    assertEquals(List(2) { 60_000L }, client.updateRequests.map { it.maxUpdateAgeMillis })
+  }
+
   private suspend fun elevationOfFreshFix() =
     (collect(acceptRecent = false).single() as LocationState.Resolving).fix.elevation
 

@@ -78,7 +78,9 @@ public class PlayServicesSettingsResolution(public val exception: ResolvableApiE
  *    and emits it, or [LocationState.Unavailable] when the location settings do not allow it
  *    ([UnavailableReason.ServicesOff], with the dialog to change them when Play services offers
  *    one) or none arrives within [timeout]. After a recent fix has been emitted, these failures end
- *    the flow without an [LocationState.Unavailable], so the recent fix stands.
+ *    the flow without an [LocationState.Unavailable], so the recent fix stands. When the query does
+ *    not accept a recent fix, the request does not accept a cached one either: its maximum update
+ *    age is zero, whatever [request] says.
  *
  * Every fix is a [LocationState.Resolving]: it has no name yet.
  * [LocationState.Resolving.approximate] is true when the user granted approximate location only,
@@ -119,7 +121,7 @@ public class FusedLocationSource(
     val recent = if (query.acceptRecent) recentFix() else null
     if (recent != null) emit(LocationState.Resolving(toZmanimLocation(recent), approximate))
 
-    when (val fresh = freshFix()) {
+    when (val fresh = freshFix(updateRequest(query))) {
       is FreshFix.Arrived -> emit(LocationState.Resolving(toZmanimLocation(fresh.fix), approximate))
       is FreshFix.Missing ->
         if (recent == null) emit(LocationState.Unavailable(fresh.reason, savedLocation()))
@@ -148,16 +150,24 @@ public class FusedLocationSource(
     return last?.takeIf { now() - it.time < maxRecentAge.inWholeMilliseconds }
   }
 
+  /**
+   * The request to start for [query]: [request], allowing no cached fix when the query accepts no
+   * recent one. Otherwise Play services can answer at once with a fix from before the device moved.
+   */
+  private fun updateRequest(query: LocationQuery): LocationRequest =
+    if (query.acceptRecent) request
+    else LocationRequest.Builder(request).setMaxUpdateAgeMillis(0).build()
+
   private sealed interface FreshFix {
     data class Arrived(val fix: Location) : FreshFix
 
     data class Missing(val reason: UnavailableReason) : FreshFix
   }
 
-  private suspend fun freshFix(): FreshFix =
+  private suspend fun freshFix(updateRequest: LocationRequest): FreshFix =
     settingsProblem()?.let { FreshFix.Missing(it) }
       ?: try {
-        withTimeoutOrNull(timeout) { updates().first() }?.let { FreshFix.Arrived(it) }
+        withTimeoutOrNull(timeout) { updates(updateRequest).first() }?.let { FreshFix.Arrived(it) }
           ?: FreshFix.Missing(UnavailableReason.Timeout)
       } catch (e: RequestFailed) {
         FreshFix.Missing(UnavailableReason.Failed(e.cause))
@@ -174,10 +184,10 @@ public class FusedLocationSource(
       UnavailableReason.Failed(e)
     }
 
-  private fun updates(): Flow<Location> = callbackFlow {
+  private fun updates(updateRequest: LocationRequest): Flow<Location> = callbackFlow {
     val stop =
       client.requestUpdates(
-        request,
+        updateRequest,
         onLocation = { trySend(it) },
         onError = { close(RequestFailed(it)) },
       )
@@ -224,7 +234,10 @@ public class FusedLocationSource(
     /** How old the device's last fix can be and still be used before a fresh one arrives. */
     public val DEFAULT_MAX_RECENT_AGE: Duration = 30.minutes
 
-    /** One high-accuracy fix, no older than a minute. */
+    /**
+     * One high-accuracy fix, no older than a minute when the query accepts a recent fix, and never
+     * a cached one when it does not.
+     */
     public val REQUEST: LocationRequest =
       LocationRequest.Builder(5.seconds.inWholeMilliseconds)
         .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
@@ -232,7 +245,10 @@ public class FusedLocationSource(
         .setMaxUpdateAgeMillis(1.minutes.inWholeMilliseconds)
         .build()
 
-    /** One fix at balanced power and accuracy, which an approximate grant can satisfy cheaply. */
+    /**
+     * One fix at balanced power and accuracy, which an approximate grant can satisfy cheaply. Its
+     * age limit applies as [REQUEST]'s does.
+     */
     public val APPROXIMATE_REQUEST: LocationRequest =
       LocationRequest.Builder(5.seconds.inWholeMilliseconds)
         .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
