@@ -102,6 +102,7 @@ import com.gindin.zehutyosef.reader.ReaderStyle
 import com.gindin.zehutyosef.reader.ReaderTheme
 import com.gindin.zehutyosef.reader.ThemeChoice
 import com.gindin.zehutyosef.reader.appendRuns
+import com.gindin.zehutyosef.reader.bottomClearance
 import com.gindin.zehutyosef.reader.readerColorScheme
 import com.gindin.zehutyosef.reader.rememberFontFamily
 import kotlin.math.roundToInt
@@ -181,10 +182,10 @@ fun SettingsScreen(
         }
       }
       // The preview sits below the list on the appearance tab and keeps clear of the navigation
-      //  bar itself; on the others the list's last row must.
+      //  bar itself; on the others the list's last row must, and of the screen's corners.
       val bottom =
         if (tab == SettingsTab.APPEARANCE) 0.dp
-        else WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+        else bottomClearance(WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding())
       LazyColumn(
         Modifier.weight(1f).fillMaxWidth().testTag(SETTINGS_LIST_TAG),
         contentPadding = PaddingValues(bottom = bottom),
@@ -435,7 +436,7 @@ private fun TextSizeSection(settings: ReaderSettings) {
 private fun Preview(style: ReaderStyle) {
   val prayer = previewPrayer()
   val description = stringResource(R.string.settings_preview)
-  val bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+  val bottom = bottomClearance(WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding())
   HorizontalDivider()
   Box(
     Modifier.fillMaxWidth()
