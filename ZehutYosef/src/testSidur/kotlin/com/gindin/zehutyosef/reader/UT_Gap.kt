@@ -4,6 +4,7 @@
 
 package com.gindin.zehutyosef.reader
 
+import androidx.compose.ui.unit.dp
 import com.gindin.prayerengine.model.Condition
 import com.gindin.prayerengine.model.ConditionalRun
 import com.gindin.prayerengine.model.Heading
@@ -74,15 +75,23 @@ class UT_Gap {
   }
 
   @Test
-  fun anInstructionIsCloseToItsWordsAndHeadingsKeepTheirOwnSpace() {
+  fun anInstructionIsCloseToItsWordsAndAHeadingToWhatFollowsIt() {
     val heading = Heading("h", "H", 1)
     val first = instruction()
     val text = words("אבג:")
     val second = instruction()
 
     assertEquals(
-      listOf(Gap.NONE, Gap.BESIDE_HEADING, Gap.SMALL, Gap.BLOCK, Gap.BESIDE_HEADING),
+      listOf(Gap.NONE, Gap.BELOW_HEADING, Gap.SMALL, Gap.BLOCK, Gap.ABOVE_HEADING),
       gapsBefore(listOf(heading, first, text, second, Heading("h2", "H", 2)), emptyMap()),
+    )
+  }
+
+  @Test
+  fun aHeadingRightAfterAnotherKeepsItsSpaceAbove() {
+    assertEquals(
+      listOf(Gap.NONE, Gap.ABOVE_HEADING),
+      gapsBefore(listOf(Heading("h1", "H", 1), Heading("h2", "H", 2)), emptyMap()),
     )
   }
 
@@ -96,5 +105,16 @@ class UT_Gap {
       listOf(Gap.NONE, Gap.NONE, Gap.LINE),
       gapsBefore(listOf(before, who, after), mapOf(after.id to who)),
     )
+  }
+
+  @Test
+  fun aHeadingIsSetRightAboveWhatItLabels() {
+    assertEquals(gapSize(Gap.SMALL, line = 27.dp), gapSize(Gap.BELOW_HEADING, line = 27.dp))
+  }
+
+  @Test
+  fun paragraphsArePartedByHalfALineAndBerachotByAWholeOne() {
+    assertEquals(13.5.dp, gapSize(Gap.HALF_LINE, line = 27.dp))
+    assertEquals(27.dp, gapSize(Gap.LINE, line = 27.dp))
   }
 }
