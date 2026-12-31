@@ -5,8 +5,9 @@
 package com.gindin.zmanim.android.location.acquirers;
 
 import com.gindin.zmanim.android.location.LocationError;
+import com.gindin.zmanim.android.location.LocationHandovers;
 import com.gindin.zmanim.android.location.ZmanLocationUtil;
-import com.gindin.zmanim.android.location.ZmanimServiceRequests;
+import com.gindin.zmanim.android.location.store.LocationAnswer;
 import com.gindin.zmanim.android.prefs.LocationProviders;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 
@@ -29,7 +30,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.util.Arrays;
-import java.util.List;
 import java.util.TimeZone;
 
 /**
@@ -58,7 +58,7 @@ public class UT_ZmanimLocationAcquiredService {
       .commit();
     context.deleteFile( "LastKnownLocationProvider" );
 
-    ZmanimServiceRequests.drain();
+    LocationHandovers.drainIntents();
   }
 
 
@@ -87,11 +87,9 @@ public class UT_ZmanimLocationAcquiredService {
   }
 
 
-  private static ZmanimServiceRequests.Request onlyRequest() {
-
-    List<ZmanimServiceRequests.Request> requests = ZmanimServiceRequests.drain();
-    Assert.assertEquals( 1, requests.size() );
-    return requests.get( 0 );
+  private static void assertNothingHandedOver() {
+    Assert.assertTrue( LocationHandovers.drainPlaceLookups().isEmpty() );
+    Assert.assertNull( LocationHandovers.answer() );
   }
 
 
@@ -102,8 +100,8 @@ public class UT_ZmanimLocationAcquiredService {
 
     new ZmanimLocationAcquiredService().onReceive( context, ZmanimLocationAcquiredService.createIntent( context ) );
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    Assert.assertEquals( "PLACE_ACQUIRED", request.action );
+    LocationHandovers.PlaceLookup request = LocationHandovers.onlyPlaceLookup();
+    Assert.assertEquals( "RESOLVE_PLACE", request.action );
     Assert.assertEquals( 47.62, request.location.getLatitude(), 1e-9 );
     Assert.assertEquals( TimeZone.getTimeZone( "America/Chicago" ), request.location.getTimeZone() );
 
@@ -120,9 +118,10 @@ public class UT_ZmanimLocationAcquiredService {
 
     new ZmanimLocationAcquiredService().onReceive( context, ZmanimLocationAcquiredService.createIntent( context ) );
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    Assert.assertEquals( LocationError.Code.CANNOT_DETERMINE_LOCATION, request.error.errorCode );
-    Assert.assertNull( request.location );
+    Assert.assertTrue( LocationHandovers.drainPlaceLookups().isEmpty() );
+    LocationAnswer.Failed failure = LocationHandovers.failure();
+    Assert.assertEquals( LocationError.Code.CANNOT_DETERMINE_LOCATION, failure.getError().errorCode );
+    Assert.assertNull( failure.getLastKnown() );
   }
 
 
@@ -133,7 +132,7 @@ public class UT_ZmanimLocationAcquiredService {
 
     new ZmanimLocationAcquiredService().onReceive( context, ZmanimLocationAcquiredService.createIntent( context ) );
 
-    Assert.assertTrue( ZmanimServiceRequests.drain().isEmpty() );
+    assertNothingHandedOver();
   }
 
 
@@ -144,7 +143,7 @@ public class UT_ZmanimLocationAcquiredService {
 
     new ZmanimLocationAcquiredService().onReceive( context, new Intent( "some.other.ACTION" ) );
 
-    Assert.assertTrue( ZmanimServiceRequests.drain().isEmpty() );
+    assertNothingHandedOver();
     locationResult.verifyNoInteractions();
   }
 

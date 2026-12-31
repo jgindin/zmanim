@@ -4,8 +4,10 @@
 
 package com.gindin.zmanim.android.location.acquirers;
 
+import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.location.LocationError;
-import com.gindin.zmanim.android.location.ZmanimServiceRequests;
+import com.gindin.zmanim.android.location.LocationHandovers;
+import com.gindin.zmanim.android.location.store.LocationAnswer;
 import com.gindin.zmanim.android.prefs.LocationProviders;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanlib.location.ZmanimLocation;
@@ -22,10 +24,9 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-import java.util.List;
 import java.util.TimeZone;
 
-import static com.gindin.zmanim.android.location.RequestLocationUpdateEvent.CachedLocationUsage.PREFER;
+import static com.gindin.zmanim.android.location.CachedLocationUsage.PREFER;
 
 /**
  * What the acquirers for a place the user typed and for coordinates the user entered hand to the rest of the app.
@@ -41,6 +42,8 @@ public class UT_UserLocationAcquirers {
 
   private SharedPreferences                                 prefs;
 
+  private AcquiredLocationRouter                            router;
+
 
   @Before
   public void setup() {
@@ -48,7 +51,8 @@ public class UT_UserLocationAcquirers {
     context = ApplicationProvider.getApplicationContext();
     prefs = context.getSharedPreferences( ZmanimPrefs.LOCATION_MANAGEMENT.name(), Context.MODE_PRIVATE );
     prefs.edit().clear().commit();
-    ZmanimServiceRequests.drain();
+    router = AppGraph.from( context ).getAcquiredLocationRouter();
+    LocationHandovers.drainIntents();
   }
 
 
@@ -70,11 +74,11 @@ public class UT_UserLocationAcquirers {
   }
 
 
-  private static ZmanimServiceRequests.Request onlyRequest() {
+  /** The error the acquirer answered with, having sent nothing to the place namer. */
+  private static LocationAnswer.Failed onlyFailure() {
 
-    List<ZmanimServiceRequests.Request> requests = ZmanimServiceRequests.drain();
-    Assert.assertEquals( 1, requests.size() );
-    return requests.get( 0 );
+    Assert.assertTrue( LocationHandovers.drainPlaceLookups().isEmpty() );
+    return LocationHandovers.failure();
   }
 
 
@@ -84,10 +88,10 @@ public class UT_UserLocationAcquirers {
     prefs.edit().putString( LocationProviders.StaticProviderOptions.PLACE.name(), "Saratoga Springs, NY" ).commit();
     chooseTimeZone( "America", "Chicago" );
 
-    new StaticLocationAcquirer( prefs, context ).acquire( PREFER );
+    new StaticLocationAcquirer( prefs, context, router ).acquire( PREFER );
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    Assert.assertEquals( "PLACE_ACQUIRED", request.action );
+    LocationHandovers.PlaceLookup request = LocationHandovers.onlyPlaceLookup();
+    Assert.assertEquals( "RESOLVE_PLACE", request.action );
     Assert.assertEquals( "Saratoga Springs, NY", request.location.getLocationName() );
     Assert.assertEquals( "Saratoga Springs, NY", request.location.originalUserName );
     Assert.assertFalse( request.location.hasCoordinates() );
@@ -104,9 +108,9 @@ public class UT_UserLocationAcquirers {
       .putString( LocationProviders.StaticProviderOptions.PLACE_ELEVATION.name(), "94" )
       .commit();
 
-    new StaticLocationAcquirer( prefs, context ).acquire( PREFER );
+    new StaticLocationAcquirer( prefs, context, router ).acquire( PREFER );
 
-    Assert.assertEquals( 0.0, onlyRequest().location.getElevation(), 0.0 );
+    Assert.assertEquals( 0.0, LocationHandovers.onlyPlaceLookup().location.getElevation(), 0.0 );
   }
 
 
@@ -117,11 +121,11 @@ public class UT_UserLocationAcquirers {
     enterCoordinates( "N 47 37 12", "W 122 19 48", "56" );
     chooseTimeZone( "America", "Los_Angeles" );
 
-    new LatitudeLongitudeLocationAcquirer( prefs, context ).acquire( PREFER );
+    new LatitudeLongitudeLocationAcquirer( prefs, context, router ).acquire( PREFER );
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    // Not resolved yet, as it has no name: the service sends it on to be named.
-    Assert.assertEquals( "PLACE_ACQUIRED", request.action );
+    LocationHandovers.PlaceLookup request = LocationHandovers.onlyPlaceLookup();
+    // Not resolved yet, as it has no name: it is sent on to be named.
+    Assert.assertEquals( "RESOLVE_PLACE", request.action );
     Assert.assertEquals( 47.62, request.location.getLatitude(), 1e-9 );
     Assert.assertEquals( -122.33, request.location.getLongitude(), 1e-9 );
     Assert.assertEquals( 56.0, request.location.getElevation(), 0.0 );
@@ -135,9 +139,9 @@ public class UT_UserLocationAcquirers {
 
     enterCoordinates( "N 47 37 12", "W 122 19 48", "" );
 
-    new LatitudeLongitudeLocationAcquirer( prefs, context ).acquire( PREFER );
+    new LatitudeLongitudeLocationAcquirer( prefs, context, router ).acquire( PREFER );
 
-    Assert.assertEquals( 0.0, onlyRequest().location.getElevation(), 0.0 );
+    Assert.assertEquals( 0.0, LocationHandovers.onlyPlaceLookup().location.getElevation(), 0.0 );
   }
 
 
@@ -147,13 +151,12 @@ public class UT_UserLocationAcquirers {
 
     enterCoordinates( "north-ish", "W 122 19 48", "0" );
 
-    new LatitudeLongitudeLocationAcquirer( prefs, context ).acquire( PREFER );
+    new LatitudeLongitudeLocationAcquirer( prefs, context, router ).acquire( PREFER );
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    Assert.assertEquals( "LOCATION_NOT_ACQUIRED", request.action );
-    Assert.assertEquals( LocationError.Code.BAD_INPUT, request.error.errorCode );
-    Assert.assertEquals( "Invalid longitude: north-ish", request.error.message );
-    Assert.assertNull( request.location );
+    LocationAnswer.Failed failure = onlyFailure();
+    Assert.assertEquals( LocationError.Code.BAD_INPUT, failure.getError().errorCode );
+    Assert.assertEquals( "Invalid longitude: north-ish", failure.getError().message );
+    Assert.assertNull( failure.getLastKnown() );
   }
 
 
@@ -162,11 +165,11 @@ public class UT_UserLocationAcquirers {
 
     enterCoordinates( "N 47 37 12", "west-ish", "0" );
 
-    new LatitudeLongitudeLocationAcquirer( prefs, context ).acquire( PREFER );
+    new LatitudeLongitudeLocationAcquirer( prefs, context, router ).acquire( PREFER );
 
-    ZmanimServiceRequests.Request request = onlyRequest();
-    Assert.assertEquals( LocationError.Code.BAD_INPUT, request.error.errorCode );
-    Assert.assertEquals( "Invalid latitude: west-ish", request.error.message );
+    LocationAnswer.Failed failure = onlyFailure();
+    Assert.assertEquals( LocationError.Code.BAD_INPUT, failure.getError().errorCode );
+    Assert.assertEquals( "Invalid latitude: west-ish", failure.getError().message );
   }
 
 
@@ -177,8 +180,9 @@ public class UT_UserLocationAcquirers {
     enterCoordinates( "N 47 37 12", "W 122 19 48", "high" );
 
     Assert.assertThrows( NumberFormatException.class,
-      () -> new LatitudeLongitudeLocationAcquirer( prefs, context ).acquire( PREFER ) );
-    Assert.assertTrue( ZmanimServiceRequests.drain().isEmpty() );
+      () -> new LatitudeLongitudeLocationAcquirer( prefs, context, router ).acquire( PREFER ) );
+    Assert.assertTrue( LocationHandovers.drainPlaceLookups().isEmpty() );
+    Assert.assertNull( LocationHandovers.answer() );
   }
 
 
@@ -186,9 +190,9 @@ public class UT_UserLocationAcquirers {
   @Test
   public void noCoordinatesEnteredIsZeroZeroCurrentBehavior() {
 
-    new LatitudeLongitudeLocationAcquirer( prefs, context ).acquire( PREFER );
+    new LatitudeLongitudeLocationAcquirer( prefs, context, router ).acquire( PREFER );
 
-    ZmanimLocation location = onlyRequest().location;
+    ZmanimLocation location = LocationHandovers.onlyPlaceLookup().location;
     Assert.assertEquals( 0.0, location.getLatitude(), 0.0 );
     Assert.assertEquals( 0.0, location.getLongitude(), 0.0 );
     Assert.assertFalse( location.hasCoordinates() );
