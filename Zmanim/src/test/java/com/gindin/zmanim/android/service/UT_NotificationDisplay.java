@@ -24,6 +24,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlarmManager;
+import org.robolectric.shadows.ShadowPausedAsyncTask;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -295,14 +296,16 @@ public class UT_NotificationDisplay extends NotificationTestBase {
   }
 
 
+  /** The record is written by a background task, which here runs on the thread that starts it. */
   @Test
   public void theRecordOfANotifiedZmanSurvivesTheAppBeingRestarted() throws Exception {
 
+    ShadowPausedAsyncTask.overrideExecutor( Runnable::run );
     Calendar now = timeIs( NEW_YORK_ZONE, YEAR, MONTH, DAY, 12, 0 );
     scheduleAndFire( DAY, Zmanim.Type.Shkia, 20, true, false, false );
 
     File record = new File( context.getFilesDir(), YEAR + "_" + MONTH + "_" + DAY + ".notifiedZmanim" );
-    waitForTheFile( record );
+    Assert.assertTrue( "saved " + record, record.exists() );
 
     forgetNotifiedZmanimInMemory();
     ZmanCallback restarted = new PrefsBasedZmanCallback( context ) {
@@ -378,16 +381,5 @@ public class UT_NotificationDisplay extends NotificationTestBase {
 
     new DisplayNotificationService().onReceive( context, intent );
     Shadows.shadowOf( Looper.getMainLooper() ).idle();
-  }
-
-
-  private void waitForTheFile( File file ) throws InterruptedException {
-
-    // The record is written by a background task.
-    for ( int attempt = 0; attempt < 250 && !file.exists(); attempt++ ) {
-      Shadows.shadowOf( Looper.getMainLooper() ).idle();
-      Thread.sleep( 20 );
-    }
-    Assert.assertTrue( "saved " + file, file.exists() );
   }
 }

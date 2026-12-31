@@ -154,6 +154,27 @@ class UT_AcquiredLocationRouter {
   }
 
   /**
+   * A kept place whose lookup names it as the place the store already holds leaves the store as it
+   * was, so the lookup still counts as unanswered: the next resume sends no second lookup and
+   * begins no request, so the screen does not show that it is looking for the location.
+   */
+  @Test
+  fun aLocationNamedAsTheAnswerAlreadyHeldIsNotSentAgain() {
+    val named = ZmanimLocation.Builder().from(fix).locationName("Albany, New York").build()
+    store.publishFirst(LocationAnswer.Found(named), store.beginRequest())
+    router.known(fix)
+    val lookup = LocationHandovers.drainPlaceLookups().single()
+    val sameAnswer = LocationAnswer.Found(ZmanimLocation.Builder().from(named).build())
+    store.publishFirst(sameAnswer, lookup.request)
+    val answered = store.state.value
+
+    router.known(fix)
+
+    assertTrue(LocationHandovers.drainPlaceLookups().isEmpty())
+    assertEquals(answered, store.state.value)
+  }
+
+  /**
    * After the process was killed, the store has begun no request, and the place the screen kept is
    * named as the answer to request 0, which then is answered and not waiting.
    */

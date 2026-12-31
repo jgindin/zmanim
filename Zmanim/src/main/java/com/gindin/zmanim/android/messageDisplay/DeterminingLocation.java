@@ -10,9 +10,6 @@ import android.app.Activity;
 import android.app.ProgressDialog;
 import androidx.annotation.Nullable;
 
-import java.util.Timer;
-import java.util.TimerTask;
-
 /**
  * When we need to display to the user that we're trying to find their location, if it can be determined in a
  *  "short enough time" then having the dialog flash up and then go away is just annoying. This class ensures
@@ -26,13 +23,27 @@ public class DeterminingLocation
 
   private final Activity                                    activity;
 
+  /** Waits out the delay before the dialog shows. */
+  private final ShowDelay                                   showDelay;
+
+  /**
+   * Whether a show is waiting out the delay. It is set before the delay starts, so that a delay which ends before it
+   *  hands back its cancel still shows the dialog.
+   */
+  private boolean                                           showPending;
+
+  /** Stops the delayed show; null when no delay is running. */
   @Nullable
-  private Timer                                             delayTimer;
+  private Runnable                                          cancelDelayedShow;
 
 
-  public DeterminingLocation( Activity activity ) {
+  public DeterminingLocation(
+    Activity  activity,
+    ShowDelay showDelay
+  ) {
     super( activity );
     this.activity = activity;
+    this.showDelay = showDelay;
 
     setIndeterminate( true );
     setMessage( activity.getString( R.string.determining_location ) );
@@ -46,44 +57,38 @@ public class DeterminingLocation
       return;
     }
 
-    if ( delayTimer != null ) {
-      delayTimer.cancel();
+    if ( cancelDelayedShow != null ) {
+      cancelDelayedShow.run();
     }
 
-    delayTimer = new Timer();
+    showPending = true;
+    cancelDelayedShow = showDelay.schedule( DELAY, () -> {
 
-    delayTimer.schedule( new TimerTask() {
-        @Override public void run() {
+      // If nothing is waiting then we got dismissed.
+      if ( showPending ) {
+        activity.runOnUiThread( () -> {
 
-          // If the timer is null then we got dismissed.
-          if ( delayTimer != null ) {
-            delayTimer.cancel();
-            activity.runOnUiThread( () -> {
-
-              // The activity can go away during the delay, and showing a dialog on it throws a BadTokenException.
-              // Dismissal is checked again here because it can happen after the timer fires but before this runs.
-              if ( delayTimer != null && !activity.isFinishing() && !activity.isDestroyed() ) {
-                DeterminingLocation.super.show();
-              }
-            } );
+          // The activity can go away during the delay, and showing a dialog on it throws a BadTokenException.
+          // Dismissal is checked again here because it can happen after the delay ends but before this runs.
+          if ( showPending && !activity.isFinishing() && !activity.isDestroyed() ) {
+            DeterminingLocation.super.show();
           }
-        }
-      },
-
-      DELAY
-    );
+        } );
+      }
+    } );
   }
 
 
   @Override
   public void dismiss() {
 
-    if ( delayTimer != null ) {
-      delayTimer.cancel();
+    if ( cancelDelayedShow != null ) {
+      cancelDelayedShow.run();
     }
 
     super.dismiss();
 
-    delayTimer = null;
+    showPending = false;
+    cancelDelayedShow = null;
   }
 }

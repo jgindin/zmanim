@@ -17,11 +17,16 @@ import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -61,6 +66,13 @@ class UT_SystemGeocoder {
   private fun test(body: suspend CoroutineScope.() -> Unit) = runBlocking {
     withTimeout(TEST_TIME_LIMIT) { body() }
   }
+
+  /**
+   * For a caller that gives up: its time is the test's, so it gives up as soon as nothing else can
+   * run. A lookup that keeps it waiting anyway fails the test after a real [TEST_TIME_LIMIT].
+   */
+  private fun giveUpTest(body: suspend TestScope.() -> Unit) =
+    runTest(timeout = TEST_TIME_LIMIT) { body() }
 
   private fun resolver(present: Boolean = true) = SystemGeocoder(geocoder, isPresent = { present })
 
@@ -112,7 +124,7 @@ class UT_SystemGeocoder {
 
   @Test
   @Config(sdk = [33])
-  fun listenerThatNeverAnswersStopsWhenTheCallerGivesUp() = test {
+  fun listenerThatNeverAnswersStopsWhenTheCallerGivesUp() = giveUpTest {
     answerCoordinates {}
 
     assertNull(withTimeoutOrNull(GIVE_UP) { resolver().fromCoordinates(deviceFix()) })
@@ -162,10 +174,19 @@ class UT_SystemGeocoder {
 
   @Test
   @Config(sdk = [24])
-  fun blockingCallThatHangsStopsWhenTheCallerGivesUp() {
+  fun blockingCallThatHangsStopsWhenTheCallerGivesUp() = runBlocking {
+    val caller = Thread.currentThread()
+    var callThread: Thread? = null
+    val started = CountDownLatch(1)
     val release = CountDownLatch(1)
     `when`(geocoder.getFromLocation(anyDouble(), anyDouble(), anyInt())).thenAnswer {
-      release.await(1, TimeUnit.MINUTES)
+      callThread = Thread.currentThread()
+      started.countDown()
+      // A call made on the caller's own thread would block the test itself; it returns instead,
+      //  and the asserts below fail at once.
+      if (callThread !== caller) {
+        release.await(1, TimeUnit.MINUTES)
+      }
       listOf(seattle())
     }
     val executor = Executors.newSingleThreadExecutor()
@@ -173,13 +194,16 @@ class UT_SystemGeocoder {
       SystemGeocoder(geocoder, executor.asCoroutineDispatcher(), isPresent = { true })
 
     try {
-      val started = System.nanoTime()
-      val result = runBlocking {
-        withTimeoutOrNull(GIVE_UP) { geocoderOnItsOwnThread.fromCoordinates(deviceFix()) }
-      }
-
-      assertNull(result)
-      assertTrue(System.nanoTime() - started < TEST_TIME_LIMIT.inWholeNanoseconds)
+      // The caller gives up only once the call is under way, so the call is hanging when it does.
+      val lookup =
+        launch(start = CoroutineStart.UNDISPATCHED) {
+          geocoderOnItsOwnThread.fromCoordinates(deviceFix())
+        }
+      assertTrue(started.await(TEST_TIME_LIMIT.inWholeSeconds, TimeUnit.SECONDS))
+      assertNotSame(caller, callThread)
+      assertTrue(lookup.isActive)
+      lookup.cancel()
+      withTimeout(TEST_TIME_LIMIT) { lookup.join() }
     } finally {
       release.countDown()
       executor.shutdown()
