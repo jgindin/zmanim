@@ -4,6 +4,7 @@
 
 package com.gindin.zmanim.android.location.store
 
+import androidx.annotation.VisibleForTesting
 import com.gindin.zmanim.android.di.AppScope
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,4 +80,17 @@ class LocationStore {
    */
   suspend fun awaitFirstAnswer(request: Long, timeout: Duration): LocationAnswer? =
     withTimeoutOrNull(timeout) { snapshot.first { it.request >= request && it.answered }.answer }
+
+  /**
+   * Forgets the answer and ends every request begun so far, with none waiting, as in a newly
+   * started process. The store lives as long as the process, so the on-device tests, which wipe the
+   * app's data between tests in one process, call this to keep one test's location out of the next.
+   * The request count goes on rather than starting again: work an earlier test left running still
+   * holds its request numbers, and a number used again would let its late answer, or its cancel,
+   * reach the next test's request. Anyone waiting for an earlier request's answer is given none.
+   */
+  @VisibleForTesting
+  fun forget() {
+    snapshot.update { LocationSnapshot(answer = null, request = it.request + 1, answered = true) }
+  }
 }
