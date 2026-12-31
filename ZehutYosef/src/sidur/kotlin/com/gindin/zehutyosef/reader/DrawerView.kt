@@ -73,10 +73,10 @@ internal fun prayerTitle(sections: List<Section>, prayerId: String): String? =
 
 private const val INDENT_DP = 16
 
-private const val ROW_DP = 48
+private const val ROW_DP = 40
 
 /** A prayer's headings are many and short, so they stand closer together than the other rows. */
-private const val COMPACT_ROW_DP = 40
+private const val COMPACT_ROW_DP = 36
 
 /**
  * The drawer's content: the last view of [views], which slides in from the end when a view is
@@ -322,14 +322,12 @@ private fun Caption(text: String) {
     text,
     Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     color = MaterialTheme.colorScheme.onSurfaceVariant,
-    fontWeight = FontWeight.Bold,
-    fontSize = 12.sp,
-    style = TextStyle(textDirection = TextDirection.Content),
+    style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Content),
   )
 }
 
 /**
- * A row of the drawer, 48dp tall: an optional [icon], [text], an optional [trailing] word such as a
+ * A row of the drawer, 40dp tall: an optional [icon], [text], an optional [trailing] word such as a
  * count, and a chevron when it [opensView].
  */
 @Composable
@@ -359,7 +357,7 @@ private fun DrawerRow(
       text,
       Modifier.weight(1f),
       color = color,
-      style = TextStyle(textDirection = TextDirection.Content),
+      style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
     )
     if (trailing != null) Text(trailing, color = colors.onSurfaceVariant)
     if (opensView) {

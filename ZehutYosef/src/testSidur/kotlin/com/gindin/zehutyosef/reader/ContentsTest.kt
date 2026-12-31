@@ -545,6 +545,34 @@ class ContentsTest {
   }
 
   @Test
+  fun todaysRowsStandOneRowApart() {
+    show(todayInLongBook)
+    openDrawer()
+    val tops =
+      listOf("Invented chapter one", "Invented evening").map { inDrawer(it).getBoundsInRoot().top }
+    assertEquals(ROW, tops[1] - tops[0])
+  }
+
+  @Test
+  fun aCaptionIsAsLargeAsTheRowsUnderIt() {
+    show(todayInLongBook)
+    openDrawer()
+    val row = fontSize("Invented part 1")
+    assertEquals(row, fontSize(string(R.string.reader_today)), 0f)
+    assertEquals(row, fontSize("Long prayer"), 0f)
+  }
+
+  private fun fontSize(text: String): Float {
+    val layouts = mutableListOf<TextLayoutResult>()
+    inDrawer(text)
+      .fetchSemanticsNode()
+      .config[SemanticsActions.GetTextLayoutResult]
+      .action
+      ?.invoke(layouts)
+    return layouts.single().layoutInput.style.fontSize.value
+  }
+
+  @Test
   fun withNoPrayersForTheDayThereIsNoTodaySection() {
     show()
     openDrawer()
@@ -552,4 +580,5 @@ class ContentsTest {
   }
 }
 
-private val HEADING_ROW = 40.dp
+private val HEADING_ROW = 36.dp
+private val ROW = 40.dp
