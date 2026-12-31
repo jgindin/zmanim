@@ -8,6 +8,7 @@ import android.os.Looper
 import android.widget.TextView
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import com.gindin.zmanim.android.di.AppGraph
 import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter
 import com.gindin.zmanim.android.location.store.LocationAnswer
@@ -16,6 +17,7 @@ import com.gindin.zmanim.android.main.MainScreenFixtures.yonkers
 import com.gindin.zmanim.android.main.MainScreenViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,6 +32,12 @@ import org.robolectric.annotation.Config
 class UT_MainScreenDatesWaitForAPlace {
 
   // Launching the main activity runs the app's upgrade steps, which leave this flag set.
+  // The first run's welcome would hold the location work this test is about.
+  @Before
+  fun startAsAnInstalledApp() {
+    InstalledApp.upToDate(ApplicationProvider.getApplicationContext())
+  }
+
   @After
   fun restoreProcessWideState() {
     LocationToAddressConverter.wipeCacheOnStart = false

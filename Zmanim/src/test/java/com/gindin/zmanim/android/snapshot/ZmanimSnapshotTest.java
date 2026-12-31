@@ -11,6 +11,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions;
 import com.gindin.zmanim.android.ExactAlarmPermission;
 import com.gindin.zmanim.android.NotificationPermission;
 import com.gindin.zmanim.android.R;
+import com.gindin.zmanim.android.InstalledApp;
 import com.gindin.zmanim.android.ZmanimActivity;
 import com.gindin.zmanim.android.di.AppComponent;
 import com.gindin.zmanim.android.di.AppGraph;
@@ -100,12 +101,15 @@ public class ZmanimSnapshotTest {
     NotificationPermission.markAsked( ApplicationProvider.<Context>getApplicationContext() );
     ExactAlarmPermission.markAsked( ApplicationProvider.<Context>getApplicationContext() );
     ShadowAlarmManager.setCanScheduleExactAlarms( true );
+
+    // Nor is the first run's welcome part of these screens.
+    InstalledApp.upToDate( ApplicationProvider.<Context>getApplicationContext() );
   }
 
 
   /**
-   * Launching the main activity over a fresh install runs the app's upgrade steps, which leave this process-wide flag
-   *  set. Clear it so that tests running later in the same JVM that start the converter see a loaded cache.
+   * The app's upgrade steps from a version up to 338 leave this process-wide flag set. Clear it so that tests running
+   *  later in the same JVM that start the converter see a loaded cache.
    */
   @After
   public void clearProcessWideUpgradeFlag() {

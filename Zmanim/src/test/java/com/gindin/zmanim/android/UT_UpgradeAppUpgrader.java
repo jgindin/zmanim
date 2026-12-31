@@ -8,7 +8,7 @@ import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter;
 import com.gindin.zmanim.android.prefs.PersonalPrefsManager;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanim.android.prefs.ZmanimSelectionPrefsManager;
-import com.gindin.zmanim.android.upgrade.UpgradeFixtures;
+import com.gindin.zmanim.android.upgrade.UpgradedApplication;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -25,7 +25,6 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
@@ -35,7 +34,7 @@ import java.util.Map;
  *  preferences as they were and record the new version.
  */
 @RunWith( RobolectricTestRunner.class )
-@Config( sdk = 33 )
+@Config( sdk = 33, application = UpgradedApplication.class )
 public class UT_UpgradeAppUpgrader {
 
   private ZmanimActivity                                    activity;
@@ -44,20 +43,19 @@ public class UT_UpgradeAppUpgrader {
 
 
   @Before
-  public void installPrefsWrittenByReleasedApp() throws IOException {
-
-    Context context = ApplicationProvider.getApplicationContext();
-    UpgradeFixtures.install( context );
+  public void buildTheMainScreen() {
 
     activity = Robolectric.buildActivity( ZmanimActivity.class ).get();
 
-    // The flag is process-wide, so an earlier test in this JVM that ran the upgrade steps over a fresh install (as
-    //  launching the main activity does) leaves it set. Start from the state of a process that has not upgraded.
+    // The flag is process-wide, so an earlier test in this JVM that ran the upgrade steps from a version up to 338
+    //  leaves it set. Start from the state of a process that has not upgraded.
     LocationToAddressConverter.wipeCacheOnStart = false;
 
+    // As the released app left them, before the app started: anything the app writes as it starts counts as a change.
+    UpgradedApplication application = ApplicationProvider.getApplicationContext();
     before = new HashMap<>();
     for ( ZmanimPrefs prefs : new ZmanimPrefs[] { ZmanimPrefs.PERSONAL, ZmanimPrefs.ZMANIM_SELECTION, ZmanimPrefs.LOCATION_MANAGEMENT } ) {
-      before.put( prefs.name(), new HashMap<>( preferences( prefs ).getAll() ) );
+      before.put( prefs.name(), application.preferencesBeforeStart( prefs ) );
     }
   }
 
@@ -82,7 +80,8 @@ public class UT_UpgradeAppUpgrader {
 
     Assert.assertEquals( 409, preferences( ZmanimPrefs.VERSION ).getInt( "lastKnownCodeVersion", -1 ) );
 
-    AppUpgrader.handle( activity, new PersonalPrefsManager( activity ), new ZmanimSelectionPrefsManager( activity ) );
+    AppUpgrader.handle( activity, new PersonalPrefsManager( activity ), new ZmanimSelectionPrefsManager( activity ),
+      () -> Assert.fail( "an upgrade is not welcomed" ) );
 
     assertPreferencesUnchanged();
     Assert.assertEquals( BuildConfig.VERSION_CODE, preferences( ZmanimPrefs.VERSION ).getInt( "lastKnownCodeVersion", -1 ) );

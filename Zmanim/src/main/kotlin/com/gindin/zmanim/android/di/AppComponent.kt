@@ -15,8 +15,6 @@ import com.gindin.zmanim.android.location.acquirers.AppLocationAcquirers
 import com.gindin.zmanim.android.location.store.LocationStore
 import com.gindin.zmanim.android.main.CalculationDispatcher
 import com.gindin.zmanim.android.main.CurrentAnswerAlerts
-import com.gindin.zmanim.android.main.ElevationSettingApplier
-import com.gindin.zmanim.android.main.ElevationSwitch
 import com.gindin.zmanim.android.main.ExactAlarmAccess
 import com.gindin.zmanim.android.main.ExactAlarmQuestion
 import com.gindin.zmanim.android.main.ItemSettingsChanges
@@ -33,6 +31,8 @@ import com.gindin.zmanim.android.main.ServiceLocationRefresher
 import com.gindin.zmanim.android.main.SharedPrefsItemSettingsChanges
 import com.gindin.zmanim.android.main.SharedPrefsZmanChoiceSaver
 import com.gindin.zmanim.android.main.ZmanChoiceSaver
+import com.gindin.zmanim.android.prefs.ElevationSettingApplier
+import com.gindin.zmanim.android.prefs.ElevationSwitch
 import com.gindin.zmanim.android.prefs.ZmanimPrefs
 import com.gindin.zmanim.android.service.AlertScheduling
 import com.gindin.zmanlib.location.ZmanimLocation
@@ -85,7 +85,7 @@ abstract class AppComponent(@get:Provides val application: Application) {
   /** Switches the location settings away from the device's location when the app cannot use it. */
   abstract val locationFallback: LocationFallback
 
-  /** Applies the user's elevation setting to the zmanim calculations. */
+  /** Keeps the zmanim calculations in step with the user's elevation setting. */
   abstract val elevationSettingApplier: ElevationSettingApplier
 
   /** Brings the app up to date from the location a resumed main screen kept. */

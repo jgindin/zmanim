@@ -27,9 +27,6 @@ class AppUpgrader {
 
   private static final String                               LAST_KNOWN_CODE_VERSION = "lastKnownCodeVersion";
 
-  /** No version code has been recorded yet: this is the first run after a fresh install. */
-  private static final int                                  NOT_INSTALLED_BEFORE = -1;
-
   /**
    * The last released version whose privacy policy said the developers never receive the user's location. Anyone
    *  upgrading from it or earlier is told that the feedback email includes it. This must be the version code of the
@@ -42,14 +39,15 @@ class AppUpgrader {
   public static void handle(
     ZmanimActivity              zmanimActivity,
     PersonalPrefsManager        personalPrefsManager,
-    ZmanimSelectionPrefsManager zmanimSelectionPrefsManager
+    ZmanimSelectionPrefsManager zmanimSelectionPrefsManager,
+    Runnable                    welcome
   ) {
 
     // Compare our version to the the last known version and see if anything needs to be upgraded.
     int thisCodeVersion = BuildConfig.VERSION_CODE;
 
     SharedPreferences prefs = zmanimActivity.getSharedPreferences( ZmanimPrefs.VERSION.name(), Context.MODE_PRIVATE );
-    int lastKnownCodeVersion = prefs.getInt( LAST_KNOWN_CODE_VERSION, NOT_INSTALLED_BEFORE );
+    int lastKnownCodeVersion = prefs.getInt( LAST_KNOWN_CODE_VERSION, PreviousVersion.NOT_INSTALLED_BEFORE );
 
     if ( thisCodeVersion > lastKnownCodeVersion ) {
       try {
@@ -71,15 +69,21 @@ class AppUpgrader {
 
         // Someone installing for the first time reads the current policy, so only an upgrade is a change for them.
         int feedbackEmailPolicy = -1;
-        if ( ( lastKnownCodeVersion != NOT_INSTALLED_BEFORE ) && ( lastKnownCodeVersion <= LAST_VERSION_WITHOUT_FEEDBACK_EMAIL ) ) {
+        if ( PreviousVersion.upgradingFromAtMost( lastKnownCodeVersion, LAST_VERSION_WITHOUT_FEEDBACK_EMAIL ) ) {
           feedbackEmailPolicy = R.string.privacy_policy_feedback_email;
         }
 
         int droppedZmanim = zmanimSelectionPrefsManager.removeDroppedZmanim();
         int renamedZmanim = zmanimSelectionPrefsManager.renameZmanim();
 
-        showUpgradeNotes( zmanimActivity, personalPrefsUpgradeId, zmanPrefsUpgradeId, locationFixes, privacyPolicy,
-          feedbackEmailPolicy, droppedZmanim, renamedZmanim );
+        // Someone installing for the first time has nothing to compare with, so they are welcomed instead.
+        if ( lastKnownCodeVersion == PreviousVersion.NOT_INSTALLED_BEFORE ) {
+          welcome.run();
+        }
+        else {
+          showUpgradeNotes( zmanimActivity, personalPrefsUpgradeId, zmanPrefsUpgradeId, locationFixes, privacyPolicy,
+            feedbackEmailPolicy, droppedZmanim, renamedZmanim );
+        }
 
       }
       catch ( Throwable e ) {
@@ -104,7 +108,7 @@ class AppUpgrader {
   ) {
 
     // In v320 we moved the Use Elevation property from the personal prefs into the location management prefs.
-    if ( lastKnownCodeVersion < 320 ) {
+    if ( PreviousVersion.upgradingFromAtMost( lastKnownCodeVersion, 319 ) ) {
       final SharedPreferences personalPrefs = zmanimActivity.getSharedPreferences( ZmanimPrefs.PERSONAL.name(), Context.MODE_PRIVATE );
       final SharedPreferences locationManagementPrefs = zmanimActivity.getSharedPreferences( ZmanimPrefs.LOCATION_MANAGEMENT.name(), Context.MODE_PRIVATE );
 
@@ -116,7 +120,7 @@ class AppUpgrader {
 
     // In v335, we no longer use the Use Elevation setting. Instead, there are explicit zmanim for Hanetz & Shkia to
     //  account for elevation.
-    if ( lastKnownCodeVersion <= 338 ) {
+    if ( PreviousVersion.upgradingFromAtMost( lastKnownCodeVersion, 338 ) ) {
 
       final SharedPreferences locationPrefs = zmanimActivity.getSharedPreferences( ZmanimPrefs.LOCATION_MANAGEMENT.name(), Context.MODE_PRIVATE );
       final boolean useElevation = locationPrefs.getBoolean( LocationProviders.DynamicProviderOptions.USE_ELEVATION.name(), false );

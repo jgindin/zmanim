@@ -5,7 +5,7 @@
 package com.gindin.zmanim.android;
 
 import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter;
-import com.gindin.zmanim.android.upgrade.UpgradeFixtures;
+import com.gindin.zmanim.android.upgrade.UpgradedApplication;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.test.core.app.ActivityScenario;
@@ -28,7 +28,6 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlarmManager;
 import org.robolectric.shadows.ShadowDialog;
 
-import java.io.IOException;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -58,12 +57,11 @@ public class UT_PrivacyPolicyChangeNote {
 
 
   @Test
-  public void upgradingFromTheReleasedVersionSaysThePolicyChanged() throws IOException {
+  @Config( application = UpgradedApplication.class )
+  public void upgradingFromTheReleasedVersionSaysThePolicyChanged() {
 
     Assume.assumeTrue( "The upgrade notes are shown only by a build above the released 409",
       BuildConfig.VERSION_CODE > 409 );
-
-    UpgradeFixtures.install( context() );
 
     try ( ActivityScenario<ZmanimActivity> scenario = ActivityScenario.launch( ZmanimActivity.class ) ) {
 

@@ -31,7 +31,7 @@ public final class UpgradeFixtures {
 
   /**
    * Copies {@code files/} into {@link Context#getFilesDir()} and {@code shared_prefs/} into the data directory's
-   *  {@code shared_prefs}. Call before the code under test first reads them.
+   *  {@code shared_prefs}. {@link UpgradedApplication} calls it before the app starts, which reads some of them.
    */
   public static void install( Context context ) throws IOException {
 

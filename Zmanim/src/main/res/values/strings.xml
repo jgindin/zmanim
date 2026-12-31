@@ -139,6 +139,9 @@
   <string name="notification_info">Zmanim Notifications are now available and enabled by default. Change which zmanim show alerts in the Preferences.</string>
   <string name="upgrade_from_279">Numerous fixes for location acquisition. </string>
 
+  <string name="welcome_title">Welcome to Zmanim</string>
+  <string name="welcome_message">Today\'s zmanim for where you are. Swipe left or right to see other days, and tap a zman to choose which opinion it shows. Alerts and your location are in the menu.</string>
+
   <string name="minutes">min</string>
   <string name="feedback">Send Feedback…</string>
   <string name="feedback_instructions">Thank you for taking the time to send feedback about Zmanim! Please let me know any thoughts or ideas you have.</string>

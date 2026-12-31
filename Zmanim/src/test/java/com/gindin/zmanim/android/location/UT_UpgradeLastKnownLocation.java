@@ -4,7 +4,7 @@
 
 package com.gindin.zmanim.android.location;
 
-import com.gindin.zmanim.android.upgrade.UpgradeFixtures;
+import com.gindin.zmanim.android.upgrade.UpgradedApplication;
 import com.gindin.zmanlib.location.ZmanimLocation;
 
 import android.content.Context;
@@ -18,7 +18,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-import java.io.IOException;
 import java.util.TimeZone;
 
 /**
@@ -26,17 +25,16 @@ import java.util.TimeZone;
  *  {@link ZmanLocationUtil#load}.
  */
 @RunWith( RobolectricTestRunner.class )
-@Config( sdk = 33 )
+@Config( sdk = 33, application = UpgradedApplication.class )
 public class UT_UpgradeLastKnownLocation {
 
   private Context                                           context;
 
 
   @Before
-  public void installFilesWrittenByReleasedApp() throws IOException {
+  public void useTheAppContext() {
 
     context = ApplicationProvider.getApplicationContext();
-    UpgradeFixtures.install( context );
   }
 
 

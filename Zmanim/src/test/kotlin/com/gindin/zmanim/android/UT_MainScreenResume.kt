@@ -14,15 +14,10 @@ import com.gindin.zmanim.android.di.AppGraph
 import com.gindin.zmanim.android.location.resolvers.LocationToAddressConverter
 import com.gindin.zmanim.android.location.store.LocationAnswer
 import com.gindin.zmanim.android.prefs.ZmanimPrefs
-import com.gindin.zmanlib.calendar.HebrewCalendar
 import com.gindin.zmanlib.location.ZmanimLocation
-import com.gindin.zmanlib.zman.Zmanim
-import com.gindin.zmanlib.zman.ZmanimFactory
-import java.util.Calendar
 import java.util.TimeZone
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,23 +43,20 @@ class UT_MainScreenResume {
       .inTimeZone(TimeZone.getTimeZone("Asia/Jerusalem"))
       .build()
 
-  // The app's upgrade steps remove the elevation setting when they think the app is new, so the app
-  //  is up to date before each test.
+  // The app is up to date before each test, so the upgrade steps and their notes stay out of it.
   @Before
-  fun startUpToDateWithElevationOff() {
+  fun startUpToDate() {
     application
       .getSharedPreferences(ZmanimPrefs.VERSION.name, Context.MODE_PRIVATE)
       .edit()
       .putInt("lastKnownCodeVersion", BuildConfig.VERSION_CODE)
       .commit()
-    ZmanimFactory.useElevation(false)
   }
 
-  // Launching the main activity can leave this flag set; the elevation switch is process-wide.
+  // The upgrade steps from a version up to 338 leave this process-wide flag set.
   @After
   fun restoreProcessWideState() {
     LocationToAddressConverter.wipeCacheOnStart = false
-    ZmanimFactory.useElevation(false)
   }
 
   private fun idle() = shadowOf(Looper.getMainLooper()).idle()
@@ -74,19 +66,6 @@ class UT_MainScreenResume {
   }
     .map { it.action }
     .toList()
-
-  @Test
-  fun resumingAppliesTheElevationSetting() {
-    application
-      .getSharedPreferences(ZmanimPrefs.LOCATION_MANAGEMENT.name, Context.MODE_PRIVATE)
-      .edit()
-      .putBoolean("USE_ELEVATION", true)
-      .commit()
-
-    ActivityScenario.launch(ZmanimActivity::class.java).use {
-      assertNotEquals(shema(atElevation(0.0)), shema(atElevation(800.0)))
-    }
-  }
 
   @Test
   fun resumingWithAKeptPlacePublishesItAndSchedulesTheAlertsFromIt() {
@@ -110,19 +89,4 @@ class UT_MainScreenResume {
       )
     }
   }
-
-  private fun atElevation(elevation: Double) =
-    ZmanimLocation.Builder().from(place).atElevation(elevation).build()
-
-  /** The GR'A's latest time for the Shema, which moves with an elevation that is applied. */
-  private fun shema(location: ZmanimLocation): Long? =
-    ZmanimFactory.get(
-        location,
-        HebrewCalendar.getForDate(2026, Calendar.JUNE, 15),
-        Zmanim.Type.SofZmanShema,
-      )
-      .asList()
-      .first { it.name == "GR'A" && !it.advanced }
-      .getTime()
-      ?.timeInMillis
 }

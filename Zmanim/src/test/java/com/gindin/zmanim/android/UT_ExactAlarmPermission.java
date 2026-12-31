@@ -81,6 +81,9 @@ public class UT_ExactAlarmPermission {
   @Before
   public void startWithExactAlarmsDenied() throws Exception {
 
+    // The first run's welcome would hold the location work, and so these questions.
+    InstalledApp.upToDate( ApplicationProvider.getApplicationContext() );
+
     // A fresh install on Android 14 and later, which is what the shadow alarm manager reports by default too.
     ShadowAlarmManager.setCanScheduleExactAlarms( false );
 
@@ -92,8 +95,8 @@ public class UT_ExactAlarmPermission {
 
 
   /**
-   * Launching the main activity over a fresh install runs the app's upgrade steps, which leave this process-wide flag
-   *  set. Clear it so that tests running later in the same JVM that start the converter see a loaded cache.
+   * The app's upgrade steps from a version up to 338 leave this process-wide flag set. Clear it so that tests running
+   *  later in the same JVM that start the converter see a loaded cache.
    */
   @After
   public void restoreProcessWideState() {

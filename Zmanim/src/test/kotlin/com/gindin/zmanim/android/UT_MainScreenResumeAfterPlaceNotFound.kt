@@ -20,6 +20,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -37,6 +38,12 @@ import org.robolectric.shadows.ShadowDialog
 class UT_MainScreenResumeAfterPlaceNotFound {
 
   // Launching the main activity runs the app's upgrade steps, which leave this flag set.
+  // The first run's welcome would hold the location work this test is about.
+  @Before
+  fun startAsAnInstalledApp() {
+    InstalledApp.upToDate(ApplicationProvider.getApplicationContext())
+  }
+
   @After
   fun restoreProcessWideState() {
     LocationToAddressConverter.wipeCacheOnStart = false
