@@ -4,8 +4,12 @@
 
 package com.gindin.zmanim.android.service;
 
-import com.gindin.zmanim.android.location.LocationAcquiredEvent;
+import com.gindin.zmanim.android.di.AppGraph;
+import com.gindin.zmanim.android.location.CachedLocationUsage;
 import com.gindin.zmanim.android.location.LocationRequester;
+import com.gindin.zmanim.android.location.acquirers.LocationAcquirer;
+import com.gindin.zmanim.android.location.store.LocationAnswer;
+import com.gindin.zmanim.android.location.store.LocationStore;
 import com.gindin.zmanim.android.prefs.PersonalPreferences;
 import com.gindin.zmanim.android.prefs.ZmanimPrefs;
 import com.gindin.zmanlib.calendar.HebrewCalendar;
@@ -19,6 +23,7 @@ import com.gindin.zmanlib.zman.ZmanimFactory;
 import android.app.AlarmManager;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Looper;
 
@@ -27,7 +32,7 @@ import androidx.test.core.app.ApplicationProvider;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
-import org.robolectric.Robolectric;
+import org.mockito.Mockito;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ServiceController;
 import org.robolectric.shadows.ShadowAlarmManager;
@@ -72,6 +77,9 @@ abstract class NotificationTestBase {
   private Locale                                            savedLocale;
 
   private ServiceController<ZmanimService>                  serviceController;
+
+  /** What the service's requests for the location ask; until a test says, it finds nothing. */
+  private LocationAcquirer                                  acquirer = Mockito.mock( LocationAcquirer.class );
 
 
   @Before
@@ -148,13 +156,18 @@ abstract class NotificationTestBase {
   }
 
 
-  /** Starts the real {@link ZmanimService}, which creates the notification channel. */
+  /**
+   * Starts the real {@link ZmanimService}, which creates the notification channel. Its alarm path asks for the location
+   *  with the acquirer {@link #acquireLocation} sets.
+   */
   protected final void startService() {
-    serviceController = Robolectric.buildService( ZmanimService.class ).create();
+
+    SharedPreferences prefs = context.getSharedPreferences( ZmanimPrefs.LOCATION_MANAGEMENT.name(), Context.MODE_PRIVATE );
+    startService( new LocationRequester( prefs, AppGraph.from( context ).getLocationStore(), type -> acquirer ) );
   }
 
 
-  /** Starts the real {@link ZmanimService}, which asks {@code requester} for the location. */
+  /** Starts the real {@link ZmanimService}, whose alarm path asks {@code requester} for the location. */
   protected final void startService( LocationRequester requester ) {
     serviceController = ServiceWithRequester.create( requester );
   }
@@ -184,9 +197,22 @@ abstract class NotificationTestBase {
   }
 
 
-  /** Delivers the location to the started service the way location acquisition does. */
-  protected final void acquireLocation( ZmanimLocation location ) {
-    ZmanimService.ZMANIM_EVENT_BUS.fire( new LocationAcquiredEvent( location ) );
+  /**
+   * Has the started service look for the location, as the periodic alarm check does, with an acquirer that answers
+   *  the service's request with {@code location} in the app's location store.
+   */
+  protected final void acquireLocation( ZmanimLocation location ) throws Exception {
+
+    LocationStore store = AppGraph.from( context ).getLocationStore();
+    acquirer = Mockito.mock( LocationAcquirer.class );
+    Mockito.doAnswer( invocation -> {
+      store.publishFirst( new LocationAnswer.Found( location ) );
+      return null;
+    } ).when( acquirer ).acquire( Mockito.any( CachedLocationUsage.class ) );
+
+    Intent work = new Intent( context, ZmanimService.class );
+    work.setAction( ZmanimService.Actions.SCHEDULE_ALARM.name() );
+    service().onHandleWork( work );
   }
 
 

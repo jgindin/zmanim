@@ -56,7 +56,10 @@ public class LocationToAddressConverter
 
 
   private enum ActionParams {
-    LOCATION
+    LOCATION,
+
+    /** The number of the location request the work answers. */
+    REQUEST
   }
 
 
@@ -72,15 +75,18 @@ public class LocationToAddressConverter
 
 
 
+  /** Sends {@code location} to be named or found as the answer to the location request numbered {@code request}. */
   public static void enqueueWork(
     Context         context,
     ZmanimLocation  location,
-    Actions         action
+    Actions         action,
+    long            request
   ) {
 
     Intent resolveLocation = new Intent( context, LocationToAddressConverter.class );
     resolveLocation.setAction( action.name() );
     resolveLocation.putExtra( ActionParams.LOCATION.name(), ZmanLocationUtil.toBundle( location ) );
+    resolveLocation.putExtra( ActionParams.REQUEST.name(), request );
 
     enqueueWork( context, LocationToAddressConverter.class, JOB_ID, resolveLocation );
   }
@@ -118,12 +124,17 @@ public class LocationToAddressConverter
     ZmanimLocation location = ZmanLocationUtil.fromBundle( intent.getBundleExtra( ActionParams.LOCATION.name() ) );
     ZmanimLocation resolved = resolve( location );
 
+    // Work the released app queued names no request; it answers whichever request is current.
+    Long request = intent.hasExtra( ActionParams.REQUEST.name() )
+      ? intent.getLongExtra( ActionParams.REQUEST.name(), 0 )
+      : null;
+
     if ( ( resolved == null ) || resolved.isInvalid || !resolved.isResolved() ) {
       LocationError notFound = new LocationError( LocationError.Code.PLACE_NOT_FOUND, location.originalUserName );
-      store.publishFirst( new LocationAnswer.Failed( notFound, location ) );
+      store.publishFirst( new LocationAnswer.Failed( notFound, location ), request );
     }
     else {
-      store.publishFirst( new LocationAnswer.Found( resolved ) );
+      store.publishFirst( new LocationAnswer.Found( resolved ), request );
     }
 
   }

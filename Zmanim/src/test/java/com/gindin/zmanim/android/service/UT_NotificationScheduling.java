@@ -204,7 +204,7 @@ public class UT_NotificationScheduling extends NotificationTestBase {
 
 
   @Test
-  public void aLocationAcquiredByTheServiceSchedulesAlarmsFromTheCurrentTime() {
+  public void aLocationAcquiredByTheServiceSchedulesAlarmsFromTheCurrentTime() throws Exception {
 
     // Every zman asks for an alert, so whatever the time of day, some zman still lies ahead.
     Map<Zmanim.Type, Integer> alertMinutes = new EnumMap<>( Zmanim.Type.class );

@@ -8,11 +8,12 @@ import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import com.gindin.zmanim.android.location.LocationAcquirers
-import com.gindin.zmanim.android.location.LocationRequester
 import com.gindin.zmanim.android.location.acquirers.AcquiredLocationRouter
 import com.gindin.zmanim.android.location.acquirers.AppLocationAcquirers
 import com.gindin.zmanim.android.location.store.LocationStore
 import com.gindin.zmanim.android.prefs.ZmanimPrefs
+import com.gindin.zmanim.android.service.AlertScheduling
+import com.gindin.zmanlib.location.ZmanimLocation
 import java.time.Clock
 import me.tatarka.inject.annotations.Component
 import me.tatarka.inject.annotations.Provides
@@ -34,9 +35,10 @@ abstract class AppComponent(@get:Provides val application: Application) {
 
   abstract val locationStore: LocationStore
 
-  abstract val locationRequester: LocationRequester
-
   abstract val acquiredLocationRouter: AcquiredLocationRouter
+
+  /** Makes the alarm path's [AlertScheduling] for the scheduler that sets the alarms. */
+  abstract val alertScheduling: ((ZmanimLocation) -> Unit) -> AlertScheduling
 
   @Provides protected fun systemClock(): Clock = Clock.systemDefaultZone()
 
