@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.gindin.prayerengine.model.Heading
 import com.gindin.zehutyosef.R
 import com.gindin.zehutyosef.reader.DRAWER_TAG
 import com.gindin.zehutyosef.reader.PRAYER_LIST_TAG
@@ -101,6 +102,28 @@ class BookmarksTest {
       store.all(),
     )
     toggle("Invented part 1").assertIsOn()
+  }
+
+  @Test
+  fun aPrayersTitleHasNoToggleButItsPartsDo() {
+    val titled =
+      longPrayer.copy(blocks = listOf(Heading("title", "Invented title", 1)) + longPrayer.blocks)
+    compose.setContent {
+      ReaderScreen(
+        book = longBook,
+        prayer = titled,
+        style = ReaderStyle(theme = ThemeChoice.LIGHT),
+        bookmarks = store,
+        onOpenPrayer = { _, _ -> },
+        day = SAMPLE_DAY,
+      )
+    }
+
+    compose
+      .onNode(hasText("Invented title") and hasAnyAncestor(hasTestTag(PRAYER_LIST_TAG)))
+      .assertIsDisplayed()
+    toggle("Invented title").assertDoesNotExist()
+    toggle("Invented part 1").assertExists()
   }
 
   @Test
