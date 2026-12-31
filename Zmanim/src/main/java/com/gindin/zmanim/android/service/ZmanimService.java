@@ -98,8 +98,15 @@ public class ZmanimService
   @Nullable
   private final Function1<Function1<? super ZmanimLocation, Unit>, AlertScheduling> alertSchedulingFactory;
 
+  // Built by the first work, off the main thread, with the rest of what the work needs (see startIfNeeded). Volatile
+  //  because onDestroy, on the main thread, reads it.
   @Nullable
-  private AlertScheduling                                   alertScheduling;
+  private volatile AlertScheduling                          alertScheduling;
+
+  // Whether the first work has built what the work needs. Used, like clock and zmanNotificationScheduler, only by the
+  //  work, which runs one item at a time on the service's worker threads; each processor starts after the last one
+  //  finishes, so they need no volatile.
+  private boolean                                           started;
 
   private Clock                                             clock;
 
@@ -144,58 +151,16 @@ public class ZmanimService
 
     final Thread.UncaughtExceptionHandler exceptionHandler = Thread.getDefaultUncaughtExceptionHandler();
     Thread.setDefaultUncaughtExceptionHandler( exceptionHandler );
-
-    if ( alertScheduling == null ) {
-      AppComponent graph = AppGraph.from( this );
-      clock = graph.getClock();
-      Function1<Function1<? super ZmanimLocation, Unit>, AlertScheduling> newAlertScheduling =
-        ( alertSchedulingFactory != null ) ? alertSchedulingFactory : graph.getAlertScheduling();
-      alertScheduling = newAlertScheduling.invoke( location -> {
-        scheduleAlarms( location );
-        return Unit.INSTANCE;
-      } );
-    }
-
-    if ( zmanNotificationScheduler == null ) {
-      ZmanCallback zmanCallback = new PrefsBasedZmanCallback( this ) {
-        @Override public void scheduleAlert(
-          Zman              zman,
-          ZmanimLocation    location,
-          Calendar          alertAt
-        ) {
-          scheduleUserAlert( zman, location, alertAt );
-        }
-
-
-        // Only passes moreInfo on to LogUtils, so callers can pass parameterized Pairs safely.
-        @Override
-        @SafeVarargs
-        public final void log(
-          String                  where,
-          String                  message,
-          Throwable               error,
-          @Nullable Pair<String, String>... moreInfo
-        ) {
-
-          if ( BuildConfig.DEBUG ) {
-            LogUtils.logError( where, message, error, moreInfo );
-          }
-        }
-      };
-
-      zmanNotificationScheduler = new ZmanNotificationScheduler( zmanCallback );
-
-      DisplayNotificationService.createNotificationChannel( this, zmanCallback );
-    }
   }
 
 
   @Override
   public void onDestroy() {
 
-    // Might be null if we get stopped before we're fully started...
-    if ( null != alertScheduling ) {
-      alertScheduling.cancel();
+    // Null if the service is stopped before its first work has started.
+    AlertScheduling scheduling = alertScheduling;
+    if ( null != scheduling ) {
+      scheduling.cancel();
       alertScheduling = null;
     }
 
@@ -206,6 +171,8 @@ public class ZmanimService
   @SuppressWarnings( "FeatureEnvy" )
   @Override
   protected void onHandleWork( @NonNull Intent intent ) {
+
+    startIfNeeded();
 
     boolean force = intent.getBooleanExtra( ZmanimService.ActionParams.FORCE_SCHEDULE.name(), false );
 
@@ -219,12 +186,66 @@ public class ZmanimService
         break;
 
       case SCHEDULE_FROM_CURRENT_LOCATION:
-        if ( alertScheduling != null ) {
-          alertScheduling.scheduleFromCurrentAnswer();
+        AlertScheduling scheduling = alertScheduling;
+        if ( scheduling != null ) {
+          scheduling.scheduleFromCurrentAnswer();
         }
         break;
     }
 
+  }
+
+
+  /**
+   * Builds what the work needs: the alarm path's scheduling, then the scheduler and the notification channel, before
+   *  the first alert is scheduled. Building them reads the preferences and the saved notification files, so it runs
+   *  with the work, off the main thread, not in onCreate on it.
+   */
+  private void startIfNeeded() {
+
+    if ( started ) {
+      return;
+    }
+    started = true;
+
+    AppComponent graph = AppGraph.from( this );
+    clock = graph.getClock();
+    Function1<Function1<? super ZmanimLocation, Unit>, AlertScheduling> newAlertScheduling =
+      ( alertSchedulingFactory != null ) ? alertSchedulingFactory : graph.getAlertScheduling();
+    alertScheduling = newAlertScheduling.invoke( location -> {
+      scheduleAlarms( location );
+      return Unit.INSTANCE;
+    } );
+
+    ZmanCallback zmanCallback = new PrefsBasedZmanCallback( this ) {
+      @Override public void scheduleAlert(
+        Zman              zman,
+        ZmanimLocation    location,
+        Calendar          alertAt
+      ) {
+        scheduleUserAlert( zman, location, alertAt );
+      }
+
+
+      // Only passes moreInfo on to LogUtils, so callers can pass parameterized Pairs safely.
+      @Override
+      @SafeVarargs
+      public final void log(
+        String                  where,
+        String                  message,
+        Throwable               error,
+        @Nullable Pair<String, String>... moreInfo
+      ) {
+
+        if ( BuildConfig.DEBUG ) {
+          LogUtils.logError( where, message, error, moreInfo );
+        }
+      }
+    };
+
+    zmanNotificationScheduler = new ZmanNotificationScheduler( zmanCallback );
+
+    DisplayNotificationService.createNotificationChannel( this, zmanCallback );
   }
 
 
@@ -233,8 +254,9 @@ public class ZmanimService
     // We have to figure out where we are in order to see when the next alarm is.
     final CachedLocationUsage cachedLocationUsage = force ? CachedLocationUsage.NEVER : CachedLocationUsage.PREFER;
 
-    if ( alertScheduling != null ) {
-      alertScheduling.requestAndSchedule( cachedLocationUsage );
+    AlertScheduling scheduling = alertScheduling;
+    if ( scheduling != null ) {
+      scheduling.requestAndSchedule( cachedLocationUsage );
     }
   }
 

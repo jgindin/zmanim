@@ -156,8 +156,8 @@ abstract class NotificationTestBase {
 
 
   /**
-   * Starts the real {@link ZmanimService}, which creates the notification channel. Its alarm path asks for the location
-   *  with the acquirer {@link #acquireLocation} sets.
+   * Starts the real {@link ZmanimService} and has it start its work, which creates the notification channel. Its alarm
+   *  path asks for the location with the acquirer {@link #acquireLocation} sets.
    */
   protected final void startService() {
 
@@ -166,9 +166,14 @@ abstract class NotificationTestBase {
   }
 
 
-  /** Starts the real {@link ZmanimService}, whose alarm path asks {@code requester} for the location. */
+  /**
+   * Starts the real {@link ZmanimService}, whose alarm path asks {@code requester} for the location, and has it start
+   *  its work. The service builds what its work needs, the notification channel among it, on its first work; work with
+   *  no action does only that.
+   */
   protected final void startService( LocationRequester requester ) {
     serviceController = ServiceWithRequester.create( requester );
+    service().onHandleWork( new Intent( context, ZmanimService.class ) );
   }
 
 
@@ -190,7 +195,7 @@ abstract class NotificationTestBase {
     Field schedulerField = ZmanimService.class.getDeclaredField( "zmanNotificationScheduler" );
     schedulerField.setAccessible( true );
     ZmanNotificationScheduler scheduler = (ZmanNotificationScheduler)schedulerField.get( serviceController.get() );
-    Assert.assertNotNull( "The service creates its scheduler when it is created", scheduler );
+    Assert.assertNotNull( "The service creates its scheduler on its first work", scheduler );
 
     scheduler.run( location, now );
   }

@@ -19,6 +19,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.app.SafeJobIntentService;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /**
  * Names a location, or finds the place the user typed, through {@link PlaceResolution}'s chain: the cache, the
  *  system geocoder, then the place data bundled with the app. What it finds, or that it found nothing, is the location
@@ -69,9 +71,17 @@ public class LocationToAddressConverter
 
   private static final int                                  JOB_ID = 606;
 
+  // Built by the first work, off the main thread, since building the app's chain reads the app's files; a test sets
+  //  it through namePlacesWith before any work. Used only by the work, which runs one item at a time on the service's
+  //  worker threads; each processor starts after the last one finishes, so it needs no volatile.
+  @Nullable
   private PlaceNamer                                        namer;
 
   private LocationStore                                     store;
+
+  // Whether the cache is still to be wiped before the first lookup. Atomic because onDestroy, on the main thread,
+  //  reads it while the work may be taking it.
+  private final AtomicBoolean                               wipeCachePending = new AtomicBoolean( false );
 
 
 
@@ -97,11 +107,22 @@ public class LocationToAddressConverter
     super.onCreate();
 
     store = AppGraph.from( this ).getLocationStore();
-    namePlacesWith( PlaceResolution.create( this ) );
     if ( wipeCacheOnStart ) {
       wipeCacheOnStart = false;
-      namer.forgetCachedPlaces();
+      wipeCachePending.set( true );
     }
+  }
+
+
+  @Override
+  public void onDestroy() {
+
+    // Stopped before any work wiped the cache: the next start wipes it.
+    if ( wipeCachePending.getAndSet( false ) ) {
+      wipeCacheOnStart = true;
+    }
+
+    super.onDestroy();
   }
 
 
@@ -115,6 +136,8 @@ public class LocationToAddressConverter
   @Override
   protected void onHandleWork( @NonNull Intent intent ) {
 
+    PlaceNamer placeNamer = startedNamer();
+
     // Work the released app queued under an action this version no longer has (it only ever named locations that
     //  already had a name) is left alone.
     if ( Actions.value( intent.getAction() ) != Actions.RESOLVE_PLACE ) {
@@ -122,7 +145,7 @@ public class LocationToAddressConverter
     }
 
     ZmanimLocation location = ZmanLocationUtil.fromBundle( intent.getBundleExtra( ActionParams.LOCATION.name() ) );
-    ZmanimLocation resolved = resolve( location );
+    ZmanimLocation resolved = resolve( placeNamer, location );
 
     // Work the released app queued names no request; it answers whichever request is current.
     Long request = intent.hasExtra( ActionParams.REQUEST.name() )
@@ -140,10 +163,34 @@ public class LocationToAddressConverter
   }
 
 
-  @Nullable
-  private ZmanimLocation resolve( @NonNull ZmanimLocation location ) {
+  /**
+   * The namer, built on the first work from the app's chain unless a test set one, with the cache wiped first when an
+   *  upgrade asked for it.
+   */
+  @NonNull
+  private PlaceNamer startedNamer() {
 
-    return location.hasCoordinates() ? namer.placeForCoordinates( location ) : namer.placeForName( location );
+    PlaceNamer placeNamer = namer;
+    if ( placeNamer == null ) {
+      namePlacesWith( PlaceResolution.create( this ) );
+      placeNamer = namer;
+    }
+
+    if ( wipeCachePending.getAndSet( false ) ) {
+      placeNamer.forgetCachedPlaces();
+    }
+
+    return placeNamer;
+  }
+
+
+  @Nullable
+  private static ZmanimLocation resolve(
+    @NonNull PlaceNamer     placeNamer,
+    @NonNull ZmanimLocation location
+  ) {
+
+    return location.hasCoordinates() ? placeNamer.placeForCoordinates( location ) : placeNamer.placeForName( location );
   }
 
 
