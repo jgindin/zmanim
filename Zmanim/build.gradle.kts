@@ -122,8 +122,14 @@ dependencies {
 
   implementation(libs.kotlinx.serialization.json)
 
-  // Dispatchers.Main, on which the location store's changes reach the event bus.
+  // Dispatchers.Main, on which the main screen's ViewModel and lifecycle scopes run.
   implementation(libs.kotlinx.coroutines.android)
+
+  // The main screen's ViewModel and its scope.
+  implementation(libs.androidx.lifecycle.viewmodel)
+
+  // The main screen collects its state while it is started (lifecycleScope, repeatOnLifecycle).
+  implementation(libs.androidx.lifecycle.runtime)
 
   implementation(libs.kotlin.inject.runtime)
   ksp(libs.kotlin.inject.compiler)
