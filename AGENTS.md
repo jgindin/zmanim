@@ -181,8 +181,9 @@ Conventions and hard-won rules:
 - **Work on a bookmark, open a PR, and merge with "Rebase and merge" only.** Never squash and never
   create merge commits: the Java-to-Kotlin conversions are stored as a rename-only commit followed by
   a content commit so history follows the files, and squashing flattens that. `main` is protected:
-  a PR is required (no approvals needed) and the `verify` check must pass on an up-to-date branch.
-  The repository settings allow only "Rebase and merge", and merged branches are deleted automatically.
+  a PR is required (no approvals needed) and the `verify`, `emulator-smoke (24)`,
+  `emulator-smoke (36)` and `emulator-minified` checks must pass on an up-to-date branch. The
+  repository settings allow only "Rebase and merge", and merged branches are deleted automatically.
 - **One purpose per commit and PR.** A conversion, rename or formatting commit contains only that;
   new code, new APIs and unrelated cleanups go in their own commit or PR (or are raised first and
   deferred). Before committing, check the diff against the commit message: anything the message does
@@ -221,8 +222,8 @@ Conventions and hard-won rules:
 | Job | Runs | Required? |
 |---|---|---|
 | `verify` | `ktfmtCheck detekt`, then `checkNewApi`, then `test verifyRoborazziDebug assembleDebug`, then `checkR8KeptNames` | **Yes** (branch protection) |
-| `emulator-smoke` (API 24 and 36) | `OfflinePlaceNamingTest` with the network off, then the other on-device tests, then `check-instrumented-results.py` | No (`continue-on-error`) |
-| `emulator-minified` (API 36) | the same tests against the `releaseCheck` minified build | No (`continue-on-error`) |
+| `emulator-smoke` (API 24 and 36) | `OfflinePlaceNamingTest` with the network off, then the other on-device tests, then `check-instrumented-results.py` | **Yes** (branch protection) |
+| `emulator-minified` (API 36) | the same tests against the `releaseCheck` minified build | **Yes** (branch protection) |
 
 `check-instrumented-results.py` fails when the app, or either ZehutYosef flavor, produced no results,
 ran zero tests, or had failures (a failed APK install otherwise leaves a green job).
