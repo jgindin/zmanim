@@ -7,15 +7,21 @@ package com.gindin.zmanim.android.di
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import com.gindin.zmanim.android.ExactAlarmPermission
+import com.gindin.zmanim.android.NotificationPermission
 import com.gindin.zmanim.android.location.LocationAcquirers
 import com.gindin.zmanim.android.location.acquirers.AcquiredLocationRouter
 import com.gindin.zmanim.android.location.acquirers.AppLocationAcquirers
 import com.gindin.zmanim.android.location.store.LocationStore
 import com.gindin.zmanim.android.main.CalculationDispatcher
+import com.gindin.zmanim.android.main.ExactAlarmQuestion
 import com.gindin.zmanim.android.main.ItemSettingsChanges
+import com.gindin.zmanim.android.main.LocationErrorMessages
 import com.gindin.zmanim.android.main.LocationRefresher
 import com.gindin.zmanim.android.main.LocationSignalObserver
 import com.gindin.zmanim.android.main.MainScreenViewModelFactory
+import com.gindin.zmanim.android.main.NotificationQuestion
+import com.gindin.zmanim.android.main.PermissionSequence
 import com.gindin.zmanim.android.main.ServiceLocationRefresher
 import com.gindin.zmanim.android.main.SharedPrefsItemSettingsChanges
 import com.gindin.zmanim.android.main.SharedPrefsZmanChoiceSaver
@@ -56,6 +62,12 @@ abstract class AppComponent(@get:Provides val application: Application) {
   /** Tells one main screen about each request for the location; a new one for each screen. */
   abstract val locationSignalObserver: LocationSignalObserver
 
+  /** Says what the main screen shows for each location error. */
+  abstract val locationErrorMessages: LocationErrorMessages
+
+  /** Decides which permission question the main screen asks next. */
+  abstract val permissionSequence: PermissionSequence
+
   @Provides protected fun context(): Context = application
 
   @Provides protected fun systemClock(): Clock = Clock.systemDefaultZone()
@@ -66,6 +78,16 @@ abstract class AppComponent(@get:Provides val application: Application) {
   @Provides
   protected fun locationManagementPrefs(): LocationManagementPrefs =
     application.getSharedPreferences(ZmanimPrefs.LOCATION_MANAGEMENT.name, Context.MODE_PRIVATE)
+
+  @Provides
+  protected fun notificationQuestion(): NotificationQuestion = NotificationQuestion {
+    NotificationPermission.shouldAsk(application)
+  }
+
+  @Provides
+  protected fun exactAlarmQuestion(): ExactAlarmQuestion = ExactAlarmQuestion {
+    ExactAlarmPermission.shouldAsk(application)
+  }
 
   @Provides
   protected fun locationAcquirers(acquirers: AppLocationAcquirers): LocationAcquirers = acquirers
