@@ -8,9 +8,13 @@ roborazzi = "1.82.0"
 ktfmtGradle = "0.27.0"
 detekt = "2.0.0-alpha.8"
 foojayResolverConvention = "1.0.0"
+animalsniffer = "2.0.1"
 
 kosherjavaZmanim = "3.1.0"
 desugarJdkLibs = "2.1.5"
+# The Animal Sniffer signature of Android API 24 (minSdk) plus the APIs desugar_jdk_libs 2.x adds
+#  (its "coreLib2" variant, which matches desugar_jdk_libs rather than _minimal or _nio).
+gummyBearsApi = "0.18.1"
 jetbrainsAnnotations = "26.1.0"
 junit = "4.13.2"
 # JUnit 6 versions the Platform (launcher), Jupiter and Vintage in lockstep, so one ref serves all three.
@@ -57,9 +61,11 @@ kotlin-serialization-gradlePlugin = { group = "org.jetbrains.kotlin", name = "ko
 kotlin-compose-gradlePlugin = { group = "org.jetbrains.kotlin", name = "compose-compiler-gradle-plugin", version.ref = "kotlin" }
 ktfmt-gradlePlugin = { group = "com.ncorti.ktfmt.gradle", name = "plugin", version.ref = "ktfmtGradle" }
 detekt-gradlePlugin = { group = "dev.detekt", name = "detekt-gradle-plugin", version.ref = "detekt" }
+animalsniffer-gradlePlugin = { group = "ru.vyarus", name = "gradle-animalsniffer-plugin", version.ref = "animalsniffer" }
 roborazzi-gradlePlugin = { group = "io.github.takahirom.roborazzi", name = "roborazzi-gradle-plugin", version.ref = "roborazzi" }
 
 desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugarJdkLibs" }
+gummy-bears-api24 = { group = "com.toasttab.android", name = "gummy-bears-api-24", version.ref = "gummyBearsApi" }
 kosherjava-zmanim = { group = "com.kosherjava", name = "zmanim", version.ref = "kosherjavaZmanim" }
 jetbrains-annotations = { group = "org.jetbrains", name = "annotations", version.ref = "jetbrainsAnnotations" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

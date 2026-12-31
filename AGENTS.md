@@ -75,16 +75,19 @@ The build needs a `local.properties` with `sdk.dir=` (not committed). The Gradle
 ./gradlew checkNewApi           # Android lint's NewApi check: no calls to APIs above minSdk
 ```
 
-- **Calls above minSdk: lint's `NewApi`.** Robolectric and the JVM tests run on the desktop JVM,
-  which has every `java.*` API, so a call Android lacks at API 24 (for example `java.nio.file`, which
-  Android adds in API 26) passes every unit test and crashes on old devices. `checkNewApi` runs
-  lint's fatal-only "vital" checks, with `NewApi` made fatal, on the apps' release variants (release
-  builds run them too), and lint limited to `NewApi` on the Android targets of `:ZmanUtils` and
-  `:ZmanAndroid`. `:ZmanLib` is a plain JVM module and is **not** covered: lint does not apply
-  `NewApi` there. Java 8+ APIs that core library desugaring backports (`java.time`) are fine. When
-  lint cannot see a version check (for example one inside a helper that calls a lambda),
-  restructure so the check is visible, or use a narrow `@RequiresApi`/`@SuppressLint("NewApi")`
-  with a reason; there is no lint baseline.
+- **Calls above minSdk: lint's `NewApi`, and Animal Sniffer for `:ZmanLib`.** Robolectric and the
+  JVM tests run on the desktop JVM, which has every `java.*` API, so a call Android lacks at API 24
+  (for example `java.nio.file`, which Android adds in API 26) passes every unit test and crashes on
+  old devices. `checkNewApi` runs lint's fatal-only "vital" checks, with `NewApi` made fatal, on the
+  apps' release variants (release builds run them too), and lint limited to `NewApi` on the Android
+  targets of `:ZmanUtils` and `:ZmanAndroid`. `:ZmanLib` is a plain JVM module, where lint does not
+  apply `NewApi`; its `checkNewApi` runs Animal Sniffer (`animalsnifferMain`) on its main classes
+  against a signature of Android API 24 plus core library desugaring (gummy-bears' `coreLib2`, which
+  matches desugar_jdk_libs 2.x). It checks only `:ZmanLib`'s own classes, not the KosherJava jar or
+  the Kotlin libraries, and not its tests. Java 8+ APIs that core library desugaring backports
+  (`java.time`) are fine. When lint cannot see a version check (for example one inside a helper that
+  calls a lambda), restructure so the check is visible, or use a narrow
+  `@RequiresApi`/`@SuppressLint("NewApi")` with a reason; there is no lint baseline.
 
 - **Formatting: ktfmt**, Google style, **100 columns**, for all Kotlin and `.kts` (including
   `build-logic`). Long `//` comments are not re-wrapped by ktfmt: wrap them by hand. Java is not

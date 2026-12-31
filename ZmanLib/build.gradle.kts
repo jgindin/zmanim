@@ -2,7 +2,10 @@
  * Copyright (c) 2026. Jay R. Gindin
  */
 
-plugins { id("zmanim.java-library-conventions") }
+plugins {
+  id("zmanim.java-library-conventions")
+  id("zmanim.animalsniffer-conventions")
+}
 
 kotlin {
   explicitApi()
@@ -32,6 +35,30 @@ dependencies {
   //  junit:junit, which this module no longer depends on) for
   //  UT_LatitudeLongitudeParser's custom BaseMatcher + MatcherAssert.assertThat usage.
   testImplementation(libs.hamcrest)
+
+  signature(
+    variantOf(libs.gummy.bears.api24) {
+      classifier("coreLib2")
+      artifactType("signature")
+    }
+  )
+}
+
+// This module runs on Android but is a plain JVM module, so lint's NewApi check does not see it,
+//  and its tests run on the desktop JDK, which has every API. Animal Sniffer checks this module's
+//  own classes against Android API 24 plus what core library desugaring adds; calls into its
+//  dependencies (KosherJava, the Kotlin libraries) are allowed and are not checked themselves.
+animalsniffer {
+  sourceSets = listOf(project.sourceSets["main"])
+  // Set here because the plugin's default calls ReportingExtension.file, which Gradle 10 removes.
+  reportsDir = layout.buildDirectory.dir("reports/animalsniffer").get().asFile
+}
+
+// The same name as the apps' NewApi check, so that `./gradlew checkNewApi` runs all of them.
+tasks.register("checkNewApi") {
+  group = "verification"
+  description = "Checks the main classes against the Android API 24 (minSdk) signature."
+  dependsOn("animalsnifferMain")
 }
 
 tasks.withType<Test> {

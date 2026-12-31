@@ -34,6 +34,7 @@ dependencies {
   implementation(libs.roborazzi.gradlePlugin)
   implementation(libs.ktfmt.gradlePlugin)
   implementation(libs.detekt.gradlePlugin)
+  implementation(libs.animalsniffer.gradlePlugin)
 
   // AGP's built-in Kotlin support (what lets the app modules compile Kotlin) uses the Kotlin Gradle
   //  plugin, and it can only reach AGP's classes if both come from this one classpath. The Kotlin
