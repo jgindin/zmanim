@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -315,23 +316,43 @@ private fun BlockView(
     // The paragraph after a who-says line shows it; its own row stays, empty, so the list keeps one
     //  row per block.
     is Rubric if speakers.values.any { it === block } -> Unit
-    is Rubric ->
-      CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        val muted = colors.onSurfaceVariant
-        Text(
-          text = remember(block, muted, notes) { rubricText(block, muted, notes) },
-          inlineContent = notes.markers,
-          modifier = spacing,
-          color = muted,
-          fontSize = scaled(RUBRIC_SP, style),
-          // Instructions and who-says lines are both set in italics, so neither reads as prayer.
-          fontStyle = FontStyle.Italic,
-          textAlign = TextAlign.Start,
-        )
-      }
+    is Rubric -> RubricView(block, style, notes, spacing)
     is Framed -> FramedView(block, style, family, notes, responseLabel, gap, heading)
     // flatten() has already replaced every Conditional with its contents.
     is Conditional -> Unit
+  }
+}
+
+/**
+ * An instruction or who-says line, in italics so neither reads as prayer. One that is a Hebrew
+ * label and its English is spread across its line, the Hebrew at the left and the English at the
+ * right.
+ */
+@Composable
+private fun RubricView(rubric: Rubric, style: ReaderStyle, notes: NoteContext, spacing: Modifier) {
+  val muted = MaterialTheme.colorScheme.onSurfaceVariant
+  val text = remember(rubric, muted, notes) { rubricText(rubric, muted, notes) }
+  val parts = remember(text) { bilingualParts(text) }
+  CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    @Composable
+    fun Part(part: AnnotatedString, modifier: Modifier, align: TextAlign) =
+      Text(
+        text = part,
+        inlineContent = notes.markers,
+        modifier = modifier,
+        color = muted,
+        fontSize = scaled(RUBRIC_SP, style),
+        fontStyle = FontStyle.Italic,
+        textAlign = align,
+      )
+    if (parts == null) {
+      Part(text, spacing, TextAlign.Start)
+    } else {
+      Row(spacing.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Part(parts.first, Modifier.padding(end = 16.dp), TextAlign.Start)
+        Part(parts.second, Modifier.weight(1f), TextAlign.End)
+      }
+    }
   }
 }
 
