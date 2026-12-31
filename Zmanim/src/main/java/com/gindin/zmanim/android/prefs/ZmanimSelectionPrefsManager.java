@@ -4,7 +4,6 @@
 
 package com.gindin.zmanim.android.prefs;
 
-import com.gindin.zmanim.android.Activities;
 import com.gindin.zmanim.android.R;
 import com.gindin.zmanim.android.ZmanimActivity;
 import com.gindin.zmanlib.zman.Zmanim;
@@ -23,7 +22,7 @@ import java.util.Set;
  * Takes care of managing the preferences around zmanim selection.
  */
 public class ZmanimSelectionPrefsManager
-  extends AbstractPrefsManager<Class<ZmanimSelectionPreferences>> {
+  extends AbstractPrefsManager {
 
   /** Zmanim that the app used to offer, and which KosherJava 3 no longer calculates. */
   private static final Set<String>                          DROPPED_ZMANIM = new HashSet<>( Arrays.asList(
@@ -44,7 +43,7 @@ public class ZmanimSelectionPrefsManager
     ZmanimActivity activity
   ) {
 
-    super( activity, ZmanimPrefs.ZMANIM_SELECTION, ZmanimSelectionPreferences.class );
+    super( ZmanimPrefs.ZMANIM_SELECTION, activity );
   }
 
 
@@ -173,15 +172,6 @@ public class ZmanimSelectionPrefsManager
 
     editor.apply();
     return R.string.renamed_zmanim;
-  }
-
-
-  @Override
-  protected Activities getPrefActivity() {
-
-    // For now, this is OK, because we don't expect (at this time) to have an activity that can actually
-    //  be invoked...
-    return null;
   }
 
 }  // End of ZmanimSelectionPrefsManager class

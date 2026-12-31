@@ -10,14 +10,16 @@ import com.gindin.zmanim.android.di.AppGraph;
 import com.gindin.zmanim.android.display.daily.header.DateView;
 import com.gindin.zmanim.android.display.daily.header.LocationView;
 import com.gindin.zmanim.android.display.daily.main.ZmanimView;
-import com.gindin.zmanim.android.feedback.FeedbackFragment;
 import com.gindin.zmanim.android.location.LocationError;
 import com.gindin.zmanim.android.location.ZmanLocationUtil;
 import com.gindin.zmanim.android.location.acquirers.PlayServicesFusedClient;
+import com.gindin.zmanim.android.main.DaySwipeDetector;
+import com.gindin.zmanim.android.main.ExactAlarmGrantWatcher;
 import com.gindin.zmanim.android.main.LocationErrorMessage;
 import com.gindin.zmanim.android.main.LocationErrorMessages;
 import com.gindin.zmanim.android.main.LocationSignals;
 import com.gindin.zmanim.android.main.MainScreenBinding;
+import com.gindin.zmanim.android.main.MainScreenNavigator;
 import com.gindin.zmanim.android.main.MainScreenState;
 import com.gindin.zmanim.android.main.MainScreenStateObserver;
 import com.gindin.zmanim.android.main.MainScreenViewModel;
@@ -27,7 +29,6 @@ import com.gindin.zmanim.android.messageDisplay.ApproximateLocationWarning;
 import com.gindin.zmanim.android.messageDisplay.DeterminingLocation;
 import com.gindin.zmanim.android.messageDisplay.MessageDisplayer;
 import com.gindin.zmanim.android.messageDisplay.ExplainWhyWeNeedLocationDialog;
-import com.gindin.zmanim.android.prefs.LocationProviderPreferences;
 import com.gindin.zmanim.android.prefs.LocationProviders;
 import com.gindin.zmanim.android.prefs.PersonalPreferences;
 import com.gindin.zmanim.android.prefs.PersonalPrefsManager;
@@ -57,7 +58,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.app.ProgressDialog;
-import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -100,13 +100,19 @@ public class ZmanimActivity
   /** Which permission question to ask next. */
   private PermissionSequence                                permissionSequence;
 
+  /** Opens the settings screens, the feedback form and the exact-alarm page. */
+  private MainScreenNavigator                               navigator;
+
+  /** Has the alerts scheduled again when exact alarms become allowed while the user is away. */
+  private ExactAlarmGrantWatcher                            exactAlarmGrantWatcher;
+
   private DateView                                          dateView;
 
   private LocationView                                      locationView;
 
   private ZmanimView                                        zmanimView;
 
-  /** We want to detect swiping. */
+  /** Feeds touches to the {@link DaySwipeDetector}. */
   private GestureDetector                                   gestureDetector;
 
   // TODO: Inject this
@@ -138,13 +144,6 @@ public class ZmanimActivity
   /** The approximate-location warning while it is on screen, so that a later location does not show it twice. */
   @Nullable
   private Snackbar                                          approximateLocationWarning;
-
-  /**
-   * Whether exact alarms were allowed when this activity was last resumed, or null before the first resume. When they
-   *  become allowed while the user is away (on the system page, typically), the alerts are scheduled again.
-   */
-  @Nullable
-  private Boolean                                           exactAlarmsAllowedWhenLastResumed;
 
 
   //  See the lifecycle: http://developer.android.com/reference/android/app/Activity.html
@@ -222,11 +221,17 @@ public class ZmanimActivity
     locationErrorMessages = AppGraph.from( this ).getLocationErrorMessages();
     permissionSequence = AppGraph.from( this ).getPermissionSequence();
 
+    navigator = new MainScreenNavigator( this );
+    exactAlarmGrantWatcher = new ExactAlarmGrantWatcher( AppGraph.from( this ).getExactAlarmAccess(), () -> {
+      ExactAlarmPermission.rescheduleAlerts( this );
+      return kotlin.Unit.INSTANCE;
+    } );
+
     ZmanFormatter zmanFormatter = new ZmanFormatter( () ->
       personalPrefsManager.getBoolean( PersonalPreferences.Prefs.SHOW_SECONDS.name(), false ) );
 
     dateView = new DateView( viewModel::selectDate, this );
-    locationView = new LocationView( this::editLocationPrefs, this );
+    locationView = new LocationView( navigator::openLocationSettings, this );
     zmanimView = new ZmanimView( this, viewModel::chooseZman, new ZmanimSelector( this, zmanFormatter ) );
 
     setupViewListeners();
@@ -270,26 +275,9 @@ public class ZmanimActivity
     final boolean isUsingElevation = locationPrefs.getBoolean( LocationProviders.USE_ELEVATION.name(), false );
     ZmanimFactory.useElevation( isUsingElevation );
 
-    rescheduleAlertsIfExactAlarmsBecameAllowed();
+    exactAlarmGrantWatcher.onResume();
 
     refresh( ( lastKnownLocation == null ) || lastKnownLocation.isInvalid );
-  }
-
-
-  /**
-   * Alerts queued while exact alarms were not allowed were set as inexact alarms. When the user allows exact alarms
-   *  (typically on the system page this activity sent them to) and comes back, schedule the alerts again so that the
-   *  queued ones are replaced by exact alarms right away instead of at the next periodic check.
-   *  {@link com.gindin.zmanim.android.service.ZmanimReceiver} does the same when the system announces the change,
-   *  which it does not do on every Android version or when the access is granted through battery optimization.
-   */
-  private void rescheduleAlertsIfExactAlarmsBecameAllowed() {
-
-    final boolean exactAlarmsAllowed = !ExactAlarmPermission.isDenied( this );
-    if ( Boolean.FALSE.equals( exactAlarmsAllowedWhenLastResumed ) && exactAlarmsAllowed ) {
-      ExactAlarmPermission.rescheduleAlerts( this );
-    }
-    exactAlarmsAllowedWhenLastResumed = exactAlarmsAllowed;
   }
 
 
@@ -358,7 +346,7 @@ public class ZmanimActivity
           // Tell the user they'll have to choose either a specific place or a lat/long, but we can't use their location...
           handleNoLocationPermissions();
           showErrorMessage( getResources().getString( R.string.play_services_not_available ), R.string.edit_location,
-            v -> editLocationPrefs()
+            v -> navigator.openLocationSettings()
           );
         }
         break;
@@ -368,7 +356,7 @@ public class ZmanimActivity
           // Tell the user they'll have to choose either a specific place or a lat/long, but we can't use their location...
           handleNoLocationPermissions();
           showErrorMessage( getResources().getString( R.string.no_location_management_action ), R.string.edit_location,
-            v -> editLocationPrefs()
+            v -> navigator.openLocationSettings()
           );
         }
         break;
@@ -387,14 +375,6 @@ public class ZmanimActivity
     final String formattedDate = HebrewDateFormatter.getInstance( HebrewDateFormatter.Style.LONG )
       .format( state.getDate(), lastKnownLocation );
     LogUtils.setContext( "HebrewDate", formattedDate  );
-  }
-
-
-  /** Lets the user change how the location is found; onActivityResult() hears whether they did. */
-  private void editLocationPrefs() {
-
-    startActivityForResult( new Intent( this, LocationProviderPreferences.class ),
-      Activities.EDIT_LOCATION_PREFERENCES.ordinal() );
   }
 
 
@@ -547,7 +527,7 @@ public class ZmanimActivity
       .setCancelable( false )
       .setPositiveButton( R.string.open_settings, ( dialog, which ) -> {
         ExactAlarmPermission.markAsked( ZmanimActivity.this );
-        openExactAlarmSettings();
+        navigator.openExactAlarmSettings();
       } )
       .setNegativeButton( R.string.no_thanks,
         ( dialog, which ) -> ExactAlarmPermission.markAsked( ZmanimActivity.this )
@@ -555,19 +535,6 @@ public class ZmanimActivity
       .create();
 
     exactAlarmPermissionDialog.show();
-  }
-
-
-  /** Opens the system page for exact alarms; onResume() reschedules the alerts if the user allows them there. */
-  private void openExactAlarmSettings() {
-
-    try {
-      startActivity( ExactAlarmPermission.exactAlarmSettings( this ) );
-    }
-    catch ( ActivityNotFoundException e ) {
-      // Some builds of Android leave the page out. The alerts still arrive, only possibly late.
-      LogUtils.logError( "ZmanimActivity::openExactAlarmSettings", "no exact alarm settings page", e );
-    }
   }
 
 
@@ -631,7 +598,7 @@ public class ZmanimActivity
         }
         else {
           locationPermissionFlowActive = false;
-          editLocationPrefs();
+          navigator.openLocationSettings();
         }
       }
     );
@@ -654,7 +621,7 @@ public class ZmanimActivity
         }
         else {
           locationPermissionFlowActive = false;
-          editLocationPrefs();
+          navigator.openLocationSettings();
         }
       }
     );
@@ -690,7 +657,7 @@ public class ZmanimActivity
       if ( !anyGranted( grantResults ) ) {
         handleNoLocationPermissions();
         showErrorMessage( R.string.cannot_use_dynamic_location, R.string.edit_location,
-          v -> editLocationPrefs()
+          v -> navigator.openLocationSettings()
         );
       }
       else if ( NEED_TO_REQUEST_BACKGROUND_LOCATION_PERMISSION ) {
@@ -713,7 +680,7 @@ public class ZmanimActivity
       //  the refresh...
       if ( ( grantResults.length <= 0 ) || ( grantResults[ 0 ] != PackageManager.PERMISSION_GRANTED ) ) {
         showErrorMessage( R.string.cannot_show_notifications, R.string.action_dismiss,
-          v -> editLocationPrefs()
+          v -> navigator.openLocationSettings()
         );
       }
       else {
@@ -810,7 +777,7 @@ public class ZmanimActivity
 
   private void setupViewListeners() {
 
-    // Handle gestures. In our case, we're listening for swiping left, right, up & down...
+    // Horizontal swipes move to the next or previous day (DaySwipeDetector).
     View.OnTouchListener touchListener = ( view, event ) -> gestureDetector.onTouchEvent( event );
 
     View mainView = findViewById( R.id.main_layout );
@@ -821,7 +788,16 @@ public class ZmanimActivity
 
     // How to make this gesture stuff work? See http://stackoverflow.com/questions/937313/android-basic-gesture-detection
     // Note that it *must* be run on the UI thread...
-    gestureDetector = new GestureDetector( ZmanimActivity.this, new ZmanimGestureListener() );
+    gestureDetector = new GestureDetector( ZmanimActivity.this, new DaySwipeDetector(
+      () -> {
+        viewModel.nextDay();
+        return kotlin.Unit.INSTANCE;
+      },
+      () -> {
+        viewModel.previousDay();
+        return kotlin.Unit.INSTANCE;
+      }
+    ) );
   }
 
 
@@ -846,17 +822,17 @@ public class ZmanimActivity
 
     int id = item.getItemId();
     if ( id == R.id.personal_prefs ) {
-      personalPrefsManager.editPrefs();
+      navigator.openPersonalSettings();
       return true;
     }
 
     if ( id == R.id.location_prefs ) {
-      editLocationPrefs();
+      navigator.openLocationSettings();
       return true;
     }
 
     if ( id == R.id.feedback ) {
-      FeedbackFragment.show( this, lastKnownLocation );
+      navigator.openFeedback( lastKnownLocation );
       return true;
     }
 
@@ -917,48 +893,6 @@ public class ZmanimActivity
       AppGraph.from( this ).getAcquiredLocationRouter().known( lastKnownLocation );
       ZmanimService.enqueueWork( this, ZmanimService.Actions.SCHEDULE_FROM_CURRENT_LOCATION, false );
     }
-  }
-
-
-
-  private class ZmanimGestureListener
-    extends GestureDetector.SimpleOnGestureListener {
-
-    private static final int SWIPE_MIN_DISTANCE = 120;
-
-
-    @Override
-    public boolean onFling(
-      @NonNull MotionEvent startMotionEvent,
-      @NonNull MotionEvent endMotionEvent,
-      float       xVelocity,
-      float       yVelocity
-    ) {
-
-      // Did the user want to move to the next/prev day (swiping right or left) or next/prev month
-      //  (swiping up or down)?
-      // TODO: Re-enable the up/down swiping if we can...
-
-      float xDiff = startMotionEvent.getRawX() - endMotionEvent.getRawX();
-
-      if ( Math.abs( xDiff ) < SWIPE_MIN_DISTANCE ) {
-        return false;
-      }
-
-      if ( Math.abs( xVelocity ) > Math.abs( yVelocity ) ) {
-        if ( xDiff > 0 ) {
-          viewModel.nextDay();
-        }
-        else {
-          viewModel.previousDay();
-        }
-
-        return true;
-      }
-
-      return false;
-    }
-
   }
 
 
