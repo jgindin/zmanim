@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026. Jay R. Gindin
+  -->
+
+<resources>
+  <!-- The clock's outer ring, which shows around the face where the launcher's mask is larger than it. -->
+  <color name="ic_launcher_background">#3F51B5</color>
+</resources>
