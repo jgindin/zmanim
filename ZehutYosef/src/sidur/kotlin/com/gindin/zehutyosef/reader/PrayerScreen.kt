@@ -199,7 +199,7 @@ internal fun PrayerContent(
             start = 12.dp,
             end = 12.dp,
             top = (if (asking) 0.dp else topInset) + 12.dp,
-            bottom = insets.calculateBottomPadding() + 12.dp,
+            bottom = bottomClearance(insets.calculateBottomPadding()) + 12.dp,
           ),
         state = listState,
         modifier = Modifier.weight(1f).fillMaxWidth().testTag(PRAYER_LIST_TAG),
