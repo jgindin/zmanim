@@ -2,6 +2,8 @@
  * Copyright (c) 2026. Jay R. Gindin
  */
 
+import com.gindin.buildlogic.AboutPageTask
+import com.gindin.buildlogic.BuildYear
 import com.gindin.buildlogic.geoid.GeoidGridGeneratorTask
 import com.gindin.buildlogic.places.PlaceIndexGeneratorTask
 import com.gindin.buildlogic.zmanimAppVersion
@@ -46,19 +48,6 @@ android {
   //  (readable by the test APK as assets/zmanim-v409/...) instead of being copied.
   sourceSets { getByName("androidTest") { assets.directories.add("src/test/resources/upgrade") } }
 
-  // `copy` is a `Project` member, not something `defaultConfig {}` exposes, so this has to be a
-  //  direct sibling of `defaultConfig` rather than nested inside it. Runs at project-
-  //  configuration time, filling the version placeholder into the about-screen template.
-  run {
-    val replace = appVersion.name
-    project.copy {
-      from("src/template/assets/com/gindin/zmanim/android/about.html") {
-        filter { line: String -> line.replace("@@VERSION@@", replace) }
-      }
-      into("src/main/assets/com/gindin/zmanim/android")
-    }
-  }
-
   buildTypes {
     getByName("release") {
       isMinifyEnabled = true
@@ -67,6 +56,25 @@ android {
     }
 
     getByName("debug") {}
+  }
+}
+
+// The About page is its template with the version and the year of the build filled in, generated
+//  into an assets directory of each variant.
+androidComponents {
+  onVariants { variant ->
+    val aboutPage =
+      tasks.register<AboutPageTask>(
+        "generate${variant.name.replaceFirstChar { it.uppercase() }}AboutPage"
+      ) {
+        template.set(
+          layout.projectDirectory.file("src/template/assets/com/gindin/zmanim/android/about.html")
+        )
+        assetPath.set("com/gindin/zmanim/android/about.html")
+        versionName.set(variant.outputs.single().versionName)
+        year.set(providers.of(BuildYear::class) {})
+      }
+    variant.sources.assets?.addGeneratedSourceDirectory(aboutPage, AboutPageTask::outputDir)
   }
 }
 
