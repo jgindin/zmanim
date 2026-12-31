@@ -96,7 +96,7 @@ private const val HEADING_OTHER_SP = 20f
 private const val TOGGLE_DP = 48
 
 // A heading keeps this much space above and below itself, so the gap beside it adds as much.
-private const val BESIDE_HEADING_DP = 8
+private const val ABOVE_HEADING_DP = 8
 private const val SMALL_GAP_DP = 4
 private const val BLOCK_GAP_DP = 16
 
@@ -228,25 +228,25 @@ internal fun PrayerContent(
   }
 }
 
-/**
- * How much space [gap] is, at [style]'s text size. The lines it counts are lines of prayer, and the
- * space they leave is what shows between the words: a paragraph's leading already leaves some of
- * it, so that much is taken off.
- */
+/** How much space [gap] is, at [style]'s text size (see [gapSize]). */
 @Composable
-private fun gapHeight(gap: Gap, style: ReaderStyle): Dp {
-  val line = with(LocalDensity.current) { scaled(BODY_SP * BODY_LINE_HEIGHT, style).toDp() }
-  // From the line, not converted on its own: large text is scaled up less than small text.
-  val leading = line * (1 - 1 / BODY_LINE_HEIGHT)
-  return when (gap) {
+private fun gapHeight(gap: Gap, style: ReaderStyle): Dp =
+  gapSize(gap, with(LocalDensity.current) { scaled(BODY_SP * BODY_LINE_HEIGHT, style).toDp() })
+
+/**
+ * How much space [gap] is, where a [line] of prayer is that tall. The space is added to what a
+ * paragraph's leading already leaves, so half a line parts two paragraphs clearly.
+ */
+internal fun gapSize(gap: Gap, line: Dp): Dp =
+  when (gap) {
     Gap.NONE -> 0.dp
-    Gap.SMALL -> SMALL_GAP_DP.dp
-    Gap.BESIDE_HEADING -> BESIDE_HEADING_DP.dp
-    Gap.HALF_LINE -> line / 2 - leading
-    Gap.LINE -> line - leading
+    Gap.SMALL,
+    Gap.BELOW_HEADING -> SMALL_GAP_DP.dp
+    Gap.ABOVE_HEADING -> ABOVE_HEADING_DP.dp
+    Gap.HALF_LINE -> line / 2
+    Gap.LINE -> line
     Gap.BLOCK -> BLOCK_GAP_DP.dp
   }
-}
 
 /**
  * The selections of [prayer] to ask under each heading, by heading id: each under its heading in
@@ -392,7 +392,7 @@ private fun HeadingView(
   onToggleBookmark: (String) -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
-  Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+  Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
     Text(
       text = heading.text,
       // TalkBack moves from heading to heading.

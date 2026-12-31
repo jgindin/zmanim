@@ -19,10 +19,13 @@ internal enum class Gap {
   /** A little: between an instruction and the words it is about. */
   SMALL,
 
-  /** Beside a heading, which keeps space of its own. */
-  BESIDE_HEADING,
+  /** Above a heading, which parts it from the text before it. */
+  ABOVE_HEADING,
 
-  /** Half a line: between two parts of one beracha. */
+  /** A little: between a heading and the text it labels. */
+  BELOW_HEADING,
+
+  /** Half a line: between two paragraphs that do not close a beracha, such as its parts. */
   HALF_LINE,
 
   /** A whole line: after a paragraph that closes a beracha. */
@@ -50,7 +53,8 @@ internal fun gapsBefore(blocks: List<Block>, speakers: Map<String, Rubric>): Lis
 private fun gapBetween(previous: Block?, block: Block): Gap =
   when {
     previous == null -> Gap.NONE
-    previous is Heading || block is Heading -> Gap.BESIDE_HEADING
+    block is Heading -> Gap.ABOVE_HEADING
+    previous is Heading -> Gap.BELOW_HEADING
     previous is Rubric && block is Paragraph -> Gap.SMALL
     previous is Paragraph && block is Paragraph ->
       if (closesABeracha(previous)) Gap.LINE else Gap.HALF_LINE
