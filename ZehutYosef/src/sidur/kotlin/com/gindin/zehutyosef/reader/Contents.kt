@@ -332,6 +332,9 @@ internal class ReaderActions(
 
   val sections: List<Section> = book.sections
 
+  /** The id of the prayer shown. */
+  val prayerId: String = prayer.id
+
   /** The section [id] anywhere in the book, or null. */
   fun section(id: String): Section? = findSection(book.sections, id)
 

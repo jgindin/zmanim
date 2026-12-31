@@ -28,7 +28,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -98,6 +103,14 @@ internal fun DrawerContent(
     if (section.anchorId == null) views.value = listOf(DrawerView.Main)
   }
   BackHandler(enabled = open && stack.size > 1, onBack = back)
+  val groups = remember(state.sections) { anyTimeGroups(state.sections) }
+  // A group chosen from Today lists its prayers until the drawer closes or a service is chosen.
+  var chosenGroup by remember { mutableStateOf<String?>(null) }
+  LaunchedEffect(open) { if (!open) chosenGroup = null }
+  val shownGroup =
+    groups.firstOrNull { it.id == chosenGroup }
+      ?: groups.firstOrNull { group -> group.children.any { it.prayerId == state.prayerId } }
+  val today = Today(today, todayTitle, groups, shownGroup) { chosenGroup = it?.id }
   Column(Modifier.fillMaxSize()) {
     AnimatedContent(
       targetState = stack,
@@ -110,7 +123,7 @@ internal fun DrawerContent(
       label = "drawer view",
     ) { shown ->
       when (val view = shown.last()) {
-        DrawerView.Main -> MainView(state, title, today, todayTitle, push, openSection)
+        DrawerView.Main -> MainView(state, title, today, push, openSection)
         DrawerView.Bookmarks -> BookmarksView(state, back)
         is DrawerView.Sections -> SectionsView(state, view.parentId, push, back, openSection)
       }
@@ -126,23 +139,39 @@ internal fun DrawerContent(
   }
 }
 
+/**
+ * What the drawer's first view lists at its top: the day's [prayers] under [title], then the
+ * [groups] of prayers said at any time. The [shown] group's prayers take the place of the prayer's
+ * headings; [choose] picks the group to show, or none.
+ */
+private class Today(
+  val prayers: List<TodayPrayer>,
+  val title: String,
+  val groups: List<Section>,
+  val shown: Section?,
+  val choose: (Section?) -> Unit,
+)
+
 @Composable
 private fun MainView(
   state: ReaderActions,
   title: String,
-  today: List<TodayPrayer>,
-  todayTitle: String,
+  today: Today,
   push: (DrawerView) -> Unit,
   openSection: (Section) -> Unit,
 ) {
   val now = stringResource(R.string.reader_now)
   LazyColumn(Modifier.fillMaxSize().padding(vertical = 8.dp)) {
-    if (today.isNotEmpty()) {
-      item { Caption(todayTitle) }
-      items(today, key = { "today:${it.service}" }) { prayer ->
+    if (today.prayers.isNotEmpty() || today.groups.isNotEmpty()) {
+      item { Caption(today.title) }
+      items(today.prayers, key = { "today:${it.service}" }) { prayer ->
         DrawerRow(prayer.section.title, trailing = now.takeIf { prayer.isNow }) {
+          today.choose(null)
           openSection(prayer.section)
         }
+      }
+      items(today.groups, key = { "group:${it.id}" }) { group ->
+        DrawerRow(group.title) { today.choose(group) }
       }
       item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
     }
@@ -162,15 +191,28 @@ private fun MainView(
       }
     }
     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
-    item { Caption(title) }
-    items(state.headings, key = { "heading:${it.id}" }) { heading ->
-      DrawerRow(
-        heading.text,
-        indent = (heading.level - 1).coerceAtLeast(0) * INDENT_DP,
-        compact = true,
-      ) {
-        state.scrollTo(heading.id)
+    val group = today.shown
+    if (group != null) {
+      item { Caption(group.title) }
+      items(group.children, key = { "member:${it.id}" }) { member ->
+        DrawerRow(member.title) { openSection(member) }
       }
+    } else {
+      headingRows(state, title)
+    }
+  }
+}
+
+/** The shown prayer's headings, under its [title], each scrolling to its place. */
+private fun LazyListScope.headingRows(state: ReaderActions, title: String) {
+  item { Caption(title) }
+  items(state.headings, key = { "heading:${it.id}" }) { heading ->
+    DrawerRow(
+      heading.text,
+      indent = (heading.level - 1).coerceAtLeast(0) * INDENT_DP,
+      compact = true,
+    ) {
+      state.scrollTo(heading.id)
     }
   }
 }
