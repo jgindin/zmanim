@@ -48,14 +48,11 @@ jobs:
   #  API floor and ceiling. These guard window insets / ActionBar layout and real process launches,
   #  which Robolectric cannot observe.
   #
-  # Not a merge gate: branch protection requires only `verify`, and `continue-on-error` keeps a
-  #  flaky emulator boot or runner outage from turning the whole workflow red while this job is
-  #  new. Drop `continue-on-error` once it has proven stable.
+  # A merge gate: branch protection requires both API levels beside `verify`.
   emulator-smoke:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    continue-on-error: true
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -124,13 +121,13 @@ jobs:
   #  tests cannot see (Java serialization of NotifiedZmanim, Zmanim.Type by name, reflection) fails a test here.
   #  checkR8KeptNames in `verify` guards the same names statically; this job checks the app actually works with them.
   #
-  # Not a merge gate, for the same reasons as emulator-smoke. One API level is enough: what it guards depends on R8's
-  #  output, not on the platform version.
+  # A merge gate: branch protection requires it beside `verify` and emulator-smoke, since a keep rule missing at
+  #  runtime breaks the released app for its users. One API level is enough: what it guards depends on R8's output,
+  #  not on the platform version.
   emulator-minified:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    continue-on-error: true
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
