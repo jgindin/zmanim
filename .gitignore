@@ -47,7 +47,8 @@ fabric.properties
 /ZmanLib/gen/
 /ZmanLib/bin/
 
-# Files generated during the build
+# A copy of the About page here is a leftover build output (the shipped page is generated under
+#  Zmanim/build/); ignored so that it is never committed.
 Zmanim/src/main/assets/com/gindin/zmanim/android/about.html
 
 # Local-only files
