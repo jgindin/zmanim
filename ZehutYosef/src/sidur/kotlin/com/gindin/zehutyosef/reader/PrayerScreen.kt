@@ -207,7 +207,8 @@ internal fun PrayerContent(
         itemsIndexed(blocks, key = { _, block -> block.id }) { index, block ->
           BlockView(block, style, family, notes, responseLabel, speakers, gaps[index]) { heading ->
             Column {
-              HeadingView(heading, style, family, bookmarked, onToggleBookmark)
+              val toggles = bookmarked.takeUnless { isTitle(index, heading) }
+              HeadingView(heading, style, family, toggles, onToggleBookmark)
               underHeading[heading.id]?.let { SelectionsBar(it, chosen, onChoose, inset = 0.dp) }
             }
           }
@@ -227,6 +228,12 @@ internal fun PrayerContent(
     }
   }
 }
+
+/**
+ * Whether [heading], the block at [index], is the prayer's title, which needs no bookmark: the
+ * drawer opens the prayer at its start.
+ */
+private fun isTitle(index: Int, heading: Heading) = index == 0 && heading.level == 1
 
 /** How much space [gap] is, at [style]'s text size (see [gapSize]). */
 @Composable
