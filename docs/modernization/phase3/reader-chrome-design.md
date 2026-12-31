@@ -83,6 +83,12 @@ lose that place.
   change of the zmanim library's default does not move it. With no location, dawn is 05:00, Mincha
   Gedola noon and Bein Hashmashot 19:00, the hour the day otherwise changes at. The book's sections say which service each prayer is said at, so
   the section is found without reading every prayer.
+- **Prayers said at any time of day** are listed in the Today section after the services, by the
+  book section that gathers them, such as "Blessings on Food" for Birkat Ammazon and Me'en Shalosh
+  (any section whose children each open a whole prayer at no service). Choosing it lists its
+  prayers below the second separator, in place of the shown prayer's headings, until the drawer
+  closes or a service is chosen. While one of its prayers is shown, the drawer lists the group's
+  prayers there rather than that prayer's headings, which are few and short.
 - **The reader opens on the prayer for the time of day**, or on the book's first prayer when that
   service is not converted. It stays on it as the time moves on; the mark in the Today section
   moves.

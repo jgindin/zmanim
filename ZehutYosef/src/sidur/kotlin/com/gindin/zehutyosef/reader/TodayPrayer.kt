@@ -27,3 +27,15 @@ private fun sectionFor(sections: List<Section>, service: Service): Section? =
   sections.firstNotNullOfOrNull {
     if (it.service == service) it else sectionFor(it.children, service)
   }
+
+/**
+ * The sections in [sections] (depth first) that gather prayers said at any time of day, such as the
+ * blessings on food: each holds only sections that open a whole prayer at no service.
+ */
+internal fun anyTimeGroups(sections: List<Section>): List<Section> = sections.flatMap {
+  if (isAnyTimeGroup(it)) listOf(it) else anyTimeGroups(it.children)
+}
+
+private fun isAnyTimeGroup(section: Section): Boolean =
+  section.children.isNotEmpty() &&
+    section.children.all { it.prayerId != null && it.anchorId == null && it.service == null }
