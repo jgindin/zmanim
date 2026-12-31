@@ -450,7 +450,17 @@ internal fun rubricText(
 ): AnnotatedString = buildAnnotatedString {
   appendRuns(rubric.runs, muted, notes)
   if (notes != null) appendInlineActions(rubric.runs, notes, muted)
+  // The Hebrew font's letters are drawn larger than the English font's at the same size.
+  HEBREW_WORDS.findAll(toAnnotatedString().text).forEach {
+    addStyle(SpanStyle(fontSize = HEBREW_IN_ENGLISH.em), it.range.first, it.range.last + 1)
+  }
 }
+
+/** How large Hebrew words are set within an instruction, against its English. */
+internal const val HEBREW_IN_ENGLISH = 0.9f
+
+/** A run of Hebrew letters and pointing, with the spaces, maqafs and gereshes within it. */
+private val HEBREW_WORDS = Regex("""[\u0591-\u05F4]+(?:[ \u05BE'"‘’]+[\u0591-\u05F4]+)*""")
 
 /**
  * [paragraph]'s text. A [speaker], the who-says line before it, opens it on the same line, muted,

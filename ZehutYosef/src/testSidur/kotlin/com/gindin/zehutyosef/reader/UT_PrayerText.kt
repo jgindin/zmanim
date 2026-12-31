@@ -7,6 +7,7 @@ package com.gindin.zehutyosef.reader
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.em
 import com.gindin.prayerengine.model.Aside
 import com.gindin.prayerengine.model.Choice
 import com.gindin.prayerengine.model.ChoiceOption
@@ -211,5 +212,17 @@ class UT_PrayerText {
       "a Invented label: b c",
       describe(paragraph(t("a"), Response(listOf(t("b"))), t("c")), "Invented label"),
     )
+  }
+
+  @Test
+  fun hebrewInAnInstructionIsSetALittleSmallerThanItsEnglish() {
+    val rubric =
+      Rubric("r", listOf(t("Say "), t("בָּרוּךְ שֵׁם"), t(" softly")), RubricRole.INSTRUCTION)
+
+    val text = rubricText(rubric, Color.Gray)
+
+    val smaller = text.spanStyles.filter { it.item.fontSize == HEBREW_IN_ENGLISH.em }
+    assertEquals(listOf("בָּרוּךְ שֵׁם"), smaller.map { text.text.substring(it.start, it.end) })
+    assertTrue(HEBREW_IN_ENGLISH < 1f)
   }
 }
