@@ -199,14 +199,35 @@ class UT_ReaderSettings {
     settings.setTextScale(0.1f)
     assertEquals(0.7f, settings.style.value.textScale)
     settings.setTextScale(5f)
-    assertEquals(2.0f, settings.style.value.textScale)
-    assertEquals(2.0f, ReaderSettings(prefs).style.value.textScale)
+    assertEquals(2.6f, settings.style.value.textScale)
+    assertEquals(2.6f, ReaderSettings(prefs).style.value.textScale)
 
     // A value saved out of range, by another version, is held to it on reading.
     prefs.edit().putFloat("textScale_v1", 9f).apply()
-    assertEquals(2.0f, ReaderSettings(prefs).style.value.textScale)
+    assertEquals(2.6f, ReaderSettings(prefs).style.value.textScale)
     prefs.edit().putFloat("textScale_v1", 0f).apply()
     assertEquals(0.7f, ReaderSettings(prefs).style.value.textScale)
+  }
+
+  // The Bar Mitzvah app's largest font size, 36 against its default of 14.
+  @Test
+  fun aScaleUpToTwoPointSixIsKept() {
+    val settings = ReaderSettings(prefs)
+
+    settings.setTextScale(36 / 14f)
+
+    assertEquals(36 / 14f, settings.style.value.textScale)
+    assertEquals(36 / 14f, ReaderSettings(prefs).style.value.textScale)
+  }
+
+  // The range grew; every scale saved within the one before it reads back as saved.
+  @Test
+  fun savedScalesAreReadAsSaved() {
+    for (saved in listOf(0.7f, 1f, 1.35f, 2f)) {
+      prefs.edit().putFloat("textScale_v1", saved).apply()
+
+      assertEquals(saved, ReaderSettings(prefs).style.value.textScale)
+    }
   }
 
   @Test

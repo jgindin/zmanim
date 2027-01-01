@@ -124,8 +124,9 @@ internal const val PREVIEW_TAG = "settings-preview"
 
 private const val SCALE_STEP_PERCENT = 5
 private const val PERCENT = 100
-private const val SCALE_STEPS =
-  ((MAX_TEXT_SCALE - MIN_TEXT_SCALE) * PERCENT / SCALE_STEP_PERCENT).toInt() - 1
+// Rounded, not truncated: the range in floats is a hair under a whole number of steps.
+private val SCALE_STEPS =
+  ((MAX_TEXT_SCALE - MIN_TEXT_SCALE) * PERCENT / SCALE_STEP_PERCENT).roundToInt() - 1
 private const val FONT_SAMPLE_SP = 20f
 
 // A wording is read in its sentence, so it is set at about the reader's own size, not a label's.
