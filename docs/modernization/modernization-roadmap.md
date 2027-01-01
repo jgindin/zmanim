@@ -272,8 +272,8 @@ flowchart TD
 - **3.5: Full Liturgical Coverage:** *Becomes the milestones below.*
   - Shacharit, Mincha, Arvit, Musaf across weekday/Shabbat/Rosh Chodesh/festivals/fast days/Chol HaMoed; Birkat Hamazon, Meen Shalosh, Tefillat HaDerech, Bedtime Shema, Sefirat HaOmer with nightly counting formula and Harachaman.
 - **Milestones after the weekday Mincha slice:**
-  1. Arvit, Birkat Hamazon and Me'en Shalosh;
-  2. `barMitzvah` cut over to the new reader;
+  1. Arvit, Birkat Hamazon and Me'en Shalosh (done);
+  2. `barMitzvah` cut over to the new reader (done; see `phase3/barmitzvah-cutover-design.md`);
   3. Shacharit;
   4. Hamesh Taaniyot and Selichot;
   5. the English translation;
