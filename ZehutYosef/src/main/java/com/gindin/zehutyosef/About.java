@@ -69,7 +69,7 @@ public class About {
       "<small><i>Type: " + BuildConfig.BUILD_TYPE + "</i></small>";
 
     aboutBuilder = new LibsBuilder()
-      .withFields( "define_zehut_yosef", "define_zmanim", "define_kosherjava", "define_materialdrawer", "define_AboutLibraries" )
+      .withFields( "define_zehut_yosef", "define_zmanim", "define_kosherjava", "define_AboutLibraries" )
       .withAutoDetect( false )
       .withAboutAppName( context.getString( R.string.app_name ) )
       .withAboutDescription( description )
