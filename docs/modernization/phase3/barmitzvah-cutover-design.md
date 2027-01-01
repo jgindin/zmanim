@@ -4,6 +4,10 @@ A design, agreed with the maintainer on 2027-01-01, for moving the `barMitzvah` 
 `:ZehutYosef` from its Java screens to the Compose reader of the `sidur` flavor. It is milestone 2
 of `phase-3-design.md` section 12, and completes decision D9 there.
 
+**Status:** built, in review: jgindin/zehut-yosef#50 and jgindin/zmanim#215 to #223, one PR per
+task of `barmitzvah-cutover-implementation.md`, where each task's status note says what differs
+from this design.
+
 ## Why
 
 The Bar Mitzvah app ("Eli's Bar Mitzvah", `com.gindin.barmitzvah`) is published on Google Play.

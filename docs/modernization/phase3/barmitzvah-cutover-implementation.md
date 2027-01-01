@@ -46,6 +46,9 @@ Roborazzi, the converter (Kotlin/JVM, private repository), jj.
 
 ### Task 1: The reader's largest text scale is 2.6 (public)
 
+**Status:** built in #215. The slider's step count is rounded, not truncated: the range in floats is
+a hair under a whole number of steps, which put the slider's 100% stop at 1.008.
+
 **Files:**
 - Modify: `ZehutYosef/src/sidur/kotlin/com/gindin/zehutyosef/settings/ReaderSettings.kt`
   (`MAX_TEXT_SCALE`)
@@ -70,6 +73,10 @@ Roborazzi, the converter (Kotlin/JVM, private repository), jj.
   commit "Let the reader's text grow to 2.6 times its size.", bookmark `reader-max-scale`, PR.
 
 ### Task 2: The converter writes the Bar Mitzvah book (private repository)
+
+**Status:** built in jgindin/zehut-yosef#50. A link into a left-out prayer becomes its own runs (its
+words, with their bold), not one plain text run. `UT_Convert` now compares every committed output
+file, and checks that a prayer left out of the Bar Mitzvah book gets no file there.
 
 **Files:**
 - Modify: `converter/src/main/kotlin/com/gindin/zehutyosef/converter/parts/Contents.kt`
@@ -104,6 +111,8 @@ Roborazzi, the converter (Kotlin/JVM, private repository), jj.
 
 ### Task 3: Both flavors build the reader (public)
 
+**Status:** built in #216.
+
 **Files:**
 - Move (rename-only commit): `ZehutYosef/src/sidur/kotlin/**` → `ZehutYosef/src/main/kotlin/**`;
   the reader's resources in `src/sidur/res` (everything except `mipmap-*`,
@@ -129,6 +138,8 @@ Roborazzi, the converter (Kotlin/JVM, private repository), jj.
 
 ### Task 4: Each flavor bundles its own book (public)
 
+**Status:** built in #219.
+
 **Files:**
 - Modify: `build-logic/src/main/kotlin/com/gindin/buildlogic/SiddurBook.kt`
 
@@ -149,6 +160,9 @@ Roborazzi, the converter (Kotlin/JVM, private repository), jj.
 - [ ] **Step 3: Commit** "Give the Bar Mitzvah app its own book.", bookmark `barmitzvah-assets`, PR.
 
 ### Task 5: Carry the old app's settings over, once (public)
+
+**Status:** built in #217. The switch is `R.bool.carries_legacy_settings`, true only in
+`barMitzvah`. A value of the wrong type is skipped like an unreadable one.
 
 **Files:**
 - Create: `ZehutYosef/src/main/kotlin/com/gindin/zehutyosef/settings/LegacySettings.kt`
@@ -190,6 +204,8 @@ Roborazzi, the converter (Kotlin/JVM, private repository), jj.
 
 ### Task 6: About in the reader's settings (public)
 
+**Status:** built in #218. About is the last section of the Screen tab.
+
 **Files:**
 - Modify: `ZehutYosef/src/main/java/com/gindin/zehutyosef/About.java` (class and `show` public),
   `ZehutYosef/src/main/kotlin/.../settings/SettingsScreen.kt` (an About row at the end, stock
@@ -209,6 +225,11 @@ Roborazzi, the converter (Kotlin/JVM, private repository), jj.
   `reader-about`, PR.
 
 ### Task 7: The Bar Mitzvah app's colors (public)
+
+**Status:** built in #220. The app's full purple is too dark for the bar's text and accent to keep
+4.5:1 contrast, so the light and sepia bars are a tint of it (#E1D8F1) and the dark bar is its dark
+shade (#512DA8). `BarColors` has a `sepia` color of its own, so the `sidur` app's sepia bar is
+unchanged. The contrast test (`UT_AppBarColors`) runs in both apps, on each app's resources.
 
 **Files:**
 - Modify: `ZehutYosef/src/main/kotlin/.../reader/ReaderTheme.kt` (`readerColorScheme` gains
@@ -232,6 +253,12 @@ Roborazzi, the converter (Kotlin/JVM, private repository), jj.
 
 ### Task 8: The Bar Mitzvah app opens the reader (public)
 
+**Status:** built in #221. The reader's on-device tests moved to `src/androidTest` (a rename-only
+commit), and the test activity they need moved to the `debug` and `releaseCheck` manifests, so CI
+runs them against both apps. The focus-mode rule is named for the app. The upgrade was checked by an
+update install over the released app's preferences file (the `barmitzvah-v77` fixture), not the Play
+APK.
+
 **Files:**
 - Modify: `ZehutYosef/src/main/AndroidManifest.xml` (the reader activity as launcher, the
   location and notification-policy permissions, backup rules; `ZehutYosefActivity` without its
@@ -254,6 +281,10 @@ Roborazzi, the converter (Kotlin/JVM, private repository), jj.
 
 ### Task 9: Remove the old screens (public)
 
+**Status:** built in #222. The About on-device test opens About from the reader. Android-Iconics and
+MaterialDrawer leave the version catalog too, and the Bar Mitzvah app's theme derives from
+AppCompat.
+
 **Files:**
 - Delete (delete-only commit): `ZehutYosefActivity.java`, `ZehutYosefActivity.java.orig`,
   `Section.java`, `LoadSectionTextTask.java`, `FontInfo.java`, `settings/Settings.java`,
@@ -271,6 +302,8 @@ Roborazzi, the converter (Kotlin/JVM, private repository), jj.
 - [ ] **Step 3: Commit**, bookmark `remove-old-screens`, PR.
 
 ### Task 10: Docs (public)
+
+**Status:** built in #223, with these status notes here in #214.
 
 **Files:**
 - Modify: `AGENTS.md` (the `:ZehutYosef` module row: both flavors are the reader),
