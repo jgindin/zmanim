@@ -60,18 +60,7 @@ zmanimReleaseCheckBuildType()
 zmanimSiddurBook()
 
 dependencies {
-  extra["supportLibsVersion"] = "25.4.0"
   implementation(libs.androidx.appcompat)
-
-  /* Used to provide out of the box icon font support. simplifies development, and provides scalable icons.
-   *  the core is very very light. https://github.com/mikepenz/Android-Iconics
-   */
-  implementation("${libs.mikepenz.iconics.core.get()}@aar")
-  implementation("${libs.mikepenz.google.material.typeface.get()}@aar")
-  implementation("${libs.mikepenz.fontawesome.typeface.get()}@aar")
-
-  /* https://github.com/mikepenz/MaterialDrawer */
-  implementation("${libs.mikepenz.materialdrawer.get()}@aar")
 
   /* https://github.com/mikepenz/AboutLibraries */
   implementation("${libs.mikepenz.aboutlibraries.get()}@aar") { isTransitive = true }

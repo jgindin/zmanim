@@ -28,27 +28,12 @@
 #  package keeps its names and members.
 -keep class kotlin.coroutines.** { *; }
 
-# AboutScreenTest opens the About screen the way the navigation drawer does, through About's constructor and show(),
-#  which R8 may inline into the drawer's code. They keep their names too, so that the test's call does not depend on
+# AboutScreenTest opens the About screen the way the reader's settings do, through About's constructor and show(),
+#  which R8 may inline into the reader's code. They keep their names too, so that the test's call does not depend on
 #  the mapping AGP applies to the test APK.
 -keep class com.gindin.zehutyosef.About {
   <init>();
   void show(android.content.Context);
-}
-
-# DrawerBackTest opens, closes and checks the navigation drawer by its gravity, through DrawerLayout methods the app
-#  itself never calls, and asks the reader's back dispatcher whether anything still takes Back.
--keep,allowobfuscation class androidx.activity.ComponentActivity {
-  androidx.activity.OnBackPressedDispatcher getOnBackPressedDispatcher();
-}
--keep,allowobfuscation class androidx.activity.OnBackPressedDispatcher {
-  boolean hasEnabledCallbacks();
-}
--keep,allowobfuscation class androidx.drawerlayout.widget.DrawerLayout {
-  void openDrawer(int);
-  void closeDrawer(int);
-  boolean isDrawerOpen(int);
-  boolean isDrawerVisible(int);
 }
 
 # LargestTextTest hosts the reader's screen in an activity of its own and calls it, and the classes it is made of,

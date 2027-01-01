@@ -43,10 +43,6 @@ androidxComposeBom = "2026.12.00"
 androidxActivity = "1.13.0"
 androidxLifecycle = "2.10.0"
 
-mikepenzIconicsCore = "2.5.10"
-mikepenzGoogleMaterialTypeface = "2.2.0.1.original"
-mikepenzFontawesomeTypeface = "4.5.0.1"
-mikepenzMaterialdrawer = "3.0.8"
 mikepenzAboutlibraries = "5.6.2"
 
 [libraries]
@@ -100,10 +96,6 @@ androidx-activity-compose = { group = "androidx.activity", name = "activity-comp
 androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
 roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }
 
-mikepenz-iconics-core = { group = "com.mikepenz", name = "iconics-core", version.ref = "mikepenzIconicsCore" }
-mikepenz-google-material-typeface = { group = "com.mikepenz", name = "google-material-typeface", version.ref = "mikepenzGoogleMaterialTypeface" }
-mikepenz-fontawesome-typeface = { group = "com.mikepenz", name = "fontawesome-typeface", version.ref = "mikepenzFontawesomeTypeface" }
-mikepenz-materialdrawer = { group = "com.mikepenz", name = "materialdrawer", version.ref = "mikepenzMaterialdrawer" }
 mikepenz-aboutlibraries = { group = "com.mikepenz", name = "aboutlibraries", version.ref = "mikepenzAboutlibraries" }
 
 [bundles]

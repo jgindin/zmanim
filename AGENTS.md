@@ -214,8 +214,8 @@ Conventions and hard-won rules:
   ignore it.
 - Dependabot opens PRs weekly (Gradle and the workflow actions). Check CI before merging, and weigh
   each against upcoming work: libraries that the Compose rewrites replace (the View-based UI
-  libraries: Material 1.0, ConstraintLayout, AppCompat, MikePenz MaterialDrawer/Iconics/AboutLibraries,
-  Xpece preferences) are deliberately left alone. Bumps of Robolectric/Roborazzi can change
+  libraries: Material 1.0, ConstraintLayout, AppCompat, MikePenz AboutLibraries, Xpece preferences)
+  are deliberately left alone. Bumps of Robolectric/Roborazzi can change
   screenshot rendering; they must pass `verifyRoborazziDebug` with no golden changes.
 
 ## CI (`.github/workflows/ci.yml`)
