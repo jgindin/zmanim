@@ -108,7 +108,11 @@ class ContentsTest {
 
   private val opened = mutableListOf<Pair<String, String?>>()
 
-  private fun show(today: List<TodayPrayer> = emptyList(), chosenDate: LocalDate? = null) {
+  private fun show(
+    today: List<TodayPrayer> = emptyList(),
+    chosenDate: LocalDate? = null,
+    listsAllPrayers: Boolean = true,
+  ) {
     val prefs =
       ApplicationProvider.getApplicationContext<Context>()
         .getSharedPreferences(BOOKMARKS_FILE, Context.MODE_PRIVATE)
@@ -122,6 +126,7 @@ class ContentsTest {
         day = SAMPLE_DAY,
         chosenDate = chosenDate,
         today = today,
+        listsAllPrayers = listsAllPrayers,
       )
     }
   }
@@ -251,6 +256,15 @@ class ContentsTest {
     inDrawer("Long prayer").assertIsDisplayed()
     inDrawer("Invented part 1").assertIsDisplayed()
     inDrawer("Invented book").assertDoesNotExist()
+  }
+
+  @Test
+  fun anAppThatListsNoSectionsLeavesOutAllPrayers() {
+    show(listsAllPrayers = false)
+    openDrawer()
+    inDrawer(string(R.string.reader_bookmarks)).assertIsDisplayed()
+    inDrawer("Long prayer").assertIsDisplayed()
+    inDrawer(string(R.string.reader_all_prayers)).assertDoesNotExist()
   }
 
   @Test

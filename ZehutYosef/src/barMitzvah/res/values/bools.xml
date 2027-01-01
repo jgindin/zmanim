@@ -5,4 +5,6 @@
 <resources>
   <!-- The Bar Mitzvah app's old screens kept its users' choices; the reader takes them over. -->
   <bool name="carries_legacy_settings">true</bool>
+  <!-- The app's four prayers are all listed under the drawer's Today, so its sections add nothing. -->
+  <bool name="reader_lists_all_prayers">false</bool>
 </resources>

@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -104,7 +105,7 @@ internal fun headingEntries(blocks: List<Block>): List<Pair<Int, Heading>> =
  * settings row at its bottom. [choices] and [onPickWording] are the prayer's changeable wordings
  * and what to do when one is picked (see [PrayerScreen]), and [chosen] and [onChoose] the options
  * of its selections, each asked under its heading in [selectionHeadings]. The drawer lists [today],
- * the shown day's prayers, first.
+ * the shown day's prayers, first, and offers the book's sections when [listsAllPrayers].
  */
 @Composable
 fun ReaderScreen(
@@ -123,6 +124,7 @@ fun ReaderScreen(
   chosen: Set<String>? = null,
   onChoose: (Set<String>) -> Unit = {},
   selectionHeadings: Map<String, String> = emptyMap(),
+  listsAllPrayers: Boolean = booleanResource(R.bool.reader_lists_all_prayers),
 ) {
   ReaderTheme(style.theme) {
     ReaderContent(
@@ -134,12 +136,22 @@ fun ReaderScreen(
       day,
       chosenDate,
       onChooseDate,
-      onOpenSettings,
-      today,
+      DrawerSetup(today, onOpenSettings, listsAllPrayers),
       PrayerAnswers(choices, onPickWording, chosen, onChoose, selectionHeadings),
     )
   }
 }
+
+/**
+ * What the drawer offers beside the shown prayer's headings: [today], the shown day's prayers,
+ * first; a settings row that calls [onOpenSettings], when there is one; and the book's sections,
+ * when [listsAllPrayers].
+ */
+private class DrawerSetup(
+  val today: List<TodayPrayer>,
+  val onOpenSettings: (() -> Unit)?,
+  val listsAllPrayers: Boolean,
+)
 
 /**
  * What the reader may answer in the shown prayer: its changeable wordings ([choices], with
@@ -211,8 +223,7 @@ private fun ReaderContent(
   day: LiturgicalDay,
   chosenDate: LocalDate?,
   onChooseDate: (LocalDate?) -> Unit,
-  onOpenSettings: (() -> Unit)?,
-  today: List<TodayPrayer>,
+  drawer: DrawerSetup,
   answers: PrayerAnswers,
 ) {
   val scope = rememberCoroutineScope()
@@ -255,9 +266,7 @@ private fun ReaderContent(
   ReaderBack(state, drawerState, history.isNotEmpty())
   ModalNavigationDrawer(
     drawerState = drawerState,
-    drawerContent = {
-      ReaderDrawer(state, prayer.title, today, chosenDate, drawerState, onOpenSettings)
-    },
+    drawerContent = { ReaderDrawer(state, prayer.title, drawer, chosenDate, drawerState) },
   ) {
     Column(Modifier.fillMaxSize()) {
       TopBar(prayer.title, onContents = state::openDrawer) {
@@ -503,30 +512,31 @@ private fun rememberDrawerStack(drawerState: DrawerState): MutableState<List<Dra
 }
 
 /**
- * The drawer's sheet: [DrawerContent] for the prayer [title], with [today]'s prayers headed by
- * [chosenDate] or "Today", and a settings row that closes the drawer before [onOpenSettings].
+ * The drawer's sheet: [DrawerContent] for the prayer [title], set up by [drawer], with its day's
+ * prayers headed by [chosenDate] or "Today", and a settings row that closes the drawer before
+ * opening the settings.
  */
 @Composable
 private fun ReaderDrawer(
   state: ReaderActions,
   title: String,
-  today: List<TodayPrayer>,
+  drawer: DrawerSetup,
   chosenDate: LocalDate?,
   drawerState: DrawerState,
-  onOpenSettings: (() -> Unit)?,
 ) {
   val scope = rememberCoroutineScope()
   val drawerStack = rememberDrawerStack(drawerState)
-  val openSettings = onOpenSettings?.let { settingsOpener(scope, drawerState, it) }
+  val openSettings = drawer.onOpenSettings?.let { settingsOpener(scope, drawerState, it) }
   ModalDrawerSheet(Modifier.fillMaxWidth(DRAWER_WIDTH_FRACTION).testTag(DRAWER_TAG)) {
     DrawerContent(
       state,
       title,
-      today,
+      drawer.today,
       todayTitle(chosenDate),
       drawerStack,
       drawerState.isOpen,
       openSettings,
+      drawer.listsAllPrayers,
     )
   }
 }
