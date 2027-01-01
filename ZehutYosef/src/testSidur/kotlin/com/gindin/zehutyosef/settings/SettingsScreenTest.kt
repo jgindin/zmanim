@@ -98,6 +98,20 @@ class SettingsScreenTest {
     compose.setContent { SettingsScreen(settings, repo.choices()) {} }
   }
 
+  @Test
+  fun tappingAboutOpensIt() {
+    var opened = 0
+    settings.setTheme(ThemeChoice.LIGHT)
+    compose.setContent { SettingsScreen(settings, emptyList(), onAbout = { opened++ }) {} }
+    openTab(SettingsTab.SCREEN)
+    val about = context.getString(R.string.action_about_title)
+    compose.onNodeWithTag(SETTINGS_LIST_TAG).performScrollToNode(hasText(about))
+
+    compose.onNodeWithText(about).performClick()
+
+    assertEquals(1, opened)
+  }
+
   private fun openTab(tab: SettingsTab) {
     compose.onNodeWithText(context.getString(tab.title)).performClick()
     compose.waitForIdle()

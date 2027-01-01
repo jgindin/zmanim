@@ -58,6 +58,7 @@
   <string name="settings_text_size" tools:ignore="MissingTranslation">Text size</string>
   <!-- The text size as a percentage; %1$d is the number. -->
   <string name="settings_text_size_value" tools:ignore="MissingTranslation">%1$d%%</string>
+  <string name="settings_about" tools:ignore="MissingTranslation">About</string>
   <string name="settings_while_reading" tools:ignore="MissingTranslation">While reading</string>
   <string name="settings_keep_screen_on" tools:ignore="MissingTranslation">Keep the screen on</string>
   <string name="settings_focus_mode" tools:ignore="MissingTranslation">Focus mode</string>

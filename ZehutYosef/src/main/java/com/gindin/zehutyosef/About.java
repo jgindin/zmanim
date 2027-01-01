@@ -29,7 +29,7 @@ import java.util.WeakHashMap;
 /**
  *
  */
-class About {
+public class About {
 
   private static final Comparator<Library>                  libraryComparator = new LibraryComparator();
 
@@ -38,7 +38,7 @@ class About {
   private LibsBuilder                                       aboutBuilder;
 
 
-  void show( Context context ) {
+  public void show( Context context ) {
 
     if ( aboutBuilder == null ) {
       build( context );
