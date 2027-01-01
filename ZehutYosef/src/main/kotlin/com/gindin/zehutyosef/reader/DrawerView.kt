@@ -87,7 +87,8 @@ private const val COMPACT_ROW_DP = 36
  * The drawer's content: the last view of [views], which slides in from the end when a view is
  * opened and from the start on the way back up, and a settings row pinned under it when there is
  * [onSettings]. Back, while [open], goes up one view. Opening a whole prayer from the sections or
- * from [today] (listed under [todayTitle]) returns to the first view, which lists its headings.
+ * from [today] (listed under [todayTitle]) returns to the first view, which lists its headings. The
+ * first view offers the book's sections under "All prayers" when [listsAllPrayers].
  */
 @Composable
 internal fun DrawerContent(
@@ -98,6 +99,7 @@ internal fun DrawerContent(
   views: MutableState<List<DrawerView>>,
   open: Boolean,
   onSettings: (() -> Unit)?,
+  listsAllPrayers: Boolean,
 ) {
   val stack = views.value
   val back = { views.value = stack.dropLast(1) }
@@ -128,7 +130,7 @@ internal fun DrawerContent(
       label = "drawer view",
     ) { shown ->
       when (val view = shown.last()) {
-        DrawerView.Main -> MainView(state, title, today, push, openSection)
+        DrawerView.Main -> MainView(state, title, today, listsAllPrayers, push, openSection)
         DrawerView.Bookmarks -> BookmarksView(state, back)
         is DrawerView.Sections -> SectionsView(state, view.parentId, push, back, openSection)
       }
@@ -166,6 +168,7 @@ private fun MainView(
   state: ReaderActions,
   title: String,
   today: Today,
+  listsAllPrayers: Boolean,
   push: (DrawerView) -> Unit,
   openSection: (Section) -> Unit,
 ) {
@@ -194,9 +197,11 @@ private fun MainView(
         push(DrawerView.Bookmarks)
       }
     }
-    item {
-      DrawerRow(stringResource(R.string.reader_all_prayers), opensView = true) {
-        push(DrawerView.Sections(null))
+    if (listsAllPrayers) {
+      item {
+        DrawerRow(stringResource(R.string.reader_all_prayers), opensView = true) {
+          push(DrawerView.Sections(null))
+        }
       }
     }
     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }

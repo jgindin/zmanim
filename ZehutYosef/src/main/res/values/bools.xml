@@ -5,4 +5,6 @@
 <resources>
   <!-- Whether the reader carries this app's old settings over on its first run; see LegacySettings.kt. -->
   <bool name="carries_legacy_settings">false</bool>
+  <!-- Whether the reader's drawer offers the book's sections under "All prayers". -->
+  <bool name="reader_lists_all_prayers">true</bool>
 </resources>
