@@ -4,6 +4,7 @@
 
 package com.gindin.zehutyosef.reader
 
+import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import com.gindin.zehutyosef.R
 
 /** How the reader marks a note: a marker in the text, or the note's text inline. */
 enum class NoteStyle {
@@ -107,20 +109,47 @@ private val SepiaPalette =
   )
 
 /**
+ * The top bar's background in each theme. An app sets its own in its resources (`reader_bar_light`,
+ * `reader_bar_dark`, `reader_bar_sepia`; see [barColors]); [Default] is the reader's own, a shade
+ * apart from each theme's page.
+ */
+data class BarColors(val light: Color, val dark: Color, val sepia: Color) {
+  companion object {
+    val Default = BarColors(LightPalette.bar, DarkPalette.bar, SepiaPalette.bar)
+  }
+}
+
+/** The top bar's colors this app sets in its resources. */
+fun Context.barColors(): BarColors =
+  BarColors(
+    Color(getColor(R.color.reader_bar_light)),
+    Color(getColor(R.color.reader_bar_dark)),
+    Color(getColor(R.color.reader_bar_sepia)),
+  )
+
+/**
  * The Material color scheme for [theme]; [systemDark] settles [ThemeChoice.SYSTEM]. The palette's
  * background is every surface role, including the containers that bottom sheets and drawers draw
  * with, so those match the page behind them. Its text is the primary and inverse-surface color, so
  * text buttons and snackbars use reader colors. The bar is the primary container, with the text on
- * it, and the accent is the tertiary color. Sepia is a light scheme.
+ * it, and the accent is the tertiary color; [bar] gives the bar's color in each theme. Sepia is a
+ * light scheme.
  */
-fun readerColorScheme(theme: ThemeChoice, systemDark: Boolean): ColorScheme =
-  when (theme) {
-    ThemeChoice.LIGHT -> LightPalette.toScheme(dark = false)
-    ThemeChoice.DARK -> DarkPalette.toScheme(dark = true)
-    ThemeChoice.SEPIA -> SepiaPalette.toScheme(dark = false)
+fun readerColorScheme(
+  theme: ThemeChoice,
+  systemDark: Boolean,
+  bar: BarColors = BarColors.Default,
+): ColorScheme {
+  val light = LightPalette.copy(bar = bar.light)
+  val dark = DarkPalette.copy(bar = bar.dark)
+  return when (theme) {
+    ThemeChoice.LIGHT -> light.toScheme(dark = false)
+    ThemeChoice.DARK -> dark.toScheme(dark = true)
+    ThemeChoice.SEPIA -> SepiaPalette.copy(bar = bar.sepia).toScheme(dark = false)
     ThemeChoice.SYSTEM ->
-      if (systemDark) DarkPalette.toScheme(dark = true) else LightPalette.toScheme(dark = false)
+      if (systemDark) dark.toScheme(dark = true) else light.toScheme(dark = false)
   }
+}
 
 private fun Palette.toScheme(dark: Boolean): ColorScheme {
   val base = if (dark) darkColorScheme() else lightColorScheme()
@@ -154,7 +183,9 @@ private fun Palette.toScheme(dark: Boolean): ColorScheme {
 @Composable
 fun ReaderTheme(theme: ThemeChoice, content: @Composable () -> Unit) {
   val plainTextStyle = LocalTextStyle.current
-  val scheme = readerColorScheme(theme, isSystemInDarkTheme())
+  val context = LocalContext.current
+  val bar = remember(context) { context.barColors() }
+  val scheme = readerColorScheme(theme, isSystemInDarkTheme(), bar)
   MaterialTheme(colorScheme = scheme) {
     // The reader sets every size and weight it draws itself, so text starts from the style in
     // effect outside the theme, not the Material body style, whose letter spacing and line height
