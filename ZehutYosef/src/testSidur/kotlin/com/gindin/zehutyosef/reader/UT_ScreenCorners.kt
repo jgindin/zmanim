@@ -18,4 +18,14 @@ class UT_ScreenCorners {
   fun aNavigationBarTallerThanTheCornersSetsTheClearance() {
     assertEquals(48.dp, clearance(inset = 48.dp, corner = 20.dp))
   }
+
+  @Test
+  fun whatIsAlreadyPaddedForTheNavigationBarLeavesTheRestOfTheCorner() {
+    assertEquals(24.dp, beyondInset(inset = 16.dp, corner = 40.dp))
+  }
+
+  @Test
+  fun aNavigationBarTallerThanTheCornersLeavesNothingMore() {
+    assertEquals(0.dp, beyondInset(inset = 48.dp, corner = 20.dp))
+  }
 }

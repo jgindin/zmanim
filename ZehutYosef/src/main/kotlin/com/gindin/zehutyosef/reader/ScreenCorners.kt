@@ -22,6 +22,15 @@ import androidx.compose.ui.unit.Dp
 /** The larger of the navigation bar's [inset] and the screen's bottom [corner] radius. */
 internal fun clearance(inset: Dp, corner: Dp): Dp = maxOf(inset, corner)
 
+/**
+ * How far the screen's rounded bottom corners reach above the navigation bar's [inset], for what is
+ * drawn last in a container that already keeps clear of that inset, such as a drawer's sheet.
+ */
+@Composable internal fun cornerBeyondInset(inset: Dp): Dp = beyondInset(inset, bottomCornerRadius())
+
+/** How much of the clearance for [inset] and [corner] is left once [inset] is kept clear of. */
+internal fun beyondInset(inset: Dp, corner: Dp): Dp = clearance(inset, corner) - inset
+
 /** The radius of the screen's rounded bottom corners, or nothing where Android does not say. */
 @Composable
 private fun bottomCornerRadius(): Dp {

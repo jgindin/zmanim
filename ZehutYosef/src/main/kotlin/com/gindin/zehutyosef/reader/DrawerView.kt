@@ -14,9 +14,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -135,6 +140,10 @@ internal fun DrawerContent(
         icon = R.drawable.ic_settings,
         onClick = onSettings,
       )
+      // The sheet keeps clear of the navigation bar, but a rounded corner can reach higher and
+      // would cut off the settings icon.
+      val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+      Spacer(Modifier.height(cornerBeyondInset(navigationBar)))
     }
   }
 }
