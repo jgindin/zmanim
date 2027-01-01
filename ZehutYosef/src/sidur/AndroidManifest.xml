@@ -5,53 +5,13 @@
 
 <manifest
   xmlns:android="http://schemas.android.com/apk/res/android"
-  xmlns:tools="http://schemas.android.com/tools"
 >
 
-  <!-- Approximate only: the day changes at sunset, which a few kilometers do not move. -->
-  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-  <!-- Focus mode turns Do Not Disturb on while the reader is shown; the user grants the access. -->
-  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
-
   <application
-    android:allowBackup="true"
-    android:dataExtractionRules="@xml/data_extraction_rules"
-    android:fullBackupContent="@xml/backup_rules"
     android:icon="@mipmap/ic_launcher"
     android:roundIcon="@mipmap/ic_launcher_round"
     android:label="@string/app_name"
     android:theme="@style/MaterialDrawerTheme.TranslucentStatus"
-  >
-
-    <activity
-      android:name=".reader.ReaderActivity"
-      android:label="@string/app_name"
-      android:theme="@android:style/Theme.Material.Light.NoActionBar"
-      android:exported="true"
-    >
-
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
-    </activity>
-
-    <activity
-      android:name=".ZehutYosefActivity"
-      android:label="@string/app_name"
-      android:exported="true"
-    >
-
-      <!-- src/main/AndroidManifest.xml makes this the launcher; in this flavor the reader is. -->
-      <intent-filter tools:node="removeAll" />
-    </activity>
-
-
-    <activity
-      android:name=".settings.Settings"
-      android:label="@string/app_name"
-    />
-
-  </application>
+  />
 
 </manifest>

@@ -93,8 +93,8 @@ dependencies {
   "testSidurImplementation"(platform(libs.androidx.compose.bom))
   "testSidurImplementation"(libs.androidx.compose.ui.test.junit4)
   "testSidurImplementation"(libs.roborazzi.compose)
-  "androidTestSidurImplementation"(platform(libs.androidx.compose.bom))
-  "androidTestSidurImplementation"(libs.androidx.compose.ui.test.junit4)
-  "androidTestSidurImplementation"(libs.androidx.test.rules)
-  "androidTestSidurImplementation"(libs.androidx.test.uiautomator)
+  androidTestImplementation(platform(libs.androidx.compose.bom))
+  androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+  androidTestImplementation(libs.androidx.test.rules)
+  androidTestImplementation(libs.androidx.test.uiautomator)
 }

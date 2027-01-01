@@ -69,8 +69,9 @@
   <string name="focus_access_continue" tools:ignore="MissingTranslation">Continue</string>
   <string name="focus_access_not_now" tools:ignore="MissingTranslation">Not now</string>
   <!-- The name of the Do Not Disturb rule in the phone's settings. -->
-  <string name="focus_rule_name" tools:ignore="MissingTranslation">Zehut Yosef focus mode</string>
-  <string name="focus_rule_summary" tools:ignore="MissingTranslation">Reading in Zehut Yosef</string>
+  <!-- %1$s is the app's name. -->
+  <string name="focus_rule_name" tools:ignore="MissingTranslation">%1$s focus mode</string>
+  <string name="focus_rule_summary" tools:ignore="MissingTranslation">Reading in %1$s</string>
   <string name="settings_location" tools:ignore="MissingTranslation">Location</string>
   <string name="settings_use_location" tools:ignore="MissingTranslation">Use my location for the day</string>
   <string name="settings_use_location_summary" tools:ignore="MissingTranslation">The day changes at sunset where you are. Off, it changes at a fixed hour.</string>
