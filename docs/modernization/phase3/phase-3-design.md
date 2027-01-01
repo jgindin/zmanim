@@ -28,7 +28,7 @@ After that, widening to the rest of the siddur is mostly content and rules.
 |---|---|---|
 | Text | About 110 `.txt` files under `ZehutYosef/src/main/assets/tefilla/…` and `berachot/…`, loaded by `LoadSectionTextTask` and shown in a `TextView`. No bold, no headings, no footnotes, no marking of special-day passages. | The text has lost the book's structure. The new pipeline starts again from the book's own source files. |
 | Date logic | `tefilla/DoWeSay.java` holds a few rules (Barekhenu summer/winter by the Dec 4/5 rule, Morid HaTal, and so on) using `:ZmanLib`'s `HebrewCalendar`. There is no location, so the day does not change at sunset. | These rules are the source of the new rule set (D15). `UT_DoWeSay` and `UT_DoWeSayTachanun` test them by date; the Tachanun test lists page 43's days. |
-| Flavors | `barMitzvah` (`com.gindin.barmitzvah`, published, real users) and `sidur` (`com.gindin.zehutyosef`, never published; adds `Shachrit.java`). | The new reader goes into `sidur` only (D9). |
+| Flavors | `barMitzvah` (`com.gindin.barmitzvah`, published, real users) and `sidur` (`com.gindin.zehutyosef`, never published; adds `Shachrit.java`). | The new reader goes into `sidur` first; `barMitzvah` is cut over to it later (D9). |
 | Fonts | `assets/fonts/Shlomo.ttf` and the Taamey CLM fonts (Frank, David, Ashkenaz). | The reader offers all four (Section 6.4). |
 | Location | The rules are in `:ZmanLib` (`com.gindin.zmanlib.location`: `LocationSource`, `LocationState`, the elevation policy). The Android code that gets a fix, `FusedLocationSource` (about 290 lines), is in `:Zmanim` and imports Zmanim's preferences and `PlaceResolution`. | It must be untangled and moved before the siddur can use it (D11). |
 | Source text | DavkaWriter `.dwd` files in the maintainer's `~/Documents/Siddur`. The maintainer exported Mincha to RTF (D2). | See 2.1. |
@@ -146,7 +146,7 @@ DavkaWriter .dwd ──(maintainer exports)──> RTF ──> converter ──>
   It also writes a short report of what changed since the last conversion.
 - **Every run converts the whole book** (every export in `sources/`), not just the new export, so references between prayers are resolved against everything converted so far (6.3).
 - **`:PrayerEngine`** is a Kotlin Multiplatform module, as in the roadmap's module graph (`commonMain`, `explicitApi()` on from the start). It holds the model, the rules, and the function that, given a `LiturgicalDay` and the user's settings, produces what to show. It has no Android dependency, so the converter, the app and later iOS can all use it.
-- **The reader** is Compose, in the `sidur` flavor. The existing Java screens stay for `barMitzvah` until it is cut over (D9).
+- **The reader** is Compose, in the `sidur` flavor. The existing Java screens stay for `barMitzvah` until it is cut over (D9); since the cut-over, the reader is both flavors' only siddur screen.
 
 ### 6.2 The prayer model (proposed)
 
@@ -308,7 +308,7 @@ The maintainer will provide the siddur's English. In the book, it is on the faci
 | D6 | Readability first, with about today's text density (9 to 10 words a line) as the default, adjustable. | 6.4. |
 | D7 | Customs: Rhodesli/Turkish switch. Differences are mostly a word, sometimes a phrase. Marked in the book as `{ R - … }`, `[ T - … ]`, bare `{ … }` (Rhodesli) and `[ … ]` (Turkish), and boxes labelled "T - …" or "R - …"; "נ״א" is an alternative reading open to both, and becomes a wording choice (D24). | 6.2, 6.3. |
 | D8 | English opposite the Hebrew, matched at phrase level; layouts 1, 2 and 4; the maintainer will provide the English and accepts rewording it for the app. | Section 7; not in the slice. |
-| D9 | The new reader goes in the `sidur` app only. `barMitzvah` is cut over once the pieces it needs (Mincha, Arvit, Birkat Hamazon, Me'en Shalosh) are built. | Scope; Section 12. |
+| D9 | The new reader goes in the `sidur` app only. `barMitzvah` is cut over once the pieces it needs (Mincha, Arvit, Birkat Hamazon, Me'en Shalosh) are built. Done; see `barmitzvah-cutover-design.md`. | Scope; Section 12. |
 | D10 | Use location, so the Hebrew date follows the user's sunset and nightfall. | 6.3. |
 | D11 | Share the location code as a library; do not ask the Zmanim app by `Intent`; no duplicated code. | 6.6. |
 | D12 | Add sections as they are built; no placeholders. | 6.4. |
@@ -366,8 +366,8 @@ The roadmap's Phase 3 (engine) and Phase 4b (Compose reader) merge into this pha
 - **Still in 4b:** the Kotlin conversion of the `barMitzvah` Java screens, which disappear at the cut-over instead.
 - **Not done:** 4b.5, a custom toggle in the toolbar. It is a setting, because users rarely switch.
 - **Milestones after the slice:**
-  1. Arvit, Birkat Hamazon and Me'en Shalosh;
-  2. `barMitzvah` cut over to the new reader;
+  1. Arvit, Birkat Hamazon and Me'en Shalosh (done);
+  2. `barMitzvah` cut over to the new reader (done; see `barmitzvah-cutover-design.md`);
   3. Shacharit;
   4. Hamesh Taaniyot and Selichot;
   5. the English translation;
