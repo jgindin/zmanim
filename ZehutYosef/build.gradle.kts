@@ -55,7 +55,7 @@ zmanimReleaseSigning(keyAlias = "zehutyosef")
 //  come after it.
 zmanimReleaseCheckBuildType()
 
-// The sidur flavor's book assets and the guard against releasing it with the sample; see
+// Each flavor's book assets and the guard against releasing either with the sample; see
 //  SiddurBook.kt.
 zmanimSiddurBook()
 
