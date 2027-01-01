@@ -20,7 +20,7 @@ const val READER_SETTINGS_FILE = "reader_settings"
 
 /** The smallest and largest text scale. */
 const val MIN_TEXT_SCALE = 0.7f
-const val MAX_TEXT_SCALE = 2.0f
+const val MAX_TEXT_SCALE = 2.6f
 
 private const val CUSTOM_KEY = "custom_v1"
 private const val NOTE_STYLE_KEY = "noteStyle_v1"
