@@ -8,6 +8,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -161,6 +162,7 @@ fun SettingsScreen(
   onAskForLocation: () -> Unit = {},
   doNotDisturbAllowed: Boolean = true,
   onAskForDoNotDisturb: () -> Unit = {},
+  onAbout: () -> Unit = {},
   onBack: () -> Unit,
 ) {
   val style by settings.style.collectAsState()
@@ -203,8 +205,10 @@ fun SettingsScreen(
             item { LocationSection(settings, locationAllowed, onAskForLocation) }
             wordingSection(settings, choices)
           }
-          SettingsTab.SCREEN ->
+          SettingsTab.SCREEN -> {
             item { ScreenSection(settings, doNotDisturbAllowed, onAskForDoNotDisturb) }
+            item { AboutSection(onAbout) }
+          }
         }
       }
       if (tab == SettingsTab.APPEARANCE) Preview(style)
@@ -541,6 +545,19 @@ private fun ScreenSection(
       },
     )
   }
+}
+
+// The app's About screen: its version, and the licenses of the fonts and libraries it uses.
+@Composable
+private fun AboutSection(onAbout: () -> Unit) {
+  SectionTitle(R.string.settings_about)
+  Text(
+    stringResource(R.string.action_about_title),
+    Modifier.fillMaxWidth()
+      .heightIn(min = 48.dp)
+      .clickable(role = Role.Button, onClick = onAbout)
+      .padding(horizontal = 16.dp, vertical = 12.dp),
+  )
 }
 
 @Composable

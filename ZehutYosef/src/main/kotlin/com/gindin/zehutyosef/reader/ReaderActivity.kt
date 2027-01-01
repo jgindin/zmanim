@@ -45,6 +45,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.gindin.zehutyosef.About
 import com.gindin.zehutyosef.R
 import com.gindin.zehutyosef.bookmarks.BOOKMARKS_FILE
 import com.gindin.zehutyosef.bookmarks.BookmarkStore
@@ -178,6 +179,7 @@ class ReaderActivity : ComponentActivity() {
             onAskForDoNotDisturb = {
               startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
             },
+            onAbout = { About().show(this) },
           ) {
             inSettings = false
           }
