@@ -65,6 +65,25 @@ class UT_ReaderColorScheme {
   }
 
   @Test
+  fun theDefaultBarIsUnchanged() {
+    assertEquals(Color(0xFFE8E8E8), readerColorScheme(ThemeChoice.LIGHT, false).primaryContainer)
+    assertEquals(Color(0xFF404040), readerColorScheme(ThemeChoice.DARK, false).primaryContainer)
+    assertEquals(Color(0xFFE6DABF), readerColorScheme(ThemeChoice.SEPIA, false).primaryContainer)
+  }
+
+  @Test
+  fun anAppsBarIsUsed() {
+    val bar = BarColors(Color(0xFFE1D8F1), Color(0xFF512DA8), Color(0xFFE1D8F2))
+
+    assertEquals(bar.light, readerColorScheme(ThemeChoice.LIGHT, false, bar).primaryContainer)
+    assertEquals(bar.dark, readerColorScheme(ThemeChoice.DARK, false, bar).primaryContainer)
+    assertEquals(bar.sepia, readerColorScheme(ThemeChoice.SEPIA, false, bar).primaryContainer)
+    assertEquals(bar.dark, readerColorScheme(ThemeChoice.SYSTEM, true, bar).primaryContainer)
+    assertEquals(bar.light, readerColorScheme(ThemeChoice.SYSTEM, false, bar).primaryContainer)
+    check(readerColorScheme(ThemeChoice.DARK, false, bar), dark)
+  }
+
+  @Test
   fun systemFollowsTheSystemSetting() {
     check(readerColorScheme(ThemeChoice.SYSTEM, false), light)
     check(readerColorScheme(ThemeChoice.SYSTEM, true), dark)

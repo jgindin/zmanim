@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2027. Jay R. Gindin
+  -->
+<resources>
+  <!-- The app's purple (eliPurple in purple_gray_style.xml): a light tint of it under dark text,
+       and its dark shade under light text. -->
+  <color name="reader_bar_light">#FFE1D8F1</color>
+  <color name="reader_bar_dark">#FF512DA8</color>
+  <color name="reader_bar_sepia">#FFE1D8F1</color>
+</resources>
