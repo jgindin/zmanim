@@ -37,7 +37,7 @@ class UT_SystemDoNotDisturb {
   fun aRuleNamedForTheAppIsOnWhileOnAndOffAfter() {
     dnd.turnOn()
     val (id, rule) = onlyRule()
-    assertEquals(context.getString(com.gindin.zehutyosef.R.string.focus_rule_name), rule.name)
+    assertEquals("Zehut Yosef focus mode", rule.name)
     assertEquals(NotificationManager.INTERRUPTION_FILTER_PRIORITY, rule.interruptionFilter)
     assertEquals(Condition.STATE_TRUE, manager.getAutomaticZenRuleState(id))
 

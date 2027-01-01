@@ -93,7 +93,7 @@ internal class SystemDoNotDisturb(
       ?: manager
         .addAutomaticZenRule(
           AutomaticZenRule(
-            context.getString(R.string.focus_rule_name),
+            context.getString(R.string.focus_rule_name, context.getString(R.string.app_name)),
             null,
             ComponentName(context, ReaderActivity::class.java),
             CONDITION_ID,
@@ -105,7 +105,11 @@ internal class SystemDoNotDisturb(
         .also { state.edit().putString(RULE_ID_KEY, it).apply() }
 
   private fun condition(which: Int) =
-    Condition(CONDITION_ID, context.getString(R.string.focus_rule_summary), which)
+    Condition(
+      CONDITION_ID,
+      context.getString(R.string.focus_rule_summary, context.getString(R.string.app_name)),
+      which,
+    )
 
   @Suppress("SwallowedException")
   private inline fun refusalIgnored(block: () -> Unit) {
