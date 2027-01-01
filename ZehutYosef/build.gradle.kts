@@ -76,33 +76,18 @@ dependencies {
   /* https://github.com/mikepenz/AboutLibraries */
   implementation("${libs.mikepenz.aboutlibraries.get()}@aar") { isTransitive = true }
 
-  // Reads the sample book in the unit tests of both flavors.
-  testImplementation(project(":PrayerEngine"))
-
-  // The reader (Compose) belongs to the sidur flavor only, so the barMitzvah app gains nothing.
-  "sidurImplementation"(project(":PrayerEngine"))
-  "sidurImplementation"(project(":ZmanAndroid"))
+  // The reader (Compose), which both flavors build.
+  implementation(project(":PrayerEngine"))
+  implementation(project(":ZmanAndroid"))
   // ZmanimLocation extends its GeoLocation, so the compiler needs it to use a location; the date
   //  header also writes the Hebrew date in letters with its formatter.
-  "sidurImplementation"(libs.kosherjava.zmanim)
-  "sidurImplementation"(platform(libs.androidx.compose.bom))
-  "sidurImplementation"(libs.androidx.compose.material3)
-  "sidurImplementation"(libs.androidx.compose.ui.tooling.preview)
-  "sidurImplementation"(libs.androidx.activity.compose)
-  "sidurImplementation"(libs.androidx.lifecycle.viewmodel.compose)
-  "sidurImplementation"(libs.kotlinx.serialization.json)
-
-  // The Compose compiler plugin runs for every variant and fails without the Compose runtime on the
-  //  compile classpath. Compile-only keeps the runtime out of the barMitzvah app and its tests.
-  for (configuration in
-    listOf(
-      "barMitzvahCompileOnly",
-      "testBarMitzvahCompileOnly",
-      "androidTestBarMitzvahCompileOnly",
-    )) {
-    configuration(platform(libs.androidx.compose.bom))
-    configuration(libs.androidx.compose.runtime)
-  }
+  implementation(libs.kosherjava.zmanim)
+  implementation(platform(libs.androidx.compose.bom))
+  implementation(libs.androidx.compose.material3)
+  implementation(libs.androidx.compose.ui.tooling.preview)
+  implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.lifecycle.viewmodel.compose)
+  implementation(libs.kotlinx.serialization.json)
 
   "testSidurImplementation"(libs.kotlinx.coroutines.test)
   "testSidurImplementation"(platform(libs.androidx.compose.bom))
