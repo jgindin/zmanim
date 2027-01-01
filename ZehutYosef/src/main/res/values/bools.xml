@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2027. Jay R. Gindin
+  -->
+<resources>
+  <!-- Whether the reader carries this app's old settings over on its first run; see LegacySettings.kt. -->
+  <bool name="carries_legacy_settings">false</bool>
+</resources>
