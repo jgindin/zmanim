@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2027. Jay R. Gindin
+  -->
+<resources>
+  <!-- The Bar Mitzvah app's old screens kept its users' choices; the reader takes them over. -->
+  <bool name="carries_legacy_settings">true</bool>
+</resources>

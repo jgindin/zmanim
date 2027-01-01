@@ -8,7 +8,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Window
@@ -57,6 +59,7 @@ import com.gindin.zehutyosef.focus.SystemDoNotDisturb
 import com.gindin.zehutyosef.settings.READER_SETTINGS_FILE
 import com.gindin.zehutyosef.settings.ReaderSettings
 import com.gindin.zehutyosef.settings.SettingsScreen
+import com.gindin.zehutyosef.settings.carryLegacySettings
 import com.gindin.zmanim.android.location.acquirers.LocationGrant
 import com.gindin.zmanim.android.location.acquirers.PlayServicesFusedClient
 import java.time.Clock
@@ -111,7 +114,20 @@ class ReaderActivity : ComponentActivity() {
     doNotDisturbAllowed = doNotDisturb.hasAccess
   }
 
+  // Before anything reads the reader's settings: the Bar Mitzvah app's old screens kept its users'
+  //  choices under their own keys.
+  private fun carryOldSettings() {
+    if (resources.getBoolean(R.bool.carries_legacy_settings)) {
+      carryLegacySettings(
+        getSharedPreferences("${packageName}_preferences", MODE_PRIVATE),
+        getSharedPreferences(READER_SETTINGS_FILE, MODE_PRIVATE),
+        upgraded = wasUpdated(),
+      )
+    }
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
+    carryOldSettings()
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     askForLocationOnce()
@@ -266,6 +282,18 @@ class ReaderActivity : ComponentActivity() {
 internal fun Window.setKeepScreenOn(keep: Boolean) {
   if (keep) addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
   else clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+}
+
+/** Whether this install was an update over an earlier version, rather than a new install. */
+private fun Context.wasUpdated(): Boolean {
+  val info =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+    } else {
+      @Suppress("DEPRECATION") // The flags overload is API 33+.
+      packageManager.getPackageInfo(packageName, 0)
+    }
+  return info.firstInstallTime < info.lastUpdateTime
 }
 
 /** Hides the status and navigation bars of this window, or shows them again. */
