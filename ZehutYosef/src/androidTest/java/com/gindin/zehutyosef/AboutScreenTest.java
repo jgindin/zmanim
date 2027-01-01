@@ -17,9 +17,12 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.rule.GrantPermissionRule;
 
+import com.gindin.zehutyosef.reader.ReaderActivity;
 import com.mikepenz.aboutlibraries.ui.LibsActivity;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -30,15 +33,19 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
 /**
- * Opens the About screen the way the navigation drawer does. The screen is AboutLibraries' {@link LibsActivity}, which
- *  installs its own Toolbar as the action bar and so throws from onCreate when the theme it is given already supplies
- *  a window action bar. The activity is shared by both product flavors, so this runs against whichever flavor's
- *  variant is being tested.
+ * Opens the About screen from the reader, the way its settings do. The screen is AboutLibraries' {@link LibsActivity},
+ *  which installs its own Toolbar as the action bar and so throws from onCreate when the theme it is given already
+ *  supplies a window action bar. The reader is shared by both product flavors, so this runs against whichever flavor's
+ *  variant is being tested. Location is granted first, so the reader's one-time permission dialog doesn't cover it.
  */
 @RunWith( AndroidJUnit4.class )
 public class AboutScreenTest {
 
   private static final long                                 TIMEOUT_MILLIS = 30_000;
+
+  @Rule
+  public final GrantPermissionRule                          location =
+    GrantPermissionRule.grant( android.Manifest.permission.ACCESS_COARSE_LOCATION );
 
 
   @Test
@@ -47,7 +54,7 @@ public class AboutScreenTest {
     Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor( LibsActivity.class.getName(), null, false );
 
-    try ( ActivityScenario<ZehutYosefActivity> scenario = ActivityScenario.launch( ZehutYosefActivity.class ) ) {
+    try ( ActivityScenario<ReaderActivity> scenario = ActivityScenario.launch( ReaderActivity.class ) ) {
 
       scenario.onActivity( activity -> new About().show( activity ) );
 
